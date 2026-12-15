@@ -94,7 +94,7 @@ test('Boot falls back to the original car when the SU7 cannot load', async t =>
     t.mock.method(console, 'warn', () => {})
     assert.equal(await manager.initial(), scene)
     assert.equal(manager.current, classic)
-    assert.deepEqual(paths, [ 'vehicle/xiaomi-su7-pro-2024-compressed.glb?cb=2', 'vehicle/default-compressed.glb?cb=2' ])
+    assert.deepEqual(paths, [ 'vehicle/xiaomi-su7-pro-2024-compressed.glb?cb=3', 'vehicle/default-compressed.glb?cb=3' ])
 })
 
 test('A late response cannot replace a more recent selection', async t =>

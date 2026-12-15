@@ -25,7 +25,7 @@ export class VehicleManager
         if(this.pending.has(vehicle))
             return this.pending.get(vehicle)
 
-        const path = `vehicle/${vehicle.id}${this.suffix}.glb?cb=2`
+        const path = `vehicle/${vehicle.id}${this.suffix}.glb?cb=3`
         const promise = this.game.resourcesLoader.load([[ 'vehicle', path, 'gltf' ]]).then(({ vehicle: asset }) =>
         {
             const scene = asset.scene
