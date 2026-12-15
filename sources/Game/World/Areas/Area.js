@@ -134,7 +134,12 @@ export class Area
         
         this.frustum.test = () =>
         {
-            const isVisible = this.frustum.alwaysVisible || circleIntersectsPolygon(
+            const view = this.game.view
+            const inDrivingRange = view.driving.active && Math.hypot(
+                this.frustum.position.x - view.camera.position.x,
+                this.frustum.position.y - view.camera.position.z
+            ) < this.frustum.radius + view.optimalArea.radius * 1.6
+            const isVisible = this.frustum.alwaysVisible || inDrivingRange || circleIntersectsPolygon(
                 this.frustum.position,
                 this.frustum.radius,
                 [
