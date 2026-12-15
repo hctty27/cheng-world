@@ -4,6 +4,7 @@ export default {
     ...profileMessages('zh-TW'),
     "controls.interact": "互動",
     "controls.unstuck": "脫困",
+    "garage.changes": "修改說明",
     "garage.general": "一般設定",
     "garage.title": "切換車輛",
     "garage.prev": "上一輛",

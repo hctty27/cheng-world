@@ -4,6 +4,7 @@ export default {
     ...profileMessages('en'),
     "controls.interact": "Interact",
     "controls.unstuck": "Unstuck",
+    "garage.changes": "Adaptation notes",
     "garage.general": "General",
     "garage.title": "Vehicles",
     "garage.prev": "Previous vehicle",
