@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { VisualVehicle } from './World/VisualVehicle.js'
+import { classic, retro } from '../data/vehicles.js'
 
 export class KonamiCode
 {
@@ -51,17 +51,17 @@ export class KonamiCode
 
     async activate()
     {
-        const files = [
-            'vehicle/oldSchool.glb',
-            'vehicle/default.glb'
-        ]
-        
-        const resources = await this.game.resourcesLoader.load([
-            [ 'vehicle', `${files[this.activationCount % 2]}?cb=${this.activationCount}`, 'gltf' ],
-        ])
-            
-        this.game.world.visualVehicle.destroy()
-        this.game.world.visualVehicle = new VisualVehicle(resources.vehicle.scene)
+        try
+        {
+            const vehicle = this.activationCount % 2 ? classic : retro
+            if(!await this.game.vehicles.select(vehicle, false))
+                return
+        }
+        catch(error)
+        {
+            console.warn('Unable to switch vehicle', error)
+            return
+        }
 
         if(this.game.world.confetti)
         {

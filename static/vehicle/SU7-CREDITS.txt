@@ -1,0 +1,11 @@
+SU7 by s1657270997
+https://sketchfab.com/3d-models/su7-7296a91633d74c6eb113010e2ed75eda
+https://sketchfab.com/s1657270997
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Cheng World adaptation of the supplied SU7.glb
+The exterior was rescaled, simplified and recolored. Hidden interior geometry
+was removed, glass was tinted, the wheels were rebuilt from photo references
+and the lights were prepared for animation. A Draco-compressed version is included.
+This is a stylized interpretation of the 2024 SU7 Pro, not an official model.

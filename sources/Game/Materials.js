@@ -327,10 +327,14 @@ export class Materials
                 alphaNode = board.r
             }
 
-            // Material
+            // Keep the two-sided aero inserts and silver lip readable near warm terrain.
+            const aeroWheel = baseMaterial.name.startsWith('su7Aero')
             const material = new MeshDefaultMaterial({
                 colorNode: baseColor,
                 alphaNode: alphaNode,
+                side: aeroWheel ? baseMaterial.side : THREE.FrontSide,
+                hasLightBounce: !aeroWheel,
+                unlitMix: baseMaterial.name === 'su7AeroSilver' ? 0.78 : 0,
                 hasCoreShadows: true,
                 hasDropShadows: true,
                 transparent: transparent

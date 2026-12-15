@@ -102,5 +102,6 @@ export class Tabs
         this.items.current = contentItem
         this.items.current.contentElement.classList.add('is-active')
         this.items.current.navigationElement.classList.add('is-active')
+        this.element.dispatchEvent(new Event('tabchange'))
     }
 }

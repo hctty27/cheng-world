@@ -5,21 +5,20 @@ import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
 import { cameraPosition, color, Fn, min, mix, normalWorld, positionViewDirection, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from 'three/src/math/MathUtils.js'
-import gsap from 'gsap'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export class VisualVehicle
 {
-    constructor(model)
+    constructor(model, vehicle)
     {
         this.game = Game.getInstance()
         
+        this.vehicle = vehicle
         this.model = model
 
         this.setParts()
         this.setMainGroundTrack()
         this.setWheels()
-        this.setBlinkers()
         this.setBackLights()
         this.setAntenna()
         this.setBoostTrails()
@@ -34,28 +33,25 @@ export class VisualVehicle
         this.game.ticker.events.on('tick', this.tickCallback, 8)
     }
 
-    destroy()
+    // The player owns one set of tracks, trails, shader uniforms and listeners.
+    // Only the chassis and its four wheels change when switching vehicles.
+    replace(model, vehicle)
     {
-        this.game.ticker.events.off('tick', this.tickCallback)
-
-        if(this.blinkers)
-        {
-            this.game.inputs.events.off('left', this.blinkers.leftCallback)
-            this.game.inputs.events.off('right', this.blinkers.rightCallback)
-        }
-
-        for(let partName in this.parts)
-        {
-            const part = this.parts[partName]
-            part.removeFromParent()
-        }
-
-        this.game.tracks.remove(this.mainGroundTrack)
-
-        for(const wheel of this.wheels.items)
-        {
-            this.game.tracks.remove(wheel.groundTrack)
-        }
+        const previous = this.parts
+        this.model = model
+        this.vehicle = vehicle
+        this.setParts()
+        this.setWheels()
+        this.antenna?.head.removeFromParent()
+        this.antenna = null
+        this.setAntenna()
+        this.positionTrails()
+        this.setEnergy()
+        this.paints.changeTo(this.game.achievements.rewards.current.name)
+        this.parts.chassis.position.copy(previous.chassis.position)
+        this.parts.chassis.quaternion.copy(previous.chassis.quaternion)
+        previous.chassis.removeFromParent()
+        previous.energy?.material.dispose()
     }
 
     setParts()
@@ -225,7 +221,7 @@ export class VisualVehicle
         {
             const material = this.paints.choices[name]
 
-            if(!material)
+            if(this.vehicle.fixedPaint || !material)
                 return false
 
             this.parts.bodyPainted.material = material
@@ -254,6 +250,7 @@ export class VisualVehicle
     setWheels()
     {
         // Setup
+        const previous = this.wheels?.items
         this.wheels = {}
         this.wheels.items = []
         this.wheels.steering = 0
@@ -283,68 +280,12 @@ export class VisualVehicle
             if(i === 0 || i === 2)
                 wheel.container.rotation.y = Math.PI
 
-            // Add new track
-            wheel.groundTrack = this.game.tracks.add(new Track(0.5, 'r'))
+            const { x, z, wheelY } = this.vehicle.fit
+            wheel.container.position.set(i < 2 ? x : -x, wheelY, i % 2 ? -z : z)
+            wheel.groundTrack = previous?.[i].groundTrack ?? this.game.tracks.add(new Track(0.5, 'r'))
 
             this.wheels.items.push(wheel)
         }
-    }
-
-    setBlinkers()
-    {
-        if(!this.parts.blinkerLeft)
-            return
-            
-        this.blinkers = {}
-
-        let running = false
-        let on = false
-
-        const start = () =>
-        {
-            if(running)
-                return
-
-            running = true
-            on = true
-
-            this.parts.blinkerLeft.visible = this.game.inputs.actions.get('left').active ? on : false
-            this.parts.blinkerRight.visible = this.game.inputs.actions.get('right').active ? on : false
-
-            gsap.delayedCall(0.8, blink)
-        }
-
-        const blink = () =>
-        {
-            on = !on
-
-            this.parts.blinkerLeft.visible = this.game.inputs.actions.get('left').active ? on : false
-            this.parts.blinkerRight.visible = this.game.inputs.actions.get('right').active ? on : false
-
-            if(!this.game.inputs.actions.get('left').active && !this.game.inputs.actions.get('right').active && !on)
-            {
-                running = false
-            }
-            else
-            {
-                gsap.delayedCall(0.8, blink)
-            }
-        }
-
-        this.blinkers.leftCallback = (active) =>
-        {
-            if(active.active)
-                start()
-        }
-        
-        this.blinkers.rightCallback = (active) =>
-        {
-            if(active.active)
-                start()
-        }
-
-        this.game.inputs.events.on('left', this.blinkers.leftCallback)
-        this.game.inputs.events.on('right', this.blinkers.rightCallback)
     }
 
     setBackLights()
@@ -360,9 +301,8 @@ export class VisualVehicle
 
         this.antenna = {}
         this.antenna.target = new THREE.Vector3(0, 2, 0)
-        this.antenna.target = new THREE.Vector3(0, 2, 0)
         this.antenna.object = this.parts.antenna
-        this.antenna.head = this.game.resources.vehicle.scene.getObjectByName('antennaHead')
+        this.antenna.head = this.model.getObjectByName('antennaHead')
         this.antenna.headAxle = this.antenna.head.children[0]
         this.antenna.headReference = this.antenna.object.getObjectByName('antennaHeadReference')
 
@@ -376,18 +316,23 @@ export class VisualVehicle
         this.boostTrails.instance = new Trails()
 
         this.boostTrails.leftReference = new THREE.Object3D()
-        this.boostTrails.leftReference.position.set(-1.28, 0.1, -0.55)
-        this.parts.chassis.add(this.boostTrails.leftReference)
+        this.boostTrails.rightReference = new THREE.Object3D()
+        this.positionTrails()
 
         this.boostTrails.left = this.boostTrails.instance.create()
         this.boostTrails.leftReference.getWorldPosition(this.boostTrails.left.position)
     
-        this.boostTrails.rightReference = new THREE.Object3D()
-        this.boostTrails.rightReference.position.set(-1.28, 0.1, 0.55)
-        this.parts.chassis.add(this.boostTrails.rightReference)
-
         this.boostTrails.right = this.boostTrails.instance.create()
         this.boostTrails.rightReference.getWorldPosition(this.boostTrails.right.position)
+    }
+
+    positionTrails()
+    {
+        const { leftReference, rightReference } = this.boostTrails
+        const [ x, y, z ] = this.vehicle.fit.trail
+        leftReference.position.set(x, y, -z)
+        rightReference.position.set(x, y, z)
+        this.parts.chassis.add(leftReference, rightReference)
     }
 
     setBoostAnimation()
@@ -397,7 +342,11 @@ export class VisualVehicle
         this.boostAnimation.speed = 1.2
         this.boostAnimation.mixUniform = uniform(0)
 
-        // Energy
+        this.setEnergy()
+    }
+
+    setEnergy()
+    {
         if(this.parts.energy)
         {
             const emissiveOuput = this.game.materials.getFromName('emissivePurpleRadialGradient').outputNode
@@ -423,6 +372,17 @@ export class VisualVehicle
         this.parts.chassis.position.copy(physicalVehicle.position)
         this.parts.chassis.quaternion.copy(physicalVehicle.quaternion)
         
+        // Align the sedan's short wheel arches with the average suspension travel.
+        // Leave raised suspension and jumps under the controller's normal control.
+        let bodyOffset = 0
+        const fit = this.vehicle.fit
+        if(fit.closeFenders && physicalVehicle.wheels.inContactCount === 4 && this.game.player.suspensions.every(state => state === 'low'))
+        {
+            const mean = physicalVehicle.wheels.items.reduce((sum, wheel) => sum + wheel.suspensionLength, 0) / 4
+            bodyOffset = clamp(-fit.wheelY - mean, -0.16, 0.16)
+            this.parts.chassis.translateY(bodyOffset)
+        }
+
         // Wheels
         this.wheels.steering += ((this.game.player.steering * physicalVehicle.steeringAmplitude) - this.wheels.steering) * this.game.ticker.deltaScaled * 16
 
@@ -450,11 +410,11 @@ export class VisualVehicle
                 visualWheel.container.rotation.y = this.wheels.steering
   
             const suspensionLength = physicalWheel.suspensionLength
-            let wheelY = physicalWheel.basePosition.y - suspensionLength
-            wheelY = Math.min(wheelY, -0.5)
+            let wheelY = physicalWheel.basePosition.y - suspensionLength - bodyOffset
+            wheelY = Math.min(wheelY, fit.closeFenders ? fit.wheelY + 0.035 : -0.5)
 
             visualWheel.container.position.x = physicalWheel.basePosition.x
-            visualWheel.container.position.y += (wheelY - visualWheel.container.position.y) * 25 * this.game.ticker.deltaScaled
+            visualWheel.container.position.y += (wheelY - visualWheel.container.position.y) * Math.min(1, 25 * this.game.ticker.deltaScaled)
             visualWheel.container.position.z = physicalWheel.basePosition.z
 
             if(visualWheel.suspension)
@@ -484,6 +444,21 @@ export class VisualVehicle
             this.antenna.headAxle.rotation.z += this.game.ticker.deltaScaled * antennaRotationSpeed
         }
 
+        // Sample input in the existing tick so a swap cannot leave blink timers behind.
+        if(this.parts.blinkerLeft && this.parts.blinkerRight)
+        {
+            const left = this.game.inputs.actions.get('left').active
+            const right = this.game.inputs.actions.get('right').active
+            if(!left && !right)
+                this.blinkStart = undefined
+            const now = this.game.ticker.elapsed
+            if(left || right)
+                this.blinkStart ??= now
+            const lit = this.blinkStart !== undefined && Math.floor((now - this.blinkStart) / 0.55) % 2 === 0
+            this.parts.blinkerLeft.visible = left && lit
+            this.parts.blinkerRight.visible = right && lit
+        }
+
         // Stop/back lights
         if(this.game.player.braking)
         {
@@ -492,7 +467,7 @@ export class VisualVehicle
 
             if(this.parts.backLights)
             {
-                this.parts.backLights.visible = true
+                this.parts.backLights.visible = !this.vehicle.separateReverseLights
                 this.parts.backLights.material = this.game.materials.getFromName('emissiveOrangeRadialGradient')
             }
         }
