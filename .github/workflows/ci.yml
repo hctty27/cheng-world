@@ -39,3 +39,22 @@ jobs:
 
       - name: Test and build
         run: npm run build
+
+      - name: Prepare Cloudflare static assets
+        run: |
+          rm -f dist/sounds/musics/Baguira.wav dist/sounds/musics/Boy.wav dist/sounds/musics/Sudo.wav
+          cp license.md dist/license.md
+
+      - name: Deploy to Cloudflare
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: 'false'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare deployment skipped: configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository Actions secrets."
+            echo "Cloudflare deployment skipped: missing repository secrets." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx --yes cf@1.0.0 deploy ./dist
