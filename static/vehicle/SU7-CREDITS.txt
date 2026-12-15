@@ -8,6 +8,7 @@ Cheng World adaptation of the supplied SU7.glb
 The exterior was rescaled, simplified and recolored. Hidden interior geometry
 was removed, glass was tinted, the wheels were rebuilt from photo references
 and the lights were prepared for animation.
-The rear spoiler was lowered and the rear badges were refinished in black
-with the Max suffix removed. A Draco-compressed version is included.
+The lower rear badges were refinished in black and the Max suffix was removed.
+The silver center badge and raised spoiler are retained.
+A Draco-compressed version is included.
 This is a stylized interpretation of the 2024 SU7 Pro, not an official model.

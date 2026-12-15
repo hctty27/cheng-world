@@ -58,6 +58,7 @@ test('Each GLB variant includes the driving rig and the SU7 light groups', () =>
                 }
                 const badges = materialFor('su7RearBadges')
                 const mirrors = materialFor('su7Part3')
+                assert.equal(materialFor('su7CenterBadge'), mirrors)
                 assert.ok(badges.baseColorFactor.slice(0, 3).every(channel => channel < 0.01))
                 assert.ok(mirrors.baseColorFactor.slice(0, 3).every(channel => channel > 0.4))
             }
@@ -106,7 +107,7 @@ test('Boot falls back to the original car when the SU7 cannot load', async t =>
     t.mock.method(console, 'warn', () => {})
     assert.equal(await manager.initial(), scene)
     assert.equal(manager.current, classic)
-    assert.deepEqual(paths, [ 'vehicle/xiaomi-su7-pro-2024-compressed.glb?cb=4', 'vehicle/default-compressed.glb?cb=3' ])
+    assert.deepEqual(paths, [ 'vehicle/xiaomi-su7-pro-2024-compressed.glb?cb=5', 'vehicle/default-compressed.glb?cb=3' ])
 })
 
 test('A late response cannot replace a more recent selection', async t =>
