@@ -212,39 +212,12 @@ export class InteractivePoints
         const height = 64
         const textPaddingLeft = align === InteractivePoints.ALIGN_LEFT ? 60 : 12
         const textPaddingRight = align === InteractivePoints.ALIGN_LEFT ? 12 : 60
-        const textOffsetVertical = 2
-        const font = `700 ${height}px "Amatic SC"`
-
         const canvas = document.createElement('canvas')
-        canvas.style.position = 'fixed'
-        canvas.style.zIndex = 999
-        canvas.style.top = 0
-        canvas.style.left = 0
-        // document.body.append(canvas)
-
         const context = canvas.getContext('2d')
-        context.font = font
-
-        const textSize = context.measureText(text)
-        const width = Math.ceil(textSize.width) + textPaddingLeft + textPaddingRight + 2
-        canvas.width = width
-        canvas.height = height
-
-        context.fillStyle = '#000000'
-        context.fillRect(0, 0, width, height)
-
-        context.font = font
-        context.fillStyle = '#ffffff'
-        context.textAlign = 'start'
-        context.textBaseline = 'middle'
-        context.fillText(text, textPaddingLeft + 1, height * 0.5 + textOffsetVertical)
-
-        const labelTexture = new THREE.Texture(canvas)
+        const labelTexture = new THREE.CanvasTexture(canvas)
         labelTexture.minFilter = THREE.NearestFilter
         labelTexture.magFilter = THREE.NearestFilter
         labelTexture.generateMipmaps = false
-
-        labelTexture.needsUpdate = true
 
         // Material
         const labelMaterial = new THREE.MeshLambertNodeMaterial({ transparent: true, depthTest: true })
@@ -279,11 +252,36 @@ export class InteractivePoints
             labelMaterial
         )
         label.renderOrder = 6
-        label.scale.x = 0.75 * width / height
         label.scale.y = 0.75
         label.position.z = -0.01
 
-        label.position.x = align === InteractivePoints.ALIGN_LEFT ? 0 : - label.scale.x
+        const drawLabel = () =>
+        {
+            const value = typeof text === 'function' ? text() : text
+            const chinese = /\p{Script=Han}/u.test(value)
+            const font = chinese ? '700 48px sans-serif' : '700 64px "Amatic SC"'
+            context.font = font
+            const width = Math.ceil(context.measureText(value).width) + textPaddingLeft + textPaddingRight + 2
+
+            // Release the previous GPU allocation before changing texture dimensions.
+            if(canvas.width !== width)
+                labelTexture.dispose()
+            canvas.width = width
+            canvas.height = height
+            context.fillStyle = '#000000'
+            context.fillRect(0, 0, width, height)
+            context.font = font
+            context.fillStyle = '#ffffff'
+            context.textBaseline = 'middle'
+            context.fillText(value, textPaddingLeft + 1, height * 0.5 + (chinese ? 0 : 2))
+            labelTexture.needsUpdate = true
+            label.scale.x = 0.75 * width / height
+            label.position.x = align === InteractivePoints.ALIGN_LEFT ? 0 : -label.scale.x
+        }
+        drawLabel()
+        if(typeof text === 'function')
+            this.game.i18n.events.on('change', drawLabel)
+
         label.visible = false
         group.add(label)
 

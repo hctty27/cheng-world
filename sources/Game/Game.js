@@ -45,6 +45,7 @@ import { Quality } from './Quality.js'
 import { Menu } from './Menu.js'
 import { Title } from './Title.js'
 import { PreRenderer } from './PreRenderer.js'
+import { I18n } from './I18n.js'
 import { Options } from './Options.js'
 import gsap from 'gsap'
 import { Map } from './Map.js'
@@ -75,6 +76,7 @@ export class Game
         document.documentElement.classList.add('is-started')
 
         // First batch for intro
+        this.i18n = new I18n()
         this.scene = new THREE.Scene()
         this.debug = new Debug()
         this.resourcesLoader = new ResourcesLoader()

@@ -36,3 +36,32 @@
         align-items center
         justify-content center
         width 100%
+
+    select.js-language
+        display block
+        font inherit
+        padding 0 8px
+        color-scheme dark
+        background-color #251f2b
+        text-align center
+        cursor pointer
+
+        &:focus-visible
+            outline 2px solid white
+            outline-offset 2px
+
+    @media only screen and (max-width 440px)
+        table td:first-child
+            padding-right 12px
+
+    @media only screen and (max-width 850px) and (orientation landscape)
+        .content-inner
+            padding 12px
+        table
+            font-size 16px
+            border-spacing 0 6px
+            td:first-child
+                padding-right 8px
+        .button
+            height 40px
+            line-height 40px

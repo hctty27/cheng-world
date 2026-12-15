@@ -87,7 +87,7 @@ export class ProjectsArea extends Area
     {
         this.interactivePoint = this.game.interactivePoints.create(
             this.references.items.get('interactivePoint')[0].position,
-            'Projects',
+            () => this.game.i18n.t('map.projects'),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>
@@ -721,6 +721,20 @@ export class ProjectsArea extends Area
             this.attributes.items[child.name] = item
         }
 
+        const drawAttribute = (name, value) =>
+        {
+            const values = Array.isArray(value) ? value : [ value ]
+            this.attributes.items[name].textCanvas.updateText(name === 'role'
+                ? values.map(key => this.game.i18n.t(key))
+                : values)
+        }
+        this.game.i18n.events.on('change', () =>
+        {
+            const role = this.navigation.current?.attributes?.role
+            if(role)
+                drawAttribute('role', role)
+        })
+
         this.attributes.update = () =>
         {
             if(this.attributes.status === 'hiding')
@@ -751,7 +765,7 @@ export class ProjectsArea extends Area
                         item.group.visible = true
                         gsap.to(item.group.scale, { x: 1, y: 1, z: 1, duration: 1, delay: 0.2 * i, ease: 'back.out(2)', overwrite: true })
 
-                        item.textCanvas.updateText(attribute)
+                        drawAttribute(name, attribute)
 
                         item.group.position.y = - i * 0.75
                         

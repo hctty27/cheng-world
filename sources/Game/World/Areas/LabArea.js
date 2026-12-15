@@ -90,7 +90,7 @@ export class LabArea extends Area
     {
         this.interactivePoint = this.game.interactivePoints.create(
             this.references.items.get('interactivePoint')[0].position,
-            'Lab',
+            () => this.game.i18n.t('map.lab'),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>
@@ -610,6 +610,13 @@ export class LabArea extends Area
         )
         this.texts.createMaterialOnMesh(this.title.textMesh, this.title.textCanvas.texture)
 
+        const drawTitle = () =>
+        {
+            if(this.navigation.current)
+                this.title.textCanvas.updateText(this.game.i18n.t(this.navigation.current.titleKey))
+        }
+        this.game.i18n.events.on('change', drawTitle)
+
         this.title.update = (direction) =>
         {
             if(this.title.status === 'hiding')
@@ -626,7 +633,7 @@ export class LabArea extends Area
 
                 gsap.to(this.title.inner.rotation, { x: Math.PI * 2 * rotationDirection, duration: 1, delay: 0, ease: 'back.out(2)', overwrite: true })
 
-                this.title.textCanvas.updateText(this.navigation.current.title)
+                drawTitle()
             } })
         }
     }
@@ -898,10 +905,13 @@ export class LabArea extends Area
                         'center',
                         0.2
                     )
-                    textCanvas.updateText(project.title)
-
-                    const ratio = textCanvas.getMeasure().width / this.texts.density
-                    panelMesh.scale.x = ratio + 0.2
+                    const drawTitle = () =>
+                    {
+                        textCanvas.updateText(this.game.i18n.t(project.titleKey))
+                        panelMesh.scale.x = textCanvas.getMeasure().width / this.texts.density + 0.2
+                    }
+                    drawTitle()
+                    this.game.i18n.events.on('change', drawTitle)
 
                     // Material
                     const material = new MeshDefaultMaterial({

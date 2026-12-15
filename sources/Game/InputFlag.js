@@ -3,7 +3,7 @@ import { Events } from './Events.js'
 
 export class InputFlag
 {
-    constructor(element)
+    constructor(element, i18n)
     {
         // Setup
         this.element = element
@@ -24,6 +24,22 @@ export class InputFlag
 
         this.setCountries()
         this.setSearch()
+
+        const translate = () =>
+        {
+            if(!Intl.DisplayNames)
+                return
+            const names = new Intl.DisplayNames([ i18n.language ], { type: 'region', fallback: 'none' })
+            for(const country of this.countries.values())
+            {
+                const name = names.of(country.code.toUpperCase()) ?? country.name
+                country.element.querySelector('.label').textContent = `${name} (${country.code})`
+                country.terms = `${country.originalTerms} ${name}`
+            }
+            this.searchFlag(this.searchElement.value)
+        }
+        translate()
+        i18n.events.on('change', translate)
 
         // DOM events
         this.removeElement.addEventListener('click', (event) =>
@@ -92,7 +108,9 @@ export class InputFlag
 
             const country = {}
             country.element = element
-            country.terms = `${_country[0]} ${_country[1]} ${_country[2]}`
+            country.name = _country[0]
+            country.originalTerms = `${_country[0]} ${_country[1]} ${_country[2]}`
+            country.terms = country.originalTerms
             country.imageUrl = imageUrl
             country.code = _country[2]
 
@@ -107,7 +125,7 @@ export class InputFlag
 
     setSearch()
     {
-        const searchFlag = (value) =>
+        this.searchFlag = (value) =>
         {
             const sanatizedValue = value.trim()
             let found = false
@@ -127,7 +145,7 @@ export class InputFlag
             {
                 this.countries.forEach((country) =>
                 {
-                    if(country.terms.match(new RegExp(sanatizedValue, 'i')))
+                    if(country.terms.toLowerCase().includes(sanatizedValue.toLowerCase()))
                     {
                         found = true
                         country.element.style.display = 'block'
@@ -148,7 +166,7 @@ export class InputFlag
 
         this.searchElement.addEventListener('input', () =>
         {
-            searchFlag(this.searchElement.value)
+            this.searchFlag(this.searchElement.value)
         })
     }
 

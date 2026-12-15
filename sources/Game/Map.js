@@ -41,18 +41,18 @@ export class Map
     {
         this.locations = {}
         this.locations.items = [
-            { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
-            { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.05 } },
-            { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
-            { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
-            { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.06 } },
-            { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
-            { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
-            { name: 'Lab', respawnName: 'lab', offset: { x: -0.03, y: 0 } },
-            { name: 'Landing', respawnName: 'landing', offset: { x: 0.02, y: 0 } },
-            { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.02 } },
-            { name: 'Social', respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
-            { name: 'Time Machine', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
+            { respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
+            { respawnName: 'altar', offset: { x: 0, y: -0.05 } },
+            { respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
+            { respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
+            { respawnName: 'career', offset: { x: 0, y: -0.06 } },
+            { respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
+            { respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
+            { respawnName: 'lab', offset: { x: -0.03, y: 0 } },
+            { respawnName: 'landing', offset: { x: 0.02, y: 0 } },
+            { respawnName: 'projects', offset: { x: 0, y: -0.02 } },
+            { respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
+            { respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
         ]
 
         for(const item of this.locations.items)
@@ -64,13 +64,14 @@ export class Map
             const html = /* html */`
                 <div class="pin"></div>
                 <div class="name-container">
-                    <div class="name">${item.name}</div>
+                    <div class="name" data-i18n="map.${item.respawnName}"></div>
                 </div>
             `
 
             const element = document.createElement('div')
             element.classList.add('location')
             element.innerHTML = html
+            this.game.i18n.render(element)
             element.style.left = `${(mapPosition.x + item.offset.x)* 100}%`
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
             element.style.zIndex = Math.round(mapPosition.y * 1000)

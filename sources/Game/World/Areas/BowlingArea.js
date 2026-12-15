@@ -1,3 +1,4 @@
+import { localizedTexture } from '../../LocalizedTexture.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../../Game.js'
 import { InteractivePoints } from '../../InteractivePoints.js'
@@ -226,7 +227,7 @@ export class BowlingArea extends Area
     {
         this.restartInteractivePoint = this.game.interactivePoints.create(
             this.references.items.get('restartInteractivePoint')[0].position,
-            'Restart',
+            () => this.game.i18n.t('point.restart'),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_HIDDEN,
             () =>
@@ -307,10 +308,15 @@ export class BowlingArea extends Area
 
         {
             const material = new THREE.MeshBasicNodeMaterial()
-            const labelTexture = this.screen.labelStrike.material.map
+            const labelTexture = localizedTexture(this.game.i18n, this.screen.labelStrike.material.map, (ctx, width, height) =>
+            {
+                ctx.textAlign = 'center'
+                ctx.font = '900 27px sans-serif'
+                ctx.fillText(this.game.i18n.t('bowling.strike'), width / 2, height / 2)
+            })
             material.outputNode = Fn(() =>
             {
-                texture(labelTexture).r.lessThan(0.5).discard()
+                labelTexture.r.lessThan(0.5).discard()
                 return vec4(vec3(2), 1)
             })()
             this.screen.labelStrike.material = material
@@ -386,7 +392,7 @@ export class BowlingArea extends Area
         // Interactive point
         this.game.interactivePoints.create(
             this.references.items.get('bumpersInteractivePoint')[0].position,
-            'Bumpers',
+            () => this.game.i18n.t('point.bumpers'),
             InteractivePoints.ALIGN_LEFT,
             InteractivePoints.STATE_CONCEALED,
             () =>
@@ -479,7 +485,7 @@ export class BowlingArea extends Area
         // Interactive point
         this.game.interactivePoints.create(
             this.references.items.get('jukeboxInteractivePoint')[0].position,
-            'Change song',
+            () => this.game.i18n.t('point.song'),
             InteractivePoints.ALIGN_LEFT,
             InteractivePoints.STATE_CONCEALED,
             () =>

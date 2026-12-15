@@ -85,7 +85,7 @@ export class Title
             }
 
             
-            document.title = 'Bruno' + title.join('')
+            document.title = this.game.i18n.t('site.title') + title.join('')
         }
     }
 }
