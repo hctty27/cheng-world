@@ -5,6 +5,7 @@ export default {
     compatibilityDate: '2026-12-15',
     domains: ['hcsi.cc'],
     workersDev: true,
-    previewUrls: false,
+    // Keep public branch Preview URLs available after production deployments.
+    previewUrls: true,
   },
 }
