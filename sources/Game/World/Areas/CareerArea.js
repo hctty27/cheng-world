@@ -1,7 +1,6 @@
-import { localizedTexture } from '../../LocalizedTexture.js'
+import { profile } from '../../../data/profile.js'
 import * as THREE from 'three/webgpu'
-import { Game } from '../../Game.js'
-import { color, float, Fn, luminance, max, mix, positionGeometry, step, texture, uniform, uv, vec4 } from 'three/tsl'
+import { color, Fn, luminance, max, mix, step, texture, uniform, uv, vec4 } from 'three/tsl'
 import gsap from 'gsap'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Area } from './Area.js'
@@ -10,6 +9,8 @@ export class CareerArea extends Area
 {
     constructor(references)
     {
+        // Remove the upstream dates before the area registers visibility and physics.
+        references.children.find(child => child.name.startsWith('refYear'))?.removeFromParent()
         super(references)
 
         // Debug
@@ -23,7 +24,6 @@ export class CareerArea extends Area
 
         this.setSounds()
         this.setLines()
-        this.setYears()
         this.setAchievement()
     }
 
@@ -68,7 +68,7 @@ export class CareerArea extends Area
         this.lines.activeElevation = 2.5
         this.lines.padding = 0.25
         
-        const lineGroups = this.references.items.get('line')
+        const lineGroups = this.references.items.get('line').slice().sort((a, b) => b.position.z - a.position.z)
 
         const colors = {
             blue: uniform(color('#5390ff')),
@@ -77,14 +77,14 @@ export class CareerArea extends Area
             green: uniform(color('#a2ffab'))
         }
 
-        for(const group of lineGroups)
+        for(const [ index, group ] of lineGroups.entries())
         {
-            const line = {}
+            const line = { index }
             line.group = group
             line.size = parseFloat(line.group.userData.size)
             line.hasEnd = line.group.userData.hasEnd
             line.color = line.group.userData.color
-            line.texture = this.game.resources[`${line.group.userData.texture}Texture`]
+
 
             line.stone = line.group.children.find(child => child.name.startsWith('stone'))
             line.stone.position.y = 0
@@ -104,19 +104,32 @@ export class CareerArea extends Area
                 
                 const baseColor = colors[line.color]
                 // The existing shader reads red for letters and green for the backing.
-                const textMask = localizedTexture(this.game.i18n, line.texture, (ctx, width, height) =>
+                const canvas = document.createElement('canvas')
+                canvas.width = 640
+                canvas.height = 2 * (group.userData.texture.endsWith('Teacher') ? 92 : 60)
+                const ctx = canvas.getContext('2d')
+                const mask = new THREE.CanvasTexture(canvas)
+                mask.flipY = false
+                const draw = () =>
                 {
-                    const rows = this.game.i18n.t(group.userData.texture).split('\n')
-                    const stepY = height / rows.length
-                    rows.forEach((row, index) =>
+                    ctx.fillStyle = '#000'
+                    ctx.fillRect(0, 0, canvas.width, canvas.height)
+                    ctx.textBaseline = 'middle'
+                    const rows = profile.topics[this.game.i18n.language][index].split('\n')
+                    const stepY = canvas.height / rows.length
+                    rows.forEach((row, i) =>
                     {
-                        ctx.font = `${index ? 400 : 700} ${stepY * 0.72}px sans-serif`
+                        ctx.font = `${i ? 400 : 700} ${stepY * 0.72}px sans-serif`
                         ctx.fillStyle = '#0f0'
-                        ctx.fillRect(0, index * stepY, Math.min(width, ctx.measureText(row).width + 8), stepY - 3)
+                        ctx.fillRect(0, i * stepY, Math.min(canvas.width, ctx.measureText(row).width + 16), stepY - 6)
                         ctx.fillStyle = '#f00'
-                        ctx.fillText(row, 4, (index + 0.46) * stepY, width - 8)
+                        ctx.fillText(row, 8, (i + 0.46) * stepY, canvas.width - 16)
                     })
-                })
+                    mask.needsUpdate = true
+                }
+                draw()
+                this.game.i18n.events.on('change', draw)
+                const textMask = texture(mask)
 
                 material.outputNode = Fn(() =>
                 {
@@ -143,14 +156,6 @@ export class CareerArea extends Area
             this.lines.items.push(line)
         }
 
-        this.lines.items.sort((a, b) => b.origin.z - a.origin.z)
-
-        let i = 0
-        for(const line of this.lines.items)
-        {
-            line.index = i++
-        }
-
         // Debug
         if(this.game.debug.active)
         {
@@ -159,115 +164,6 @@ export class CareerArea extends Area
             this.game.debug.addThreeColorBinding(this.debugPanel, colors.purple.value, 'purple')
             this.game.debug.addThreeColorBinding(this.debugPanel, colors.green.value, 'green')
         }
-    }
-
-    setYears()
-    {
-        this.year = {}
-        this.year.group = this.references.items.get('year')[0]
-        this.year.originZ = this.year.group.position.z
-        this.year.size = 17
-        this.year.offsetTarget = 0
-        this.year.start = 2008
-        this.year.current = this.year.start
-
-        //    Digit indexes
-        //
-        //      --- 0 ---
-        //    |           |
-        //    5           1
-        //    |           |
-        //      --- 6 --- 
-        //    |           |
-        //    4           2
-        //    |           |
-        //      --- 3 ---
-
-        const a = 255
-
-        const digitData = new Uint8Array([
-            a, a, a, a, a, a, 0, // 0
-            0, a, a, 0, 0, 0, 0, // 1
-            a, a, 0, a, a, 0, a, // 2
-            a, a, a, a, 0, 0, a, // 3
-            0, a, a, 0, 0, a, a, // 4
-            a, 0, a, a, 0, a, a, // 5
-            a, 0, a, a, a, a, a, // 6
-            a, a, a, 0, 0, 0, 0, // 7
-            a, a, a, a, a, a, a, // 8
-            a, a, a, a, 0, a, a, // 9
-        ])
-
-        this.year.digitsTexture = new THREE.DataTexture(
-            digitData,
-            7,
-            10,
-            THREE.RedFormat,
-            THREE.UnsignedByteType,
-            THREE.UVMapping,
-            THREE.ClampToEdgeWrapping,
-            THREE.ClampToEdgeWrapping,
-            THREE.NearestFilter,
-            THREE.NearestFilter
-        )
-        this.year.digitsTexture.generateMipmaps = false
-        this.year.digitsTexture.needsUpdate = true
-
-        this.year.digits = []
-
-        const digitMeshes = this.year.group.children.filter(child => child.name.startsWith('digit'))
-
-        for(const mesh of digitMeshes)
-        {
-            const digit = {}
-            digit.mesh = mesh
-            digit.indexUniform = uniform(0)
-            
-            const material = new THREE.MeshBasicNodeMaterial()
-            material.outputNode = vec4(1.7)
-
-            material.positionNode = Fn(() =>
-            {
-                const barUv = uv(1).toVar()
-
-                const uvY = digit.indexUniform.div(10).add(float(0.5).div(10))
-                barUv.y.assign(uvY)
-
-                const barActive = texture(this.year.digitsTexture, barUv).r
-
-                const newPosition = positionGeometry.toVar()
-                newPosition.y.subAssign(barActive.oneMinus())
-
-                return newPosition
-            })()
-
-            digit.mesh.material = material
-
-            this.year.digits.push(digit)
-        }
-
-        this.year.updateDigits = (year = 2025) =>
-        {
-            const yearString = `${year}`
-            let i = 0
-            for(const digit of this.year.digits)
-            {
-                digit.indexUniform.value = parseInt(yearString[i])
-                i++
-            }
-        }
-
-        this.year.updateDigits(this.year.current)
-
-        // // Test mesh
-        // const mesh = new THREE.Mesh(
-        //     new THREE.PlaneGeometry(2, 2),
-        //     new THREE.MeshBasicMaterial({ map: this.year.digitsTexture, side: THREE.DoubleSide })
-        // )
-        // mesh.position.y = 4
-        // mesh.position.z = -30
-        // mesh.position.x = -10
-        // this.game.scene.add(mesh)
     }
 
     setAchievement()
@@ -363,27 +259,6 @@ export class CareerArea extends Area
             }
 
             line.stone.position.z += (line.offsetTarget - line.stone.position.z) * this.game.ticker.deltaScaled * 10
-        }
-
-        // Year
-        const delta = this.year.originZ - this.game.player.position.z
-
-        if(delta > this.year.size)
-            this.year.offsetTarget = this.year.size
-        else if(delta < 0)
-            this.year.offsetTarget = 0
-        else
-            this.year.offsetTarget = delta
-
-        const finalPositionZ = this.year.originZ - this.year.offsetTarget
-        this.year.group.position.z += (finalPositionZ - this.year.group.position.z) * this.game.ticker.deltaScaled * 10
-
-        const yearCurrent = this.year.start + Math.floor(this.year.offsetTarget)
-
-        if(yearCurrent !== this.year.current)
-        {
-            this.year.current = yearCurrent
-            this.year.updateDigits(this.year.current)
         }
     }
 }

@@ -3,25 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="site.title">Bruno 的世界</title>
-
-    <meta name="description" content="Bruno Simon's creative portfolio">
-
-    <meta itemprop="name" content="Bruno Simon">
-    <meta itemprop="description" content="Bruno Simon's creative portfolio">
-    <meta itemprop="image" content="https://bruno-simon.com/social/share-image.png?cb=a">
-
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Bruno Simon">
-    <meta name="twitter:description" content="Bruno Simon's creative portfolio">
-    <meta name="twitter:image" content="https://bruno-simon.com/social/share-image.png?cb=a">
-
-    <meta property="og:site_name" content="Three.js Journey">
+    <title data-i18n="site.title">{{title}}</title>
+    <meta name="description" content="{{description}}">
+    <link rel="canonical" href="{{site}}">
+    <meta property="og:site_name" content="{{title}}">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://bruno-simon.com/">
-    <meta property="og:title" content="Bruno Simon">
-    <meta property="og:description" content="Bruno Simon's creative portfolio">
-    <meta property="og:image" content="https://bruno-simon.com/social/share-image.png?cb=a">
+    <meta property="og:url" content="{{site}}">
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{description}}">
+    <meta property="og:image" content="{{site}}social/cheng-world.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{title}}">
+    <meta name="twitter:description" content="{{description}}">
+    <meta name="twitter:image" content="{{site}}social/cheng-world.jpg">
+    <meta name="theme-color" content="#211932">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,23 +28,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicons/favicon.svg" loading="lazy" />
     <link rel="shortcut icon" href="/favicons/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="Bruno's" />
+    <meta name="apple-mobile-web-app-title" content="{{title}}" />
     <link rel="manifest" href="/favicons/site.webmanifest" />
 
     <link rel="preload" href="/respawns/respawnsReferences-compressed.glb" as="fetch" crossorigin>
     <link rel="preload" href="/behindTheScene/stars.ktx" as="fetch" crossorigin>
     <link rel="preload" href="/intro/sound.ktx" as="fetch" crossorigin>
     <link rel="preload" href="/palette.ktx" as="fetch" crossorigin>
-    
-    <!-- Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JMSN30BQ5J"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-
-        gtag('config', '%VITE_ANALYTICS_TAG%');
-    </script>
 </head>
 <body>
 
@@ -189,7 +174,7 @@
 
                         <!-- Options -->
                         <div class="js-preview preview options-preview">
-                            <img class="background" src="ui/previews/options.webp" loading="lazy" draggable="false">
+                            <img class="background" src="ui/previews/home.webp" loading="lazy" draggable="false">
                         </div>
 
                         <!-- Controls -->
@@ -224,11 +209,11 @@
                         <!-- Intro -->
                         <div class="js-content content home-content">
                             <div class="content-inner">
-                                <div class="title" data-i18n="home.title">Bruno's Home</div>
-                                <p class="text" data-i18n="home.welcome">Welcome!</p>
-                                <p class="text" data-i18n="home.about">My name is <strong>Bruno Simon</strong>, and I'm a <strong data-i18n="home.role">creative developer</strong> (mostly for the web).</p>
-                                <p class="text" data-i18n="home.explore">This is my portfolio. Please drive around to learn more about me and discover the many secrets of this world.</p>
-                                <p class="text" data-i18n="home.careful">And don't break anything!</p>
+                                <div class="title" data-i18n="home.title">{{title}}</div>
+                                <p class="text" data-i18n="home.about">我是<strong data-i18n="home.name"></strong>，一名<strong data-i18n="home.role"></strong>。</p>
+                                <p class="text" data-i18n="home.explore"></p>
+                                <p class="text" data-i18n="home.careful"></p>
+                                <p class="text"><a href="{{github}}" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p>
                             </div>
                         </div>
 
@@ -692,39 +677,25 @@
                         <div class="js-content content behindTheScene-content">
                             <div class="content-inner">
                                 <div class="title" data-i18n="map.behindTheScene">Behind the scene</div>
-                                <p class="text" data-i18n="about.thanks">
-                                    Thank you for visiting my portfolio!
-                                    <br />If you are curious about the stack and how I built this project, here’s everything you need to know.
-                                </p>
-                                
+                                <p class="text" data-i18n="about.thanks"><a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">Bruno Simon</a><br></p>
+
                                 <h2 class="title">Three.js</h2>
                                 <p class="text" data-i18n="about.three">
                                     <a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a> is the library I’m using to render this 3D world.
                                     <br />It was created by <strong>mr.doob</strong> (<a href="https://x.com/mrdoob" target="_blank" rel="noreferrer">X</a>, <a href="http://github.com/mrdoob" target="_blank" rel="noreferrer">GitHub</a>), followed by hundreds of awesome developers, one of which being Sunag (<a href="https://x.com/sea3dformat" target="_blank" rel="noreferrer">X</a>, <a href="https://github.com/sunag" target="_blank" rel="noreferrer">GitHub</a>) who added <a href="https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language" target="_blank" rel="noreferrer">TSL</a>, enabling the use of both WebGL and WebGPU, making this portfolio possible.
                                 </p>
                                 
-                                <h2 class="title">Three.js Journey</h2>
-                                <p class="text" data-i18n="about.learn">
-                                    If you want to learn Three.js, I got you covered with this <a href="https://threejs-journey.com" target="_blank" rel="noreferrer" data-i18n="about.course">huge course</a>.
-                                    <br />It contains everything you need to start building awesome stuff with Three.js (and much more).
-                                </p>
-                                
-                                <h2 class="title" data-i18n="about.logs">Devlogs</h2>
-                                <p class="text" data-i18n="about.videos">
-                                    I’ve been making devlogs since the very start of this portfolio and you can find them all on my <a href="https://www.youtube.com/playlist?list=PL5nApUt6Z8sTZxEsEMd8x89OCKCAAfNL0" target="_blank" rel="noreferrer" data-i18n="about.channel">Youtube channel</a>.
-                                </p>
-                                
                                 <h2 class="title" data-i18n="about.source">Source code</h2>
                                 <p class="text" data-i18n="about.code">
-                                    The code is available on <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">GitHub</a> under <a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer" data-i18n="about.mit">MIT license</a>. Even the Blender files are there, so have fun!
-                                    <br />For security reasons, I’m not sharing the server code, but the portfolio works without it.
+                                    <a href="{{repository}}" target="_blank" rel="noreferrer">GitHub</a>
+                                    <a href="{{repository}}/blob/main/license.md" target="_blank" rel="noreferrer" data-i18n="about.mit">MIT</a>
                                 </p>
-                                
-                                <h2 class="title" data-i18n="about.music">Musics</h2>
+
+                                <h2 class="title" data-i18n="about.music"></h2>
                                 <p class="text" data-i18n="about.songs">
-                                    The music you hear was made especially for this portfolio by the awesome Kounine (<a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>).
-                                    <br />They are now under <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer" data-i18n="about.cc">CC0 license</a>, meaning you can do whatever you want with them!
-                                    <br />Download them <a href="https://github.com/brunosimon/folio-2025/tree/main/static/sounds/musics" target="_blank" rel="noreferrer" data-i18n="about.here">here</a>.
+                                    <a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>
+                                    <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer" data-i18n="about.cc">CC0</a>
+                                    <a href="{{repository}}/tree/main/static/sounds/musics" target="_blank" rel="noreferrer" data-i18n="about.here"></a>
                                 </p>
 
                                 <h2 class="title" data-i18n="about.links">Some more links</h2>
@@ -735,7 +706,7 @@
                                 </ul>
 
                                 <p class="text text-faded text-align-right">
-                                    — Bruno
+                                    — {{name}}
                                 </p>
                             </div>
                         </div>
@@ -819,50 +790,6 @@
                                 Restart
                             </button>
 
-                        </div>
-                    
-                    </div>
-                </div>
-            </div>
-
-            <!-- Discord -->
-            <div class="js-modal modal discord" data-name="discord">
-                <div class="container">
-                    <div class="content">
-                        <button data-i18n-label="nav.close" class="js-close close">
-                            <img class="icon is-default" src="ui/close.svg" loading="lazy">
-                            <span class="icon is-xbox">A</span>
-                        </button>
-
-                        <div class="title"><img src="ui/discord.svg" loading="lazy"> Discord</div>
-
-                        <div class="items">
-                            <div class="item">
-                                <div class="title-container">
-                                    <div class="line left"></div>
-                                    <div class="title" data-i18n="discord.public">Public server</div>
-                                    <div class="line right"></div>
-                                </div>
-                                <p data-i18n="discord.community">Come hang out with the community<span class="optional" data-i18n="discord.share">, show us your projects and ask us anything</span>.</p>
-                                <div class="button-container">
-                                    <a href="https://discord.com/channels/769928116701233152/1445064878384480288" target="_blank" rel="noreferrer" class="button" data-i18n="discord.join">
-                                        Join server
-                                    </a>
-                                </div>
-                            </div>
-                            <div class="item">
-                                <div class="title-container">
-                                    <div class="line left"></div>
-                                    <div class="title" data-i18n="discord.private">Private messages</div>
-                                    <div class="line right"></div>
-                                </div>
-                                <p data-i18n="discord.contact">Contact me directly.<span class="optional" data-i18n="discord.wait"><br />I have to warn you, I try to answer everyone, but it might take a while.</span></p>
-                                <div class="button-container">
-                                    <a href="https://discord.com/users/202907325722263553" target="_blank" rel="noreferrer" class="button" data-i18n="discord.chat">
-                                        Start chating
-                                    </a>
-                                </div>
-                            </div>
                         </div>
                     
                     </div>

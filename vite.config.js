@@ -1,3 +1,4 @@
+import { renderProfile } from './scripts/profile.js'
 import 'dotenv/config'
 import restart from 'vite-plugin-restart'
 import wasm from 'vite-plugin-wasm'
@@ -23,6 +24,7 @@ export default {
     },
     plugins:
     [
+        { name: 'profile', transformIndexHtml: { order: 'pre', handler: renderProfile } },
         wasm(),
         restart({ restart: [ '../static/**', ] }), // Restart server on static file change
         nodePolyfills(),

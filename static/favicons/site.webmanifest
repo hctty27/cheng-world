@@ -1,6 +1,6 @@
 {
-  "name": "Bruno's",
-  "short_name": "Bruno's",
+  "name": "程的世界",
+  "short_name": "程的世界",
   "icons": [
     {
       "src": "/favicons/web-app-manifest-192x192.png",
@@ -15,7 +15,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#ffffff",
-  "background_color": "#ffffff",
+  "theme_color": "#211932",
+  "background_color": "#211932",
   "display": "standalone"
 }
