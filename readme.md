@@ -1,6 +1,10 @@
-# Folio 2025
+# [程的世界 · Cheng’s World](https://hcsi.cc/)
 
-![image info](./static/social/share-image.png)
+![CHENG WORLD](./static/social/cheng-world.jpg)
+
+这是程的 3D 个人网站。默认使用简体中文，可在设置中切换繁体中文和英文。个人简介、公开链接和展区主题集中在 [profile.js](./sources/data/profile.js)。
+
+本站基于 [Bruno Simon 的 Folio 2025](https://github.com/brunosimon/folio-2025) 改编，保留 [MIT 许可](./license.md)。项目区和实验室目前展示原作者的作品。
 
 ## Setup
 
@@ -12,7 +16,7 @@ Download and install [Node.js](https://nodejs.org/en/download/) then run this fo
 # Install dependencies
 npm install --force
 
-# Serve at localhost:1234
+# Start the development server
 npm run dev
 
 # Build for production in the dist/ directory

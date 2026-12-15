@@ -57,7 +57,11 @@ export class I18n
     render(root = document)
     {
         if(root === document)
+        {
             document.documentElement.lang = this.language
+            for(const tag of document.querySelectorAll('meta[name="description"]'))
+                tag.content = this.t('site.description')
+        }
 
         for(const element of root.querySelectorAll('[data-i18n]'))
             this.bind(element, element.dataset.i18n)

@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { Game } from '../../Game.js'
 import { InteractivePoints } from '../../InteractivePoints.js'
 import socialData from '../../../data/social.js'
 import { InstancedGroup } from '../../InstancedGroup.js'
@@ -10,6 +9,12 @@ export class SocialArea extends Area
 {
     constructor(model)
     {
+        // Do not attach the original author's accounts to this profile.
+        for(const child of [...model.children])
+        {
+            if(/^(x|bluesky|youtube|mail|twitch|linkedIn|discord)PhysicalDynamic/i.test(child.name))
+                child.removeFromParent()
+        }
         super(model)
 
         this.center = this.references.items.get('center')[0].position
@@ -34,11 +39,9 @@ export class SocialArea extends Area
     setLinks()
     {
         const radius = 6
-        let i = 0
-
         for(const link of socialData)
         {
-            const angle = i * Math.PI / (socialData.length - 1)
+            const angle = link.slot * Math.PI / 7
             const position = this.center.clone()
             position.x += Math.cos(angle) * radius
             position.y = 1
@@ -47,14 +50,11 @@ export class SocialArea extends Area
             this.interactivePoint = this.game.interactivePoints.create(
                 position,
                 link.name,
-                link.align === 'left' ? InteractivePoints.ALIGN_LEFT : InteractivePoints.ALIGN_RIGHT,
+                link.slot >= 5 ? InteractivePoints.ALIGN_LEFT : InteractivePoints.ALIGN_RIGHT,
                 InteractivePoints.STATE_CONCEALED,
                 () =>
                 {
-                    if(link.url)
-                        window.open(link.url, '_blank')
-                    else(link.modal)
-                        this.game.modals.open(link.modal)
+                    window.open(link.url, '_blank', 'noopener,noreferrer')
                 },
                 () =>
                 {
@@ -69,8 +69,6 @@ export class SocialArea extends Area
                     this.game.inputs.interactiveButtons.removeItems(['interact'])
                 }
             )
-            
-            i++
         }
     }
 
@@ -173,7 +171,7 @@ export class SocialArea extends Area
     {
         const interactiveArea = this.game.interactivePoints.create(
             this.references.items.get('onlyFans')[0].position,
-            'OnlyFans',
+            () => this.game.i18n.t('point.fan'),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>

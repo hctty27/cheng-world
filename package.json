@@ -1,11 +1,11 @@
 {
-  "name": "bruno-simon-folio-2025",
+  "name": "cheng-world",
   "version": "0.0.0",
   "main": "index.js",
   "type": "module",
   "scripts": {
     "dev": "vite --mode development",
-    "prebuild": "node --test tests/i18n.test.js",
+    "prebuild": "node --test",
     "build": "vite build --mode production",
     "preview": "vite preview",
     "compress": "node scripts/compress.js static/"
