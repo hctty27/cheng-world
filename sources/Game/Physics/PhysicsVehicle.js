@@ -108,6 +108,22 @@ export class PhysicsVehicle
         this.chassis.mass = this.chassis.physical.body.mass()
     }
 
+    fitVehicle(fit)
+    {
+        // Keep the same rigid body, velocity, contact groups and respawn state.
+        Object.assign(this.wheels.settings.offset, { x: fit.x, z: fit.z })
+        this.wheels.settings.radius = fit.radius
+        this.suspensionsHeights.low = fit.restLength
+        this.wheels.updateSettings()
+        const { colliders, body } = this.chassis.physical
+        fit.colliders.forEach(([ x, y, z, offsetX, offsetY ], index) =>
+        {
+            colliders[index].setHalfExtents({ x, y, z })
+            colliders[index].setTranslationWrtParent({ x: offsetX, y: offsetY, z: 0 })
+        })
+        body.wakeUp()
+    }
+
     setWheels()
     {
         // Setup

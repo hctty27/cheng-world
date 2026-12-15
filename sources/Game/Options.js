@@ -1,3 +1,4 @@
+import { VehicleSelector } from './Vehicles/VehicleSelector.js'
 import { Game } from './Game.js'
 
 export class Options
@@ -18,6 +19,7 @@ export class Options
         this.setReset()
         this.setRenderer()
         this.setServer()
+        this.garage = new VehicleSelector(this.game)
     }
 
     setSound()

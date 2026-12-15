@@ -65,3 +65,135 @@
         .button
             height 40px
             line-height 40px
+
+    .tabs
+        width 100%
+        .tabs-navigation
+            margin-bottom 16px
+            padding 4px
+            background rgba(0,0,0,.2)
+            border-radius 12px
+            .tab
+                height auto
+                justify-content center
+                border-radius 9px
+                font-size 0.9rem
+                color #b8afbf
+                &.is-active
+                    color white
+                    background #493e52
+
+        .tabs-content-item
+            display none
+            position relative
+            &.is-active
+                display flex
+
+    button:focus-visible
+        outline 2px solid #fff
+        outline-offset 2px
+
+    .garage-inner
+        width 100%
+        padding-top 12px
+
+    .garage-heading
+        display flex
+        align-items center
+        justify-content space-between
+        margin-bottom 24px
+        font-size .75rem
+        color #d2c6db
+        letter-spacing .16em
+        font-variant-numeric tabular-nums
+        button
+            width 44px
+            height 44px
+            font 32px/38px sans-serif
+            border-radius 50%
+            border 1px solid #685c70
+            &:hover
+                background #493e52
+
+    .garage-choice
+        display grid
+        width 100%
+        grid-template-columns 1fr auto
+        align-items center
+        text-align left
+        gap 5px 10px
+        margin-bottom 12px
+        padding 18px
+        border 1px solid #514655
+        border-radius 14px
+        font-weight 700
+        &::after
+            content ''
+            grid-area 1 / 2 / 3 / 3
+            width 12px
+            height 12px
+            border 2px solid #776b80
+            border-radius 50%
+        small
+            grid-column 1
+            font-weight 400
+            font-size .78rem
+            color #c7bdce
+        &[aria-pressed=true]
+            background linear-gradient(115deg, #43374d, #30273b)
+            border-color #ddb0ff
+            &::after
+                background #ecceff
+                border-color #ecceff
+                box-shadow inset 0 0 0 3px #30273b
+        &.driving span::after
+            content ' ✓'
+            color #d5ff95
+
+    .garage-use
+        margin-top 26px
+        &:disabled
+            cursor default
+            color #d5ff95
+            border-color #6b7555
+
+    .garage-status
+        margin-top 10px
+        color #ffc2cc
+        font-size .8rem
+
+    @media (max-height 620px), (max-width 520px)
+        .garage-inner
+            padding-top 0
+        .garage-heading, .tabs .tabs-navigation
+            margin-bottom 10px
+        .garage-choice
+            padding 12px
+        .garage-use
+            margin-top 14px
+
+.menu .options-preview .garage-stage:not([hidden])
+    position absolute
+    inset 0
+    z-index 1
+    overflow hidden
+    background radial-gradient(ellipse at 50% 42%, #665d74, #352c40 65%, #241d2b)
+    & + img
+        display none
+    canvas
+        position absolute
+        inset 0
+        width 100%
+        height 100%
+        touch-action none
+        cursor grab
+        &:active
+            cursor grabbing
+    .garage-hint
+        position absolute
+        bottom 6%
+        width 100%
+        text-align center
+        font-size .74rem
+        color #dfd7e6
+        pointer-events none
