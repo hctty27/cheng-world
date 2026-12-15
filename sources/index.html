@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bruno's</title>
+    <title data-i18n="site.title">Bruno 的世界</title>
 
     <meta name="description" content="Bruno Simon's creative portfolio">
 
@@ -67,17 +67,17 @@
         <div class="js-touch-buttons touch-buttons">
             <div class="js-overlay overlay"></div>
             <div class="list">
-                <button data-name="interact" class="js-button interact">Interact</button>
-                <button data-name="unstuck" class="js-button unstuck">Unstuck</button>
-                <button data-name="previous" class="js-button previous"></button>
-                <button data-name="next" class="js-button next"></button>
-                <button data-name="open" class="js-button open"></button>
-                <button data-name="close" class="js-button close"></button>
+                <button data-name="interact" class="js-button interact" data-i18n="controls.interact">Interact</button>
+                <button data-name="unstuck" class="js-button unstuck" data-i18n="controls.unstuck">Unstuck</button>
+                <button data-i18n-label="nav.previous" data-name="previous" class="js-button previous"></button>
+                <button data-i18n-label="nav.next" data-name="next" class="js-button next"></button>
+                <button data-i18n-label="nav.open" data-name="open" class="js-button open"></button>
+                <button data-i18n-label="nav.close" data-name="close" class="js-button close"></button>
             </div>
         </div>
 
         <!-- Menu trigger -->
-        <button class="js-menu-trigger menu-trigger">
+        <button data-i18n-label="nav.menu" class="js-menu-trigger menu-trigger">
             <div class="button-inner">
                 <div class="icon-container">
                     <div class="icon">
@@ -103,7 +103,7 @@
 
             <div class="inner">
 
-                <button class="js-close close">
+                <button data-i18n-label="nav.close" class="js-close close">
                     <div class="button-inner">
                         <div class="icon-container">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
@@ -115,7 +115,7 @@
                 <div class="js-navigation navigation">
 
                     <!-- Intro -->
-                    <button class="js-navigation-item item" data-name="home">
+                    <button class="js-navigation-item item" data-i18n-label="home.title" data-name="home">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/home.svg" loading="lazy">
@@ -124,7 +124,7 @@
                     </button>
 
                     <!-- Intro -->
-                    <button class="js-navigation-item item" data-name="options">
+                    <button class="js-navigation-item item" data-i18n-label="settings.title" data-name="options">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/gear.svg" loading="lazy">
@@ -133,7 +133,7 @@
                     </button>
 
                     <!-- Controls -->
-                    <button class="js-navigation-item item" data-name="controls">
+                    <button class="js-navigation-item item" data-i18n-label="point.controls" data-name="controls">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/controls/gamepad.svg" loading="lazy">
@@ -142,7 +142,7 @@
                     </button>
 
                     <!-- Achievements -->
-                    <button class="js-navigation-item item" data-name="achievements">
+                    <button class="js-navigation-item item" data-i18n-label="map.achievements" data-name="achievements">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/medal.svg" loading="lazy">
@@ -151,7 +151,7 @@
                     </button>
 
                     <!-- Circuit -->
-                    <button class="js-navigation-item item" data-name="circuit">
+                    <button class="js-navigation-item item" data-i18n-label="map.circuit" data-name="circuit">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/wheel.svg" loading="lazy">
@@ -160,7 +160,7 @@
                     </button>
 
                     <!-- Whispers -->
-                    <button class="js-navigation-item item" data-name="whispers">
+                    <button class="js-navigation-item item" data-i18n-label="whispers.title" data-name="whispers">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/whispers/whisper-fill.svg" loading="lazy">
@@ -169,7 +169,7 @@
                     </button>
 
                     <!-- Behind the scene -->
-                    <button class="js-navigation-item item" data-name="behindTheScene">
+                    <button class="js-navigation-item item" data-i18n-label="map.behindTheScene" data-name="behindTheScene">
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/question.svg" loading="lazy">
@@ -210,7 +210,7 @@
                         <!-- Whispers -->
                         <div class="js-preview preview whispers-preview">
                             <img class="background" src="ui/previews/whispers.webp" loading="lazy" draggable="false">
-                            <div class="js-preview-message message title"> <span class="js-text text" contenteditable="">Your message here</span><div class="js-flag flag"></div> </div>
+                            <div class="js-preview-message message title"> <span class="js-text text" contenteditable="">在这里留言</span><div class="js-flag flag"></div> </div>
                         </div>
 
                         <!-- Behind the scene -->
@@ -224,78 +224,88 @@
                         <!-- Intro -->
                         <div class="js-content content home-content">
                             <div class="content-inner">
-                                <div class="title">Bruno's Home</div>
-                                <p class="text">Welcome!</p>
-                                <p class="text">My name is <strong>Bruno Simon</strong>, and I'm a <strong>creative developer</strong> (mostly for the web).</p>
-                                <p class="text">This is my portfolio. Please drive around to learn more about me and discover the many secrets of this world.</p>
-                                <p class="text">And don't break anything!</p>
+                                <div class="title" data-i18n="home.title">Bruno's Home</div>
+                                <p class="text" data-i18n="home.welcome">Welcome!</p>
+                                <p class="text" data-i18n="home.about">My name is <strong>Bruno Simon</strong>, and I'm a <strong data-i18n="home.role">creative developer</strong> (mostly for the web).</p>
+                                <p class="text" data-i18n="home.explore">This is my portfolio. Please drive around to learn more about me and discover the many secrets of this world.</p>
+                                <p class="text" data-i18n="home.careful">And don't break anything!</p>
                             </div>
                         </div>
 
                         <!-- Options -->
                         <div class="js-content content options-content">
                             <div class="content-inner">
-                                <div class="title">Options</div>
+                                <div class="title" data-i18n="settings.title">Options</div>
                                 <table class="options">
                                     <tbody>
                                         <tr>
+                                            <td><label for="language" data-i18n="settings.language">语言 / Language</label></td>
                                             <td>
+                                                <select id="language" class="js-language button is-small">
+                                                    <option lang="zh-CN" value="zh-CN">简体中文</option>
+                                                    <option lang="zh-TW" value="zh-TW">繁體中文</option>
+                                                    <option lang="en" value="en">English</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td data-i18n="settings.sound">
                                                 Audio 
                                             </td>
                                             <td>
-                                                <button class="js-audio-toggle audio-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Toggles sound</div>
+                                                <button data-i18n-label="settings.toggle" class="js-audio-toggle audio-toggle button is-small has-tooltip">
+                                                    <div class="tooltip" data-i18n="settings.toggle">Toggles sound</div>
                                                     <img class="icon icon-audio audio-on" src="ui/audio/audioOn.svg" loading="lazy">
                                                     <img class="icon icon-audio audio-off" src="ui/audio/audioOff.svg" loading="lazy">
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td>
+                                            <td data-i18n="settings.quality">
                                                 Quality 
                                             </td>
                                             <td>
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Toggles some effects</div>
+                                                    <div class="tooltip" data-i18n="settings.effects">Toggles some effects</div>
                                                     <span>Low</span>
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td>
+                                            <td data-i18n="settings.stuck">
                                                 I'm stuck!
                                             </td>
                                             <td>
-                                                <button class="js-respawn button is-small has-tooltip">
-                                                    <div class="tooltip">Teleports you to the closest respawn</div>
+                                                <button class="js-respawn button is-small has-tooltip" data-i18n="settings.respawn">
+                                                    <div class="tooltip" data-i18n="settings.nearest">Teleports you to the closest respawn</div>
                                                     Respawn
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td>
+                                            <td data-i18n="settings.reset">
                                                 Reset
                                             </td>
                                             <td>
-                                                <button class="js-reset button is-small has-tooltip">
-                                                    <div class="tooltip">Resets every object</div>
+                                                <button class="js-reset button is-small has-tooltip" data-i18n="settings.resetAction">
+                                                    <div class="tooltip" data-i18n="settings.restore">Resets every object</div>
                                                     Reset
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td>
+                                            <td data-i18n="settings.renderer">
                                                 Renderer
                                             </td>
                                             <td>
                                                 <button class="js-renderer button is-small is-disabled is-success has-tooltip">
-                                                    <div class="js-tooltip tooltip">Best for performance</div>
+                                                    <div class="js-tooltip tooltip" data-i18n="settings.performance">Best for performance</div>
                                                     <span>WebGPU</span>
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td>
+                                            <td data-i18n="settings.server">
                                                 Server
                                             </td>
                                             <td>
@@ -320,21 +330,21 @@
                                             <span class="icon-container">
                                                 <span class="icon icon-mouse-keyboard"></span>
                                             </span>
-                                            <span class="label">Mouse Keyboard</span>
+                                            <span class="label" data-i18n="controls.keyboard">Mouse Keyboard</span>
                                         </button>
                                         <button class="js-tabs-navigation-item tab" data-tabs-name="touch">
                                             <div class="active-background"></div>
                                             <span class="icon-container">
                                                 <span class="icon icon-touch"></span>
                                             </span>
-                                            <span class="label">Mobile Tablet</span>
+                                            <span class="label" data-i18n="controls.mobile">Mobile Tablet</span>
                                         </button>
                                         <button class="js-tabs-navigation-item tab" data-tabs-name="gamepad">
                                             <div class="active-background"></div>
                                             <span class="icon-container">
                                                 <span class="icon icon-gamepad"></span>
                                             </span>
-                                            <span class="label">Gamepad</span>
+                                            <span class="label" data-i18n="controls.gamepad">Gamepad</span>
                                         </button>
                                     </div>
                                     <div class="js-tabs-content text text-small tabs-content">
@@ -345,52 +355,52 @@
                                                 <table>
                                                     <tbody>
                                                         <tr>
-                                                            <td><span class="key">WASD</span> or <span class="key">ARROWS</span></td>
-                                                            <td>Move around</td>
+                                                            <td data-i18n="controls.or"><span class="key">WASD</span> or <span class="key" data-i18n="controls.arrows">ARROWS</span></td>
+                                                            <td data-i18n="controls.drive">Move around</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">SHIFT</span></td>
-                                                            <td>Boost</td>
+                                                            <td data-i18n="controls.boost">Boost</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">CTRL LEFT</span> or <span class="key">B</span></td>
-                                                            <td>Brake</td>
+                                                            <td data-i18n="controls.or"><span class="key" data-i18n="controls.ctrl">CTRL LEFT</span> or <span class="key">B</span></td>
+                                                            <td data-i18n="controls.brake">Brake</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">SPACE</span></td>
-                                                            <td>Jump</td>
+                                                            <td data-i18n="controls.jump">Jump</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">ENTER</span></td>
-                                                            <td>Interact</td>
+                                                            <td data-i18n="controls.interact">Interact</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">M</span></td>
-                                                            <td>Map</td>
+                                                            <td data-i18n="controls.map">Map</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">L</span></td>
-                                                            <td>Mute</td>
+                                                            <td data-i18n="controls.mute">Mute</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">T</span></td>
-                                                            <td>Post a whisper</td>
+                                                            <td data-i18n="controls.post">Post a whisper</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">R</span></td>
-                                                            <td>Respawn</td>
+                                                            <td data-i18n="controls.respawn">Respawn</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">NUM KEYS</span>/<span class="key">NUM PAD</span></td>
-                                                            <td>Activate hydraulics</td>
+                                                            <td><span class="key" data-i18n="controls.numbers">NUM KEYS</span>/<span class="key" data-i18n="controls.pad">NUM PAD</span></td>
+                                                            <td data-i18n="controls.activate">Activate hydraulics</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">LEFT CLICK (DRAG)</span></td>
-                                                            <td>Move camera</td>
+                                                            <td><span class="key" data-i18n="controls.drag">LEFT CLICK (DRAG)</span></td>
+                                                            <td data-i18n="controls.camera">Move camera</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">H</span></td>
-                                                            <td>Honk</td>
+                                                            <td data-i18n="controls.honk">Honk</td>
                                                         </tr>
                                                     </tbody>
                                                 </table>
@@ -403,16 +413,16 @@
                                                 <table>
                                                     <tbody>
                                                         <tr>
-                                                            <td><span class="key">One finger</span></td>
-                                                            <td>Move the car</td>
+                                                            <td><span class="key" data-i18n="controls.one">One finger</span></td>
+                                                            <td data-i18n="controls.move">Move the car</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">Two fingers</span></td>
-                                                            <td>Move camera / zoom</td>
+                                                            <td><span class="key" data-i18n="controls.two">Two fingers</span></td>
+                                                            <td data-i18n="controls.pan">Move camera / zoom</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">Tap (on the car)</span></td>
-                                                            <td>Jump</td>
+                                                            <td><span class="key" data-i18n="controls.tap">Tap (on the car)</span></td>
+                                                            <td data-i18n="controls.jump">Jump</td>
                                                         </tr>
                                                     </tbody>
                                                 </table>
@@ -430,73 +440,73 @@
                                                                 <span class="is-gamepad-button is-xbox key">B</span>
                                                                 <span class="is-gamepad-button is-playstation is-icon circle"></span>
                                                             </td>
-                                                            <td>Boost</td>
+                                                            <td data-i18n="controls.boost">Boost</td>
                                                         </tr>
                                                         <tr>
                                                             <td>
                                                                 <span class="is-gamepad-button is-xbox key">Y</span>
                                                                 <span class="is-gamepad-button is-playstation is-icon triangle"></span>
                                                             </td>
-                                                            <td>Jump</td>
+                                                            <td data-i18n="controls.jump">Jump</td>
                                                         </tr>
                                                         <tr>
                                                             <td>
                                                                 <span class="is-gamepad-button is-xbox key">X</span>
                                                                 <span class="is-gamepad-button is-playstation is-icon square"></span>
                                                             </td>
-                                                            <td>Brake</td>
+                                                            <td data-i18n="controls.brake">Brake</td>
                                                         </tr>
                                                         <tr>
                                                             <td>
                                                                 <span class="is-gamepad-button is-xbox key">A</span>
                                                                 <span class="is-gamepad-button is-playstation is-icon cross"></span>
                                                             </td>
-                                                            <td>Interact / Exit</td>
+                                                            <td data-i18n="controls.exit">Interact / Exit</td>
                                                         </tr>
                                                         <tr>
                                                             <td>
                                                                 <span class="is-gamepad-button is-xbox key">LT</span>
                                                                 <span class="is-gamepad-button is-playstation key">L2</span>
                                                             </td>
-                                                            <td>Accelerate</td>
+                                                            <td data-i18n="controls.accelerate">Accelerate</td>
                                                         </tr>
                                                         <tr>
                                                             <td>
                                                                 <span class="is-gamepad-button is-xbox key">RT</span>
                                                                 <span class="is-gamepad-button is-playstation key">R2</span>
                                                             </td>
-                                                            <td>Backward accelerate</td>
+                                                            <td data-i18n="controls.reverse">Backward accelerate</td>
                                                         </tr>
                                                         <tr>
                                                             <td>
                                                                 <span class="is-gamepad-button is-xbox key">LB / RB</span>
                                                                 <span class="is-gamepad-button is-playstation key">L1 / R1</span>
                                                             </td>
-                                                            <td>Hydraulics</td>
+                                                            <td data-i18n="controls.hydraulics">Hydraulics</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">Joystick Left</span></td>
-                                                            <td>Turn wheels</td>
+                                                            <td><span class="key" data-i18n="controls.left">Joystick Left</span></td>
+                                                            <td data-i18n="controls.steer">Turn wheels</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">Joystick Left (press)</span></td>
-                                                            <td>Honk</td>
+                                                            <td><span class="key" data-i18n="controls.pressLeft">Joystick Left (press)</span></td>
+                                                            <td data-i18n="controls.honk">Honk</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">Joystick Right</span></td>
-                                                            <td>Move camera</td>
+                                                            <td><span class="key" data-i18n="controls.right">Joystick Right</span></td>
+                                                            <td data-i18n="controls.camera">Move camera</td>
                                                         </tr>
                                                         <tr>
-                                                            <td><span class="key">Joystick Right (press)</span></td>
-                                                            <td>Zoom in/out</td>
+                                                            <td><span class="key" data-i18n="controls.pressRight">Joystick Right (press)</span></td>
+                                                            <td data-i18n="controls.zoom">Zoom in/out</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">Select</span></td>
-                                                            <td>Reset</td>
+                                                            <td data-i18n="controls.reset">Reset</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">Start</span></td>
-                                                            <td>Pause</td>
+                                                            <td data-i18n="controls.pause">Pause</td>
                                                         </tr>
                                                     </tbody>
                                                 </table>
@@ -510,51 +520,51 @@
                         <!-- Achievements -->
                         <div class="js-content content achievements-content">
                             <div class="content-inner">
-                                <div class="title">Achievements</div>
+                                <div class="title" data-i18n="map.achievements">Achievements</div>
                                 <div class="js-global-progress global-progress">
                                     <span class="ratio"><span class="js-current current"></span> / <span class="js-total total"></span></span>
                                     <span class="js-time time">2h 30min 15s</span>
                                 </div>
                                 <div class="rewards-container">
-                                    <div class="title">Rewards</div>
+                                    <div class="title" data-i18n="rewards.title">Rewards</div>
                                     <div class="rewards">
                                         <button class="js-reward reward has-tooltip" data-name="red" data-default>
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-i18n="rewards.unlock">Unlock at <strong></strong></div>
                                             <img class="picture" src="ui/achievements/rewards/red.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="orange">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-i18n="rewards.unlock">Unlock at <strong></strong></div>
                                             <img class="picture" src="ui/achievements/rewards/orange.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="white">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-i18n="rewards.unlock">Unlock at <strong></strong></div>
                                             <img class="picture" src="ui/achievements/rewards/white.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="black">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-i18n="rewards.unlock">Unlock at <strong></strong></div>
                                             <img class="picture" src="ui/achievements/rewards/black.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="flames">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-i18n="rewards.unlock">Unlock at <strong></strong></div>
                                             <img class="picture" src="ui/achievements/rewards/flames.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="abyssal">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-i18n="rewards.unlock">Unlock at <strong></strong></div>
                                             <img class="picture" src="ui/achievements/rewards/abyssal.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
@@ -566,7 +576,7 @@
 
                                 <div class="horizontal-group">
                                 
-                                    <button class="js-button-reset button button-reset">
+                                    <button class="js-button-reset button button-reset" data-i18n="rewards.reset">
                                         Reset achievements
                                     </button>
                                     
@@ -577,21 +587,21 @@
                         <!-- Circuit -->
                         <div class="js-content content circuit-content">
                             <div class="content-inner">
-                                <div class="title">Circuit</div>
+                                <div class="title" data-i18n="map.circuit">Circuit</div>
                                 
-                                <p class="offline-element text text-danger">
+                                <p class="offline-element text text-danger" data-i18n="circuit.offline">
                                     <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> Server currently offline. Scores can't be saved.
                                 </p>
 
                                 <div class="js-leaderboard-container leaderboard-container has-no-score">
-                                    <div class="no-score">No score yet today</div>
+                                    <div class="no-score" data-i18n="circuit.empty">No score yet today</div>
                                     <table class="js-leaderboard leaderboard online-element">
                                         <tbody>
                                         </tbody>
                                     
                                     </table>
 
-                                    <p class="online-element reset">
+                                    <p class="online-element reset" data-i18n="circuit.reset">
                                         Resets in <span class="js-reset-time reset-time"></span>
                                     </p>
 
@@ -599,21 +609,21 @@
 
                                 <div class="js-racing-buttons racing-buttons horizontal-group">
                                 
-                                    <button class="js-button-restart button">
+                                    <button class="js-button-restart button" data-i18n="circuit.restart">
                                         <svg class="icon icon-restart" width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M17 5L10 10V6C5.58172 6 2 9.58172 2 14C2 18.4183 5.58172 22 10 22C14.4183 22 18 18.4183 18 14H20C20 19.5228 15.5228 24 10 24C4.47715 24 0 19.5228 0 14C0 8.47715 4.47715 4 10 4V0L17 5Z" fill="#ffffff"/>
                                         </svg>
                                         Restart
                                     </button>
                                 
-                                    <button class="js-button-end button">
+                                    <button class="js-button-end button" data-i18n="circuit.end">
                                         <svg class="icon icon-flag" class="none" width="23" height="20" viewBox="0 0 23 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M0.551758 1.7258C6.55166 -2.27398 11.0001 3.40978 19 1.40953L23 13.4096C15.5952 15.2611 11.6175 10.2589 6.30859 12.6762L8.44824 19.0941L6.55176 19.7269L0.551758 1.7258ZM5.26562 2.00328C4.68209 2.01685 4.07959 2.11674 3.42871 2.37242L6.16309 10.5746C7.17704 10.2014 8.1765 10.0274 9.17188 10.0043C10.8337 9.96566 12.395 10.3531 13.7764 10.7299C15.9783 11.3304 17.9741 11.9562 20.3564 11.806L17.6533 3.69664C13.9491 4.17921 11.0237 3.21654 8.72363 2.58922C7.3553 2.21603 6.29108 1.97952 5.26562 2.00328Z" fill="#ffffff"/>
                                         </svg>
                                         End
                                     </button>
                                 
-                                    <button class="js-button-controls button">
+                                    <button class="js-button-controls button" data-i18n="circuit.controls">
                                         <svg class="icon icon-controller" width="34" height="22" viewBox="0 0 34 22" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M24.9901 0C27.2187 0 29.1912 1.98468 30.0877 3.96582C30.9844 5.94795 33.3919 15.0915 33.9373 17.4551C34.4824 19.8185 30.7556 22.1815 26.5741 22.1816C24.3923 19.6363 22.2847 16.7432 19.8465 15H14.2235C11.7707 16.7432 9.6507 19.6363 7.4559 22.1816C3.24927 22.1816 -0.494655 19.8185 0.053558 17.4551C0.602246 15.0917 3.02451 5.94816 3.9266 3.96582C4.82847 1.98469 6.81257 0.000114396 9.05453 0H24.9901ZM8.85532 2.01074C8.38039 2.06286 7.8363 2.30078 7.27133 2.77344C6.62835 3.31144 6.08313 4.05636 5.74692 4.79492C5.3762 5.61 4.5895 8.20768 3.78403 11.1035C3.19639 13.2162 2.63705 15.345 2.28207 16.7588L2.0018 17.9072C1.9553 18.1081 1.96994 18.5603 2.69711 19.124C3.29365 19.5864 5.2646 20.0018 6.56332 20.1357C6.88401 19.7496 7.20912 19.3522 7.54086 18.9434C8.08227 18.2761 8.64694 17.5798 9.22153 16.9062C10.36 15.5716 11.6783 14.3885 13.1112 13.3701L13.6307 13H20.534L21.0555 13.373C22.4808 14.3921 23.7002 15.5757 24.8319 16.9102C25.4031 17.5837 25.9636 18.2811 26.5018 18.9482C26.83 19.3551 27.1523 19.7504 27.4696 20.1348C28.7512 20 30.7095 19.5872 31.2987 19.1279C32.0175 18.5673 32.0359 18.1133 31.9881 17.9053L31.7098 16.7559C31.3569 15.3419 30.8007 13.2132 30.2166 11.1006C29.4159 8.20421 28.6341 5.60492 28.2655 4.79004C27.9309 4.05089 27.3888 3.30754 26.7508 2.77051C26.1096 2.23085 25.4989 2 24.9901 2H9.05453L8.85532 2.01074ZM12.0096 7H14.0096V9H12.0096V11H10.0096V9H8.00961V7H10.0096V5H12.0096V7ZM24.0096 11H22.0096V9H24.0096V11ZM22.0096 9H20.0096V7H22.0096V9ZM26.0096 9H24.0096V7H26.0096V9ZM24.0096 7H22.0096V5H24.0096V7Z" fill="#ffffff"/>
                                         </svg>
@@ -627,9 +637,9 @@
                         <!-- Whispers -->
                         <div class="js-content content whispers-content">
                             <div class="content-inner">
-                                <div class="title">Leave a whisper</div>
-                                <p class="text">Whispers are messages left by visitors.</p>
-                                <p class="text text-small text-faded">
+                                <div class="title" data-i18n="whispers.title">Leave a whisper</div>
+                                <p class="text" data-i18n="whispers.about">Whispers are messages left by visitors.</p>
+                                <p class="text text-small text-faded" data-i18n="whispers.rules">
                                     - Everyone can see them<br />
                                     - New whispers remove old ones (max 30)<br />
                                     - One whisper per user<br />
@@ -637,7 +647,7 @@
                                     - No slur!<br />
                                     - Max 30 characters
                                 </p>
-                                <p class="offline-element text text-danger">
+                                <p class="offline-element text text-danger" data-i18n="whispers.offline">
                                     <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> Server currently offline
                                 </p>
                                 <form class="js-input-group input-group is-message" action="#">
@@ -656,8 +666,8 @@
                                             <div class="js-flag-remove remove">
                                                 <img src="ui/remove.svg" loading="lazy">
                                             </div>
-                                            <input type="text" class="js-flag-search search" placeholder="Search…">
-                                            <div class="js-no-result no-result">
+                                            <input type="text" class="js-flag-search search" data-i18n-placeholder="flags.search" placeholder="搜索…">
+                                            <div class="js-no-result no-result" data-i18n="flags.empty">
                                                 No result
                                             </div>
                                             <div class="choices">
@@ -667,7 +677,7 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <input class="js-input js-main-focus input-text" type="text" placeholder="Your message" maxlength="30" name="message"/>
+                                    <input class="js-input js-main-focus input-text" type="text" data-i18n-placeholder="whispers.message" placeholder="你的留言" maxlength="30" name="message"/>
                                     <button class="submit has-icon">
                                         <svg width="39" height="38" viewBox="0 0 39 38" fill="none" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M10.984 26.0434C11.087 26.0016 11.1916 25.9584 11.2975 25.914C12.9298 25.2289 14.998 24.1857 16.3708 22.8128C16.8477 22.3359 17.1994 21.573 17.4799 20.7863C17.7749 19.9587 18.0444 18.9447 18.2905 17.831C18.7834 15.6008 19.2022 12.8805 19.541 10.26C19.5427 10.2476 19.5443 10.2352 19.5459 10.2228C19.8659 12.7209 20.2775 15.3149 20.7957 17.4944C21.063 18.6186 21.3637 19.6547 21.7037 20.5201C22.0343 21.3616 22.4398 22.1422 22.963 22.6655C24.5715 24.2739 26.4382 25.3527 27.8827 26.0268C27.9024 26.036 27.922 26.0452 27.9416 26.0542C27.8074 26.1139 27.6701 26.1761 27.5304 26.2406C26.0017 26.9468 24.0681 27.9906 22.8116 29.2618C21.4879 30.6008 20.4455 32.6674 19.7513 34.3012C19.698 34.4266 19.6465 34.5502 19.5967 34.6716C19.5466 34.5489 19.4948 34.424 19.4411 34.2972C18.7484 32.6615 17.7049 30.5918 16.3708 29.2577C15.0363 27.9233 12.966 26.8799 11.3298 26.1873C11.2129 26.1378 11.0975 26.0899 10.984 26.0434Z" stroke="#FFCECA" stroke-width="2"/>
@@ -681,47 +691,47 @@
                         <!-- Behind the scene -->
                         <div class="js-content content behindTheScene-content">
                             <div class="content-inner">
-                                <div class="title">Behind the scene</div>
-                                <p class="text">
+                                <div class="title" data-i18n="map.behindTheScene">Behind the scene</div>
+                                <p class="text" data-i18n="about.thanks">
                                     Thank you for visiting my portfolio!
                                     <br />If you are curious about the stack and how I built this project, here’s everything you need to know.
                                 </p>
                                 
                                 <h2 class="title">Three.js</h2>
-                                <p class="text">
+                                <p class="text" data-i18n="about.three">
                                     <a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a> is the library I’m using to render this 3D world.
                                     <br />It was created by <strong>mr.doob</strong> (<a href="https://x.com/mrdoob" target="_blank" rel="noreferrer">X</a>, <a href="http://github.com/mrdoob" target="_blank" rel="noreferrer">GitHub</a>), followed by hundreds of awesome developers, one of which being Sunag (<a href="https://x.com/sea3dformat" target="_blank" rel="noreferrer">X</a>, <a href="https://github.com/sunag" target="_blank" rel="noreferrer">GitHub</a>) who added <a href="https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language" target="_blank" rel="noreferrer">TSL</a>, enabling the use of both WebGL and WebGPU, making this portfolio possible.
                                 </p>
                                 
                                 <h2 class="title">Three.js Journey</h2>
-                                <p class="text">
-                                    If you want to learn Three.js, I got you covered with this <a href="https://threejs-journey.com" target="_blank" rel="noreferrer">huge course</a>.
+                                <p class="text" data-i18n="about.learn">
+                                    If you want to learn Three.js, I got you covered with this <a href="https://threejs-journey.com" target="_blank" rel="noreferrer" data-i18n="about.course">huge course</a>.
                                     <br />It contains everything you need to start building awesome stuff with Three.js (and much more).
                                 </p>
                                 
-                                <h2 class="title">Devlogs</h2>
-                                <p class="text">
-                                    I’ve been making devlogs since the very start of this portfolio and you can find them all on my <a href="https://www.youtube.com/playlist?list=PL5nApUt6Z8sTZxEsEMd8x89OCKCAAfNL0" target="_blank" rel="noreferrer">Youtube channel</a>.
+                                <h2 class="title" data-i18n="about.logs">Devlogs</h2>
+                                <p class="text" data-i18n="about.videos">
+                                    I’ve been making devlogs since the very start of this portfolio and you can find them all on my <a href="https://www.youtube.com/playlist?list=PL5nApUt6Z8sTZxEsEMd8x89OCKCAAfNL0" target="_blank" rel="noreferrer" data-i18n="about.channel">Youtube channel</a>.
                                 </p>
                                 
-                                <h2 class="title">Source code</h2>
-                                <p class="text">
-                                    The code is available on <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">GitHub</a> under <a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer">MIT license</a>. Even the Blender files are there, so have fun!
+                                <h2 class="title" data-i18n="about.source">Source code</h2>
+                                <p class="text" data-i18n="about.code">
+                                    The code is available on <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">GitHub</a> under <a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer" data-i18n="about.mit">MIT license</a>. Even the Blender files are there, so have fun!
                                     <br />For security reasons, I’m not sharing the server code, but the portfolio works without it.
                                 </p>
                                 
-                                <h2 class="title">Musics</h2>
-                                <p class="text">
+                                <h2 class="title" data-i18n="about.music">Musics</h2>
+                                <p class="text" data-i18n="about.songs">
                                     The music you hear was made especially for this portfolio by the awesome Kounine (<a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>).
-                                    <br />They are now under <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer">CC0 license</a>, meaning you can do whatever you want with them!
-                                    <br />Download them <a href="https://github.com/brunosimon/folio-2025/tree/main/static/sounds/musics" target="_blank" rel="noreferrer">here</a>.
+                                    <br />They are now under <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer" data-i18n="about.cc">CC0 license</a>, meaning you can do whatever you want with them!
+                                    <br />Download them <a href="https://github.com/brunosimon/folio-2025/tree/main/static/sounds/musics" target="_blank" rel="noreferrer" data-i18n="about.here">here</a>.
                                 </p>
 
-                                <h2 class="title">Some more links</h2>
+                                <h2 class="title" data-i18n="about.links">Some more links</h2>
                                 <ul class="text">
-                                    <li>Physics library ⇒ <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
-                                    <li>Audio library ⇒ <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
-                                    <li>Fonts ⇒ <a href="https://fonts.google.com/specimen/Amatic+SC" target="_blank" rel="noreferrer">Amatic SC</a> & <a href="https://fonts.google.com/specimen/Nunito?query=Nunito" target="_blank" rel="noreferrer">Nunito</a></li>
+                                    <li data-i18n="about.physics">Physics library ⇒ <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
+                                    <li data-i18n="about.audio">Audio library ⇒ <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
+                                    <li data-i18n="about.font">Fonts ⇒ <a href="https://fonts.google.com/specimen/Amatic+SC" target="_blank" rel="noreferrer">Amatic SC</a> & <a href="https://fonts.google.com/specimen/Nunito?query=Nunito" target="_blank" rel="noreferrer">Nunito</a></li>
                                 </ul>
 
                                 <p class="text text-faded text-align-right">
@@ -745,21 +755,21 @@
             <div class="js-modal modal circuit-end" data-name="circuit-end">
                 <div class="container">
                     <div class="content">
-                        <button class="js-close close">
+                        <button data-i18n-label="nav.close" class="js-close close">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
                             <span class="icon is-xbox">A</span>
                         </button>
 
-                        <div class="your-time">
+                        <div class="your-time" data-i18n="circuit.time">
                             Your time
                             <br /><span class="js-time value">00:00:000</span>
                         </div>
 
-                        <p class="offline-element text text-danger">
+                        <p class="offline-element text text-danger" data-i18n="circuit.offline">
                             <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> Server currently offline. Scores can't be saved.
                         </p>
 
-                        <p class="not-top-10 text">
+                        <p class="not-top-10 text" data-i18n="circuit.missed">
                             Sorry, you didn't make it to the top 10.
                         </p>
 
@@ -781,8 +791,8 @@
                                         <div class="js-flag-remove remove">
                                             <img src="ui/remove.svg" loading="lazy">
                                         </div>
-                                        <input type="text" class="js-flag-search search" placeholder="Search…">
-                                        <div class="js-no-result no-result">
+                                        <input type="text" class="js-flag-search search" data-i18n-placeholder="flags.search" placeholder="搜索…">
+                                        <div class="js-no-result no-result" data-i18n="flags.empty">
                                             No result
                                         </div>
                                         <div class="choices">
@@ -793,16 +803,16 @@
                                     </div>
                                 </div>
                                 <input class="js-input js-main-focus input-text" type="text" placeholder="---" maxlength="3" />
-                                <button class="submit has-text">
+                                <button class="submit has-text" data-i18n="circuit.submit">
                                     Submit
                                 </button>
                             </form>
 
-                            <div class="or">
+                            <div class="or" data-i18n="circuit.or">
                                 or
                             </div>
 
-                            <button class="js-button-restart button">
+                            <button class="js-button-restart button" data-i18n="circuit.restart">
                                 <svg class="icon icon-restart" width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <path d="M17 5L10 10V6C5.58172 6 2 9.58172 2 14C2 18.4183 5.58172 22 10 22C14.4183 22 18 18.4183 18 14H20C20 19.5228 15.5228 24 10 24C4.47715 24 0 19.5228 0 14C0 8.47715 4.47715 4 10 4V0L17 5Z" fill="#ffffff"/>
                                 </svg>
@@ -819,7 +829,7 @@
             <div class="js-modal modal discord" data-name="discord">
                 <div class="container">
                     <div class="content">
-                        <button class="js-close close">
+                        <button data-i18n-label="nav.close" class="js-close close">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
                             <span class="icon is-xbox">A</span>
                         </button>
@@ -830,12 +840,12 @@
                             <div class="item">
                                 <div class="title-container">
                                     <div class="line left"></div>
-                                    <div class="title">Public server</div>
+                                    <div class="title" data-i18n="discord.public">Public server</div>
                                     <div class="line right"></div>
                                 </div>
-                                <p>Come hang out with the community<span class="optional">, show us your projects and ask us anything</span>.</p>
+                                <p data-i18n="discord.community">Come hang out with the community<span class="optional" data-i18n="discord.share">, show us your projects and ask us anything</span>.</p>
                                 <div class="button-container">
-                                    <a href="https://discord.com/channels/769928116701233152/1445064878384480288" target="_blank" rel="noreferrer" class="button">
+                                    <a href="https://discord.com/channels/769928116701233152/1445064878384480288" target="_blank" rel="noreferrer" class="button" data-i18n="discord.join">
                                         Join server
                                     </a>
                                 </div>
@@ -843,12 +853,12 @@
                             <div class="item">
                                 <div class="title-container">
                                     <div class="line left"></div>
-                                    <div class="title">Private messages</div>
+                                    <div class="title" data-i18n="discord.private">Private messages</div>
                                     <div class="line right"></div>
                                 </div>
-                                <p>Contact me directly.<span class="optional"><br />I have to warn you, I try to answer everyone, but it might take a while.</span></p>
+                                <p data-i18n="discord.contact">Contact me directly.<span class="optional" data-i18n="discord.wait"><br />I have to warn you, I try to answer everyone, but it might take a while.</span></p>
                                 <div class="button-container">
-                                    <a href="https://discord.com/users/202907325722263553" target="_blank" rel="noreferrer" class="button">
+                                    <a href="https://discord.com/users/202907325722263553" target="_blank" rel="noreferrer" class="button" data-i18n="discord.chat">
                                         Start chating
                                     </a>
                                 </div>
@@ -862,7 +872,7 @@
             <!-- Map -->
             <div class="js-modal modal map" data-name="map">
 
-                <button class="js-close close">
+                <button data-i18n-label="nav.close" class="js-close close">
                     <div class="button-inner">
                         <div class="icon-container">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">

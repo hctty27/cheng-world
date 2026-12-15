@@ -7,6 +7,11 @@ export class Options
         this.game = Game.getInstance()
         this.element = this.game.menu.items.get('options').contentElement
 
+        const language = this.element.querySelector('.js-language')
+        language.value = this.game.i18n.language
+        language.addEventListener('change', () => this.game.i18n.setLanguage(language.value))
+        this.game.i18n.events.on('change', value => language.value = value)
+
         this.setSound()
         this.setQuality()
         this.setRespawn()
@@ -26,16 +31,13 @@ export class Options
     {
         const element = this.element.querySelector('.js-quality-toggle')
         const text = element.querySelector('span')
-        text.textContent = this.game.quality.level === 0 ? 'High' : 'Low'
+        const update = () => this.game.i18n.bind(text, this.game.quality.level === 0 ? 'settings.high' : 'settings.low')
+        update()
+        this.game.quality.events.on('change', update)
 
         element.addEventListener('click', () =>
         {
             this.game.quality.changeLevel(this.game.quality.level === 0 ? 1 : 0)
-        })
-
-        this.game.quality.events.on('change', () =>
-        {
-            text.textContent = this.game.quality.level === 0 ? 'High' : 'Low'
         })
     }
 
@@ -73,7 +75,7 @@ export class Options
             text.textContent = 'WebGL'
 
             const tooltip = element.querySelector('.js-tooltip')
-            tooltip.innerHTML = /* html */`Your browser is <strong>not compatible</strong> with WebGPU resulting in performance loss`
+            this.game.i18n.bind(tooltip, 'settings.compatibility')
         }
     }
 
@@ -90,17 +92,17 @@ export class Options
                 element.classList.add('is-success')
                 element.classList.remove('is-danger')
                 
-                text.textContent = 'Online'
+                this.game.i18n.bind(text, 'settings.online')
 
-                tooltip.innerHTML = /* html */`Enjoy the <strong>multiplayer</strong> features`
+                this.game.i18n.bind(tooltip, 'settings.multiplayer')
             }
             else
             {
                 element.classList.remove('is-success')
                 element.classList.add('is-danger')
-                text.textContent = 'Offline'
+                this.game.i18n.bind(text, 'settings.offline')
 
-                tooltip.innerHTML = /* html */`Should be back soon`
+                this.game.i18n.bind(tooltip, 'settings.wait')
             }
         }
 

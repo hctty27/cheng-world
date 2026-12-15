@@ -121,67 +121,58 @@ export class Intro
         const scale = 1.3
         const geometry = new THREE.PlaneGeometry(2 * scale, 1 * scale)
 
-        // Texture
-        this.text.textures = new Map()
-        this.text.updateTexture = async () =>
+        // Use the original art for English and reuse its arrow and controller icons for Chinese.
+        const canvas = document.createElement('canvas')
+        canvas.width = 512
+        canvas.height = 256
+        const context = canvas.getContext('2d')
+        const label = new THREE.CanvasTexture(canvas)
+        label.flipY = false
+        this.text.texture = label
+        this.text.updateTexture = () =>
         {
-            // Define name
+            const inputs = this.game.inputs
+            const gamepad = inputs.mode === Inputs.MODE_GAMEPAD
             let name = 'mouseKeyboard'
-            
-            if(this.game.inputs.mode === Inputs.MODE_GAMEPAD)
+            if(gamepad)
+                name = inputs.gamepad.type === 'xbox' ? 'gamepadXbox' : 'gamepadPlaystation'
+            else if(inputs.mode === Inputs.MODE_TOUCH)
+                name = 'touch'
+
+            const image = new Image()
+            this.text.image = image
+            image.onload = image.onerror = () =>
             {
-                if(this.game.inputs.gamepad.type === 'xbox')
-                {
-                    name = 'gamepadXbox'
-                }
+                if(this.text.image !== image)
+                    return
+
+                context.fillStyle = '#000'
+                context.fillRect(0, 0, 512, 256)
+                const i18n = this.game.i18n
+                if(i18n.language === 'en' && image.naturalWidth)
+                    context.drawImage(image, 0, 0, 512, 256)
                 else
                 {
-                    name = 'gamepadPlaystation'
-                }
-            }
-            else if(this.game.inputs.mode === Inputs.MODE_TOUCH)
-            {
-                name = 'touch'
-            }
-
-            // Load, set and save texture
-            let cachedTexture = this.text.textures.get(name)
-            if(!cachedTexture)
-            {
-                const loader = this.game.resourcesLoader.getLoader('textureKtx')
-                
-                const resourcePath = `intro/${name}Label.ktx`
-                loader.load(
-                    resourcePath,
-                    (loadedTexture) =>
+                    if(image.naturalWidth)
                     {
-                        this.text.textures.set(name, loadedTexture)
-
-                        // Update material and mesh
-                        material.outputNode = Fn(() =>
-                        {
-                            texture(loadedTexture, vec2(uv().x, uv().y.oneMinus())).r.lessThan(0.5).discard()
-                            return vec4(1)
-                        })()
-                        material.needsUpdate = true
-                        mesh.visible = true
+                        context.drawImage(image, 0, 62, 80, 66, 0, 124, 160, 132)
+                        if(gamepad)
+                            context.drawImage(image, 190, 0, 66, 60, 380, 0, 132, 120)
                     }
-                )
-            }
-            else
-            {
-                // Update material and mesh
-                material.outputNode = Fn(() =>
-                {
-                    texture(cachedTexture, vec2(uv().x, uv().y.oneMinus())).r.lessThan(0.5).discard()
-                    return vec4(1)
-                })()
-                material.needsUpdate = true
-            }
 
+                    context.font = '700 88px sans-serif'
+                    context.textAlign = 'center'
+                    context.textBaseline = 'middle'
+                    context.fillStyle = '#fff'
+                    const action = i18n.t(gamepad ? 'intro.press' : 'intro.' + name)
+                    context.fillText(action, gamepad ? 278 : 330, 64, gamepad ? 185 : 310)
+                    context.fillText(i18n.t('intro.start'), 330, 184, 310)
+                }
+                label.needsUpdate = true
+                mesh.visible = true
+            }
+            image.src = `intro/${name}Label.png`
         }
-
-        this.text.updateTexture()
 
         // Material
         const material = new THREE.MeshBasicNodeMaterial({
@@ -196,7 +187,14 @@ export class Intro
 
         this.label.add(mesh)
 
+        material.outputNode = Fn(() =>
+        {
+            texture(label, vec2(uv().x, uv().y.oneMinus())).r.lessThan(0.5).discard()
+            return vec4(1)
+        })()
         this.text.mesh = mesh
+        this.game.i18n.events.on('change', this.text.updateTexture)
+        this.text.updateTexture()
     }
 
     setSoundButton()
@@ -330,11 +328,10 @@ export class Intro
         // Textures
         this.game.resources.soundTexture.dispose()
 
-        this.text.textures.forEach((value, key) =>
-        {
-            value.dispose()
-        })
-        
+        this.text.image = null
+        this.text.texture.dispose()
+        this.game.i18n.events.off('change', this.text.updateTexture)
+
         // Events
         this.game.ticker.events.off('tick', this.update)
         this.game.inputs.gamepad.events.off('typeChange', this.text.updateTexture)

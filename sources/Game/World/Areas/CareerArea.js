@@ -1,3 +1,4 @@
+import { localizedTexture } from '../../LocalizedTexture.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../../Game.js'
 import { color, float, Fn, luminance, max, mix, positionGeometry, step, texture, uniform, uv, vec4 } from 'three/tsl'
@@ -102,6 +103,20 @@ export class CareerArea extends Area
                 const material = new THREE.MeshLambertNodeMaterial({ transparent: true })
                 
                 const baseColor = colors[line.color]
+                // The existing shader reads red for letters and green for the backing.
+                const textMask = localizedTexture(this.game.i18n, line.texture, (ctx, width, height) =>
+                {
+                    const rows = this.game.i18n.t(group.userData.texture).split('\n')
+                    const stepY = height / rows.length
+                    rows.forEach((row, index) =>
+                    {
+                        ctx.font = `${index ? 400 : 700} ${stepY * 0.72}px sans-serif`
+                        ctx.fillStyle = '#0f0'
+                        ctx.fillRect(0, index * stepY, Math.min(width, ctx.measureText(row).width + 8), stepY - 3)
+                        ctx.fillStyle = '#f00'
+                        ctx.fillText(row, 4, (index + 0.46) * stepY, width - 8)
+                    })
+                })
 
                 material.outputNode = Fn(() =>
                 {
@@ -109,14 +124,12 @@ export class CareerArea extends Area
 
                     step(baseUv.x, line.labelReveal).lessThan(0.5).discard()
 
-                    const textureColor = texture(line.texture, baseUv)
-
-                    const alpha = step(0.1, max(textureColor.r, textureColor.g))
+                    const alpha = step(0.1, max(textMask.r, textMask.g))
 
                     const emissiveColor = baseColor.div(luminance(baseColor)).mul(1.7)
 
                     const maskColor = color('#251f2b')
-                    const finalColor = mix(maskColor, emissiveColor, textureColor.r)
+                    const finalColor = mix(maskColor, emissiveColor, textMask.r)
                     
                     return vec4(finalColor, alpha)
                 })()

@@ -582,7 +582,7 @@ export class CircuitArea extends Area
     {
         this.interactivePoint = this.game.interactivePoints.create(
             this.references.items.get('interactivePoint')[0].position,
-            'Start race!',
+            () => this.game.i18n.t('point.race'),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>
@@ -867,7 +867,7 @@ export class CircuitArea extends Area
                     context.fillStyle = '#ff87a2'
                     context.textBaseline = 'middle'
                     context.textAlign = 'center'
-                    context.fillText('OFFLINE', resolution * 0.5, resolution * 0.5)
+                    context.fillText(this.game.i18n.t('settings.offline').toUpperCase(), resolution * 0.5, resolution * 0.5)
                 }
                 else if(scores.length === 0)
                 {
@@ -875,7 +875,7 @@ export class CircuitArea extends Area
                     context.fillStyle = '#ffffff'
                     context.textBaseline = 'middle'
                     context.textAlign = 'center'
-                    context.fillText('NO SCORE YET TODAY', resolution * 0.5, resolution * 0.5)
+                    context.fillText(this.game.i18n.t('circuit.empty').toUpperCase(), resolution * 0.5, resolution * 0.5)
                 }
                 else
                 {
@@ -958,6 +958,16 @@ export class CircuitArea extends Area
             testFlagsLoaded()
         }
 
+        this.game.i18n.events.on('change', () =>
+        {
+            if(!this.leaderboard.scores?.length)
+                this.leaderboard.update(this.leaderboard.scores)
+            if(this.resetTime.isActive)
+            {
+                this.resetTime.lastTimeDrawn = null
+                this.resetTime.tryDraw()
+            }
+        })
         this.leaderboard.update(null)
         // this.leaderboard.update([
         //     [ 'BRU', '00:25:150' ],
@@ -1043,7 +1053,7 @@ export class CircuitArea extends Area
 
         this.resetTime.deactivate = () =>
         {
-            this.resetTime.isActive = true
+            this.resetTime.isActive = false
             this.resetTime.lastTimeDrawn = null
             clearInterval(this.resetTime.interval)
             this.resetTime.draw(null)
@@ -1061,8 +1071,8 @@ export class CircuitArea extends Area
             {
                 this.resetTime.lastTimeDrawn = formatedTime
 
-                this.resetTime.finalFormatedTime = formatedTime === '' ? 'now' : `in ${formatedTime}`
-                this.resetTime.draw(this.resetTime.finalFormatedTime)
+                this.resetTime.finalFormatedTime = formatedTime || '<1m'
+                this.resetTime.draw(formatedTime ? this.game.i18n.t('circuit.remaining').replace('{0}', formatedTime) : this.game.i18n.t('circuit.now'))
 
                 if(this.menu.instance.isOpen)
                     this.menu.resetTimeElement.textContent = this.resetTime.finalFormatedTime
@@ -1345,7 +1355,7 @@ export class CircuitArea extends Area
         /**
          * Flag
          */
-        this.menu.inputFlag = new InputFlag(this.menu.inputGroup.querySelector('.js-input-flag'))
+        this.menu.inputFlag = new InputFlag(this.menu.inputGroup.querySelector('.js-input-flag'), this.game.i18n)
     }
 
     restart()

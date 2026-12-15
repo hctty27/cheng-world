@@ -292,7 +292,7 @@ export class Achievements
     {
         this.groups = new Map()
         
-        for(const [ name, title, description, total, unique = false ] of achievementsData)
+        for(const [ name, , , unique = false ] of achievementsData)
         {
             // Get if exists or create
             const group = this.groups.get(name) ?? this.createGroup(name)
@@ -395,7 +395,7 @@ export class Achievements
     {
         const itemsElement = this.menu.instance.contentElement.querySelector('.js-items')
 
-        for(const [ name, title, description, total ] of achievementsData)
+        for(const [ name, key, total ] of achievementsData)
         {
             const achievement = {
                 total,
@@ -406,9 +406,9 @@ export class Achievements
 
             // HTML
             const html = /* html */`
-                <div class="title">${title}</div>
+                <div class="title" data-i18n="achievement.${key}.title"></div>
                 <div class="description">
-                    <div class="text">${description}</div>
+                    <div class="text" data-i18n="achievement.${key}.description"></div>
                     <div class="progress">
                         <div class="check-icon"></div>
                         <span class="check"></span>
@@ -423,6 +423,7 @@ export class Achievements
             achievement.itemElement = document.createElement('div')
             achievement.itemElement.classList.add('achievement')
             achievement.itemElement.innerHTML = html
+            this.game.i18n.render(achievement.itemElement)
 
             achievement.progressCurrentElement = achievement.itemElement.querySelector('.current')
             achievement.barFillElement = achievement.itemElement.querySelector('.bar .fill')
@@ -454,7 +455,7 @@ export class Achievements
                     // Notification
                     const html = /* html */`
                         <div class="top">
-                            <div class="title">${title}</div>
+                            <div class="title" data-i18n="achievement.${key}.title"></div>
                             <div class="progress">
                                 <div class="check-icon"></div>
                                 <span class="check"></span>
@@ -462,7 +463,7 @@ export class Achievements
                             </div>
                         </div>
                         <div class="bottom">
-                            <div class="description">${description}</div>
+                            <div class="description" data-i18n="achievement.${key}.description"></div>
                             <div class="open-icon"></div>
                         </div>
                     `
@@ -521,17 +522,17 @@ export class Achievements
 
             if(clickCount === 1)
             {
-                button.textContent = 'Are you sure?'
+                this.game.i18n.bind(button, 'rewards.sure')
             }
 
             else if(clickCount === 2)
             {
-                button.textContent = 'Definitely?'
+                this.game.i18n.bind(button, 'rewards.confirm')
             }
 
             else if(clickCount === 3)
             {
-                button.textContent = 'Done!'
+                this.game.i18n.bind(button, 'rewards.done')
                 clickCount = 0
                 this.reset()
             }
@@ -542,7 +543,7 @@ export class Achievements
             event.preventDefault()
             clickCount = 0
 
-            button.textContent = 'Reset achievements'
+            this.game.i18n.bind(button, 'rewards.reset')
         })
     }
 

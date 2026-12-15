@@ -1,3 +1,4 @@
+import { boardTexture } from './LocalizedTexture.js'
 import * as THREE from 'three/webgpu'
 import { positionLocal, varying, uv, max, positionWorld, float, Fn, uniform, color, mix, vec3, vec4, normalWorld, texture, vec2, time, smoothstep, luminance } from 'three/tsl'
 import { Game } from './Game.js'
@@ -321,7 +322,9 @@ export class Materials
             {
                 premultipliedAlpha = true
                 transparent = true
-                alphaNode = texture(baseMaterial.map).r
+                const board = boardTexture(this.game.i18n, baseMaterial)
+                baseColor = board.rgb
+                alphaNode = board.r
             }
 
             // Material

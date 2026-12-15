@@ -329,6 +329,14 @@ export class Whispers
             }
         }
 
+        const updatePreview = () =>
+        {
+            if(!this.menu.input.value)
+                this.menu.previewMessageText.textContent = this.game.i18n.t('whispers.preview')
+        }
+        this.game.i18n.events.on('change', updatePreview)
+        updatePreview()
+
         const updateGroup = () =>
         {
             if(this.menu.input.value.length && this.game.server.connected)
@@ -340,7 +348,7 @@ export class Whispers
         this.menu.input.addEventListener('input', () =>
         {
             const sanatized = sanatize(this.menu.input.value, false, true, true)
-            this.menu.previewMessageText.textContent = sanatized.length ? sanatized : 'Your message here'
+            this.menu.previewMessageText.textContent = sanatized.length ? sanatized : this.game.i18n.t('whispers.preview')
 
             if(this.menu.input.textContent !== sanatized)
                 this.menu.input.value = sanatized
@@ -363,7 +371,7 @@ export class Whispers
         this.menu.previewMessageText.addEventListener('blur', () =>
         {
             const sanatized = sanatize(this.menu.input.value, true, true, true)
-            this.menu.previewMessageText.textContent = sanatized !== '' ? sanatized : 'Your message here'
+            this.menu.previewMessageText.textContent = sanatized !== '' ? sanatized : this.game.i18n.t('whispers.preview')
             updateGroup()
         })
 
@@ -382,7 +390,7 @@ export class Whispers
 
         this.menu.instance.events.on('closed', () =>
         {
-            this.menu.previewMessageText.textContent = 'Your message here'
+            this.menu.previewMessageText.textContent = this.game.i18n.t('whispers.preview')
             this.menu.input.value = ''
             updateGroup()
             this.menu.inputFlag.close()
@@ -401,7 +409,7 @@ export class Whispers
         /**
          * Flag
          */
-        this.menu.inputFlag = new InputFlag(this.menu.inputGroup.querySelector('.js-input-flag'))
+        this.menu.inputFlag = new InputFlag(this.menu.inputGroup.querySelector('.js-input-flag'), this.game.i18n)
         
         this.menu.inputFlag.events.on('change', (country) =>
         {

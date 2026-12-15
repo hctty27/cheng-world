@@ -88,6 +88,7 @@ export class Notifications
             item.element.classList.add(`is-${type}`)
             
         item.element.innerHTML = html
+        this.game.i18n.render(item.element)
 
         item.timeBar = document.createElement('div')
         item.timeBar.classList.add('time-bar')
