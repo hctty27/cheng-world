@@ -161,7 +161,7 @@ export class Player
                 {
                     const accelerating = Math.abs(this.game.player.accelerating) * 0.5
                     const boosting = this.game.player.boosting + 1
-                    const volume = Math.max(0.05, accelerating * boosting * 0.8)
+                    const volume = this.game.vehicles.current.electric ? 0 : Math.max(0.05, accelerating * boosting * 0.8)
                     const delta = volume - item.volume
                     const easing = delta > 0 ? 10 : 2.5
                     
@@ -169,6 +169,22 @@ export class Player
 
                     const rate = remapClamp(accelerating * boosting, 0, 1, 0.6, 1.1)
                     item.rate += (rate - item.rate) * this.game.ticker.deltaScaled * 5
+                }
+            })
+
+            // Synthesized electric motor loop follows wheel speed.
+            this.game.audio.register({
+                path: 'sounds/vehicle/engine/electric.wav',
+                autoplay: true,
+                loop: true,
+                volume: 0,
+                onPlaying: (item) =>
+                {
+                    const speed = clamp(this.game.physicalVehicle.xzSpeed / 24, 0, 1)
+                    const load = Math.abs(this.game.player.accelerating)
+                    const volume = this.game.vehicles.current.electric ? speed * 0.14 + load * 0.09 : 0
+                    item.volume += (volume - item.volume) * Math.min(1, this.game.ticker.deltaScaled * 8)
+                    item.rate = 0.7 + speed * 1.65 + load * 0.16
                 }
             })
 

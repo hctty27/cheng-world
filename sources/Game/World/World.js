@@ -44,7 +44,7 @@ export class World
         // this.setTestShadow()
     }
 
-    step(step)
+    step(step, vehicle)
     {
         if(step === 0)
         {
@@ -53,7 +53,7 @@ export class World
         }
         else if(step === 1)
         {
-            this.visualVehicle = new VisualVehicle(this.game.resources.vehicle.scene)
+            this.visualVehicle = new VisualVehicle(vehicle.clone(), this.game.vehicles.current)
             this.floor = new Floor()
             this.waterSurface = new WaterSurface()
             this.grass = new Grass()

@@ -118,6 +118,10 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
                 outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix))
             }
             
+            // Preserve a fraction of the albedo before fog and reveal effects.
+            if(parameters.unlitMix)
+                outputColor.assign(mix(outputColor, baseColor, float(parameters.unlitMix)))
+
             // Fog
             if(this.hasFog)
                 outputColor.assign(this.game.fog.strength.mix(outputColor, this.game.fog.color))

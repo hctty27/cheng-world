@@ -46,6 +46,7 @@ import { Menu } from './Menu.js'
 import { Title } from './Title.js'
 import { PreRenderer } from './PreRenderer.js'
 import { I18n } from './I18n.js'
+import { VehicleManager } from './Vehicles/VehicleManager.js'
 import { Options } from './Options.js'
 import gsap from 'gsap'
 import { Map } from './Map.js'
@@ -109,6 +110,7 @@ export class Game
             [ 'paletteTexture',             `palette.${compressedTextureExtension}${cb}`,                   compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.colorSpace = THREE.SRGBColorSpace; } ],
 
         ])
+        this.vehicles = new VehicleManager(this, compressed)
         this.options = new Options()
         this.respawns = new Respawns(import.meta.env.VITE_PLAYER_SPAWN || 'landing')
         this.view = new View()
@@ -135,7 +137,6 @@ export class Game
             [
                 [ 'foliageTexture',                        `foliage/foliageSDF.${compressedTextureExtension}${cb}`,                              compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; } ],
                 [ 'bushesReferences',                      `bushes/bushesReferences${compressedModelSuffix}.glb${cb}`,                           'gltf' ],
-                [ 'vehicle',                               `vehicle/default${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 [ 'playgroundVisual',                      `playground/playgroundVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'playgroundPhysical',                    `playground/playgroundPhysical${compressedModelSuffix}.glb${cb}`,                     'gltf' ],
                 [ 'flowersReferencesModel',                `flowers/flowersReferences${compressedModelSuffix}.glb${cb}`,                         'gltf' ],
@@ -174,7 +175,7 @@ export class Game
             }
         )
 
-        const [ newResources, RAPIER ] = await Promise.all([ resourcesPromise, rapierPromise ])
+        const [ newResources, RAPIER, vehicle ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial() ])
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources }
 
@@ -192,7 +193,8 @@ export class Game
         this.map = new Map()
         this.title = new Title()
         // this.monitoring = new Monitoring()
-        this.world.step(1)
+        this.physicalVehicle.fitVehicle(this.vehicles.current.fit)
+        this.world.step(1, vehicle)
         this.overlay = new Overlay()
 
         // Pre-render if quality high

@@ -5,7 +5,7 @@ export default {
     compatibilityDate: '2026-12-15',
     domains: ['hcsi.cc'],
     workersDev: true,
-    // Keep branch Preview URLs available; Cloudflare Access protects previews only.
+    // Keep public branch Preview URLs available after production deployments.
     previewUrls: true,
   },
 }
