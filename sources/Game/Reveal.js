@@ -158,7 +158,7 @@ export class Reveal
                 this.distance,
                 {
                     value: 30,
-                    ease: 'back.in(1.3)',
+                    ease: this.game.view.driving.entry ? 'power2.out' : 'back.in(1.3)',
                     duration: 2 / speedMultiplier,
                     overwrite: true,
                     onComplete: () =>

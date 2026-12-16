@@ -188,7 +188,7 @@ export class DrivingView
         const { position, forward } = this.game.physicalVehicle.renderPose
         const distance = camera.position.distanceTo(position)
         const focus = camera.getWorldDirection(new THREE.Vector3())
-            .multiplyScalar(distance).add(camera.position).sub(position)
+            .multiplyScalar(distance).add(camera.position)
         const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
         const angle = rotation.y - Math.atan2(-forward.x, -forward.z)
         this.entry = {
@@ -249,7 +249,7 @@ export class DrivingView
         e.captureRadius = e.radius
     }
 
-    approachSeat(camera, pose, p)
+    approachSeat(camera, p)
     {
         const e = this.entry
         const align = THREE.MathUtils.smoothstep(p, 0, 0.74)
@@ -261,7 +261,7 @@ export class DrivingView
             e.roll * (1 - align), 'YXZ')
         // Travel backwards along the lens axis from the moving seat, shrinking
         // the orbit continuously to zero without changing cameras at the glass.
-        camera.position.copy(pose.position).add(e.focus).lerp(e.eye, align)
+        camera.position.copy(e.focus).lerp(e.eye, THREE.MathUtils.smoothstep(p, 0, 0.52))
         camera.translateZ(e.radius)
     }
 
@@ -403,7 +403,7 @@ export class DrivingView
         camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
         if(this.entry)
         {
-            this.approachSeat(camera, pose, progress)
+            this.approachSeat(camera, progress)
             if(progress > 0.32 && !this.entry.refreshed)
             {
                 this.entry.refreshed = true
