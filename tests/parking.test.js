@@ -5,6 +5,7 @@ import { Events } from '../sources/Game/Events.js'
 import { Physics } from '../sources/Game/Physics/Physics.js'
 import { PhysicsVehicle } from '../sources/Game/Physics/PhysicsVehicle.js'
 import { vehicles } from '../sources/data/vehicles.js'
+import { clearances, warningBand, metre } from '../sources/Game/Vehicles/ParkingRadar.js'
 
 // Rapier ships browser-style extensionless imports. Resolve just those in Node 24.
 const hooks = registerHooks({
@@ -160,4 +161,32 @@ test('Coasting to a stop remains stable when time slows down and resumes', t =>
             assert.ok(Math.abs(car.yRotation - heading) < 0.0001)
         }
     }
+})
+
+test('Radar measures from the bumper, ignores the car and sensors, and identifies the blocked side', t =>
+{
+    const model = vehicles[0]
+    const { game, car, tick } = fixture(t, model)
+    game.vehicles = { current: model }
+    const forward = car.renderPose.forward.clone().setY(0).normalize()
+    const right = car.sideward.clone().setY(0).normalize()
+    const scan = () => clearances(game, forward, right)
+    assert.deepEqual(scan(), Array(8).fill(Infinity))
+    const [length, , width, offset] = model.fit.colliders[2]
+    function obstacle(axis, distance, sensor)
+    {
+        const p = car.position.clone().addScaledVector(axis, distance)
+        const collider = RAPIER.ColliderDesc.ball(0.12).setTranslation(p.x, p.y - 0.56, p.z)
+        game.physics.world.createCollider(collider.setSensor(sensor))
+    }
+    obstacle(forward, length + offset + 0.3, true)
+    obstacle(forward, offset - length - 0.12 - 0.4 * metre, false)
+    obstacle(right, width + 0.12 + 1.6 * metre, false)
+    tick()
+    const distances = scan()
+    assert.equal(distances[0], Infinity)
+    assert.ok(Math.abs(distances[4] - 0.4) < 0.01)
+    assert.ok(Math.abs(distances[2] - 1.6) < 0.01)
+    assert.equal(distances[6], Infinity)
+    assert.deepEqual([Infinity, 2.1, 2, 1, 0.9, 0.5, 0.4, 0].map(warningBand), [0, 0, 1, 1, 2, 2, 3, 3])
 })

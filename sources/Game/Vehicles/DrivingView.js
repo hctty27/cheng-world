@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { ReverseView, reverseEngaged } from './ReverseView.js'
+import { ReverseView, reverseEngaged, parkingVisible } from './ReverseView.js'
 import { Cockpit } from './Cockpit.js'
 import { su7 } from '../../data/vehicles.js'
 
@@ -17,6 +17,8 @@ export class DrivingView
         this.active = false
         this.inertia = 0
         this.reversing = false
+        this.parking = false
+        this.lastManoeuvre = -Infinity
         this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
         this.forward = new THREE.Vector3()
         this.right = new THREE.Vector3()
@@ -144,16 +146,18 @@ export class DrivingView
         const driver = active && this.mode === 'driver'
         const body = game.physicalVehicle
         const speed = Number.isFinite(body?.forwardSpeed) ? body.forwardSpeed : 0
-        const reverse = driver && reverseEngaged(this.reversing, game.player?.accelerating ?? 0, speed)
+        const sameCar = this.vehicle === car?.vehicle
+        const reverse = driver && reverseEngaged(sameCar && this.reversing, game.player?.accelerating ?? 0, speed)
         const changeDirection = this.reversing !== reverse
-        if(changeDirection)
-        {
-            this.rear ??= new ReverseView(game)
-            this.rear.show(reverse)
-            this.reversing = reverse
-            this.look = 0
-        }
-        const cabin = driver && !reverse && this.wantsCabin()
+        this.reversing = reverse
+        const cabin = driver && this.wantsCabin()
+        const parking = driver && parkingVisible(this.parking && sameCar,
+            reverse, speed, game.ticker.elapsed - this.lastManoeuvre)
+        if(parking && (reverse || Math.abs(speed) > 0.1)) this.lastManoeuvre = game.ticker.elapsed
+        if(parking) this.rear ??= new ReverseView(game)
+        if(this.parking !== parking)
+            this.rear?.show(parking)
+        this.parking = parking
         if(car?.antenna)
             car.antenna.head.visible = !driver
         if(cabin && !this.cockpit && !this.loading)
@@ -172,7 +176,7 @@ export class DrivingView
             this.hidden.visible = false
         }
 
-        const baseFov = reverse ? 77 : driver ? 64 : 56
+        const baseFov = driver ? 64 : 56
         const fov = active ? baseFov + clamp((1.35 - camera.aspect) * 20, 0, 22) : view.defaultCamera.fov
         if(camera.fov !== fov || active !== this.active)
         {
@@ -205,14 +209,6 @@ export class DrivingView
         this.right.set(-this.forward.z, 0, this.forward.x)
         camera.position.copy(pose.position)
         camera.position.y = this.height
-        if(reverse)
-        {
-            this.forward.negate()
-            camera.position.addScaledVector(this.forward, -game.vehicles.current.fit.trail[0] - 0.14)
-            this.rear.update(camera, this.yaw, car.wheels.steering)
-            return
-        }
-
         let pitch = -0.09
         if(driver)
         {
@@ -237,6 +233,6 @@ export class DrivingView
 
         camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
         if(cabin && this.cockpit)
-            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia)
+            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse, parking)
     }
 }

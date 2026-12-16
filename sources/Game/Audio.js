@@ -42,6 +42,26 @@ export class Audio
         })
     }
 
+    // Route short parking tones through the same master gain as game audio.
+    parkingTone(continuous)
+    {
+        const ctx = Howler.ctx
+        if(!this.initiated || this.mute.active || !Howler.masterGain || ctx?.state !== 'running')
+            return
+        const tone = ctx.createOscillator()
+        const gain = ctx.createGain()
+        const start = ctx.currentTime
+        const end = start + (continuous ? 0.23 : 0.09)
+        tone.frequency.value = continuous ? 960 : 820
+        gain.gain.setValueAtTime(0, start)
+        gain.gain.linearRampToValueAtTime(0.065, start + 0.01)
+        gain.gain.setValueAtTime(0.065, end - 0.02)
+        gain.gain.linearRampToValueAtTime(0, end)
+        tone.connect(gain).connect(Howler.masterGain)
+        tone.start(start)
+        tone.stop(end)
+    }
+
     register(options = {})
     {
         // Group
