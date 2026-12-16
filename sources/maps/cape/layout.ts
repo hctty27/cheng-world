@@ -1,3 +1,4 @@
+import { entrance } from './town.ts'
 import { SplineRoad } from '../../world/roads/SplineRoad.js'
 import type { MapManifest } from '../../world/map/MapManager.ts'
 
@@ -5,7 +6,9 @@ import type { MapManifest } from '../../world/map/MapManager.ts'
 const knots = [
     [-132, 4, 114],
     [-92, 4, 114],
-    [-60, 4, 114],
+    [-78, 4, 114],
+    [-55, 4, 114],
+    [-43, 4, 114],
     [0, 9, 114],
     [40, 11, 114],
     [80, 11, 114],
@@ -39,15 +42,17 @@ const knots = [
     [-153, 10, 9],
     [-151, 8, 35],
     [-190, 6, 63],
-    [-186, 5, 94]
+    [-186, 5, 94],
+    [-156, 4, 114],
+    [-143, 4, 114]
 ]
 
 export const places = [
-    { id: 'quay', name: '帆影镇', note: '沿海直道 · 从彩色街屋出发', knot: 0 },
-    { id: 'bridge', name: '潮汐大桥', note: '跨海长桥 · 迎着海风加速', knot: 4 },
-    { id: 'light', name: '白帆岬', note: '灯塔海角 · 入弯前松开油门', knot: 9 },
-    { id: 'summit', name: '听风岭', note: '风车山脊 · 连续弯道与观海高点', knot: 21 },
-    { id: 'grove', name: '松溪谷', note: '林间下坡 · 穿过松林回到小镇', knot: 31 }
+    { id: 'quay', name: '帆影镇', note: '前方路口 · 左转进镇，右转去码头', knot: 0 },
+    { id: 'bridge', name: '潮汐大桥', note: '跨海长桥 · 迎着海风加速', knot: 6 },
+    { id: 'light', name: '白帆岬', note: '灯塔海角 · 入弯前松开油门', knot: 11 },
+    { id: 'summit', name: '听风岭', note: '风车山脊 · 连续弯道与观海高点', knot: 23 },
+    { id: 'grove', name: '松溪谷', note: '林间下坡 · 穿过松林回到小镇', knot: 33 }
 ]
 
 export const manifest: MapManifest = {
@@ -59,6 +64,7 @@ export const manifest: MapManifest = {
 }
 
 export function buildRoad() {
+    // Flat tangents on both sides of each intersection prevent a step at the seam.
     return new SplineRoad(knots, 11, 1.6)
 }
 export type Road = ReturnType<typeof buildRoad>
@@ -98,6 +104,8 @@ export function strip(road: Road, a: number, b: number, h: number, k: number, da
         vertices.set([p.x + a * n.x, p.y + h, p.z + a * n.z, p.x + b * n.x, p.y + k, p.z + b * n.z], 6 * i)
         const u = 2 * i,
             v = (u + 2) % (count * 2)
+        const q = road.centers[(i + 1) % count]
+        if (entrance((p.x + q.x) / 2, (p.z + q.z) / 2, 0.48)) continue
         if (!dash || i % 6 < 3) indices.push(u, u + 1, v, v, u + 1, v + 1)
     }
     return { vertices, indices: new Uint32Array(indices) }

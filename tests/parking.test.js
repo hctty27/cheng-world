@@ -280,3 +280,30 @@ test('SU7 completes a Cape Bay lap on the generated deck with no terrain floor',
     assert.equal(game.physics.world.bodies.len(), 1)
     assert.ok(distance >= road.centers.length)
 })
+
+test('SU7 drives a continuous circuit through both Cape Bay intersections and around the clock tower', async (t) => {
+    const { buildRoad } = await import('../sources/maps/cape/layout.ts')
+    const { bindRoad } = await import('../sources/maps/cape/physics.js')
+    const { district, townY } = await import('../sources/maps/cape/town.ts')
+    const road = buildRoad()
+    const { game, player, car, tick } = fixture(t, vehicles[0])
+    game.physics.world.removeRigidBody(game.physics.physicals[0].body)
+    const remove = bindRoad(game, road)
+    game.environment = dryEnvironment({ groundHeight: (p) => district(p.x,p.z) ? townY : road.heightAt(p) ?? 0 })
+    car.moveTo({ x: -112, y: 5.45, z: 85 }, Math.PI / 2)
+    tick(60, 90)
+    for (const [x, z] of [[-112, 48], [-69, 48], [-69, 134], [-114, 134], [-114, 85]]) {
+        for (let i = 0; i < 1100; i++) {
+            const dx = x - car.position.x, dz = z - car.position.z
+            if (Math.hypot(dx, dz) < 5) break
+            const err = Math.atan2(dx * car.forward.z - dz * car.forward.x, dx * car.forward.x + dz * car.forward.z)
+            player.steering = Math.max(-1, Math.min(1, err * 0.95))
+            player.accelerating = car.xzSpeed < 6 ? 1 : 0
+            tick()
+            assert.ok(car.wheels.inContactCount > 0)
+            assert.ok(car.position.y > 4.3 && car.position.y < 6)
+        }
+        assert.ok(Math.hypot(x - car.position.x, z - car.position.z) < 5, 'missed ' + [x, z] + ' at ' + car.position.toArray())
+    }
+    remove()
+})

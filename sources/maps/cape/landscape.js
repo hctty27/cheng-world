@@ -1,3 +1,5 @@
+import { entrance } from './town.ts'
+import { harbor } from './harbor.js'
 import * as T from 'three/webgpu'
 import { HeightGrid } from '../../world/terrain/HeightGrid.ts'
 import { nearest, strip } from './layout.ts'
@@ -39,7 +41,7 @@ export function terrain(road) {
         const high = Math.min(1, smoothstep(edge, -3, 22) + (bay ? 0 : 1 - smoothstep(d, 9, 18)))
         const shoulder = lerp(-5, point.y - 0.39, high)
         const y = lerp(shoulder, natural, smoothstep(d, 9, 37))
-        if (x > -151 && x < -38 && z > 82 && z < 129) return Math.min(3.55, lerp(y, 3.55, smoothstep(z, 82, 91)))
+        if (x >= -138 && x <= -45 && z >= 24 && z <= 153) return 3.54
         return d < 10 ? Math.min(y, point.y - 0.38) : y
     })
 }
@@ -181,6 +183,7 @@ export function landscape(scene, road) {
         line(s * 5.28, s * 5.42, 0.68, 0.68, cream)
         for (let i = 0; i < road.centers.length; i += 3) {
             const p = road.centers[i].clone().addScaledVector(road.normals[i], s * 5.35)
+            if (entrance(p.x, p.z, 1)) continue
             box(ink, p.x, p.y + 0.35, p.z, 0.15, 0.74, 0.15)
             box(i % 9 === 0 ? gold : cream, p.x, p.y + 0.78, p.z, 0.18, 0.17, 0.18)
         }
@@ -220,6 +223,7 @@ export function landscape(scene, road) {
     }
     // Streetlights and blue distance banners along the promenade.
     for (let x = -136; x <= -54; x += 16) {
+        if (entrance(x, 107, 4)) continue
         const y = 4
         box(ink, x, y + 2.35, 106.8, 0.17, 5.6, 0.17)
         box(ink, x, y + 5.1, 107.52, 0.17, 0.17, 1.65)
@@ -234,8 +238,7 @@ export function landscape(scene, road) {
                 add('rock', j % 2 ? 0xe26848 : 0xffc041, x + 3 + j * 0.54, 4.3, z, 0.46, 0.44, 0.45)
         }
     }
-    // Short stripes make the change from town to the bridge readable.
-    for (let i = 0; i < 10; i++) box(cream, -68, 3.84, 110 + i * 0.87, 2, 0.04, 0.4)
+
     const shadow = (x, y, z, w, d) => add('rock', 0x507d54, x, y + 0.08, z, w, 0.12, d)
     function palm(x, y, z, h) {
         shadow(x, y, z, h * 0.42, h * 0.32)
@@ -257,6 +260,7 @@ export function landscape(scene, road) {
             y = yAt(x, z)
         if (
             y < 0.5 ||
+            (z > 19 && x > -146 && x < -38) ||
             (z > 78 && x > -157 && x < 0) ||
             (z > 52 && x > 219) ||
             nearest(road, x, z).d < 10 ||
@@ -288,6 +292,7 @@ export function landscape(scene, road) {
     // Terracotta roofs, shop awnings, a marina and a palm-lined seafront.
     for (let j = 0; j < 11; j++) {
         const x = -141 + j * 9
+        if (entrance(x, 114, 5)) continue
         const h = 5 + Math.floor(rand() * 4) * 2.8
         const wall = pick([0xffcd8b, 0xfff2da, 0xf28b6c, 0x79bdc0]),
             roof = pick([rust, 0xd97043, 0x3b7181])
@@ -305,10 +310,11 @@ export function landscape(scene, road) {
         palm(x, 3.5, 123, 6 + rand() * 3)
         if (j % 2 === 0) palm(x, 3.5, 106, 6 + rand() * 2)
     }
+    harbor(scene, add, beam, palm)
     for (const x of [-124, -84, -44]) {
-        box(0xb67e57, x, 2, 158, 4, 0.6, 53)
+        box(0xb67e57, x, 3.35, 169, 4, 0.6, 31)
         for (let j = 0; j < 10; j++)
-            for (const s of [-1, 1]) box(0x845138, x + s * 1.9, 1, 135 + j * 5.3, 0.43, 3, 0.43)
+            for (const s of [-1, 1]) box(0x845138, x + s * 1.9, 1, 155 + j * 3.2, 0.43, 5, 0.43)
     }
     for (let i = 0; i < 24; i++) {
         const x = rand() * 420 - 210,

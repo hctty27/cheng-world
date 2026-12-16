@@ -24,10 +24,26 @@ defineProps(['state', 'actions'])
             ><span>{{ p.name }}</span>
         </button>
         <section>
+            <div v-if="state.selected === 0" class="departures">
+                <button
+                    v-for="(label, i) in ['环岛路', '钟楼广场', '海边停车场']"
+                    :key="label"
+                    :aria-pressed="state.departure === i"
+                    @click="actions.depart(i)"
+                >
+                    {{ label }}
+                </button>
+            </div>
             <div class="trip">
                 <div class="brand">环岛公路　/　{{ state.length }} M</div>
-                <strong>{{ places[state.selected].name }}</strong>
-                <p>{{ places[state.selected].note }}</p>
+                <strong>{{ [places[state.selected].name, '钟楼广场', '帆影港停车场'][state.departure] }}</strong>
+                <p>
+                    {{
+                        [places[state.selected].note, '绕行钟楼 · 探索海风街', '靠海一侧 · 停进白线内'][
+                            state.departure
+                        ]
+                    }}
+                </p>
             </div>
             <div class="buttons">
                 <button class="secondary" @click="actions.view">
@@ -43,6 +59,7 @@ defineProps(['state', 'actions'])
             <button @click="actions.view">{{ state.driver ? '第一人称' : '第三人称' }} ⇄</button>
             <button @click="actions.reset">复位</button>
         </nav>
+        <div class="parked" v-if="state.parked">P　已停稳 · 帆影港</div>
         <aside>
             <strong>{{ state.speed }}</strong> km/h　·　{{ state.area }}
         </aside>
@@ -415,6 +432,47 @@ aside strong {
     }
     .north {
         display: none;
+    }
+}
+.departures,
+.parked {
+    position: absolute;
+    left: 50%;
+    translate: -50%;
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: #123542ea;
+    color: white;
+    white-space: nowrap;
+    border-radius: 26px;
+}
+.departures {
+    bottom: calc(100% + 8px);
+}
+.departures button {
+    color: #fff9e6;
+    background: none;
+    padding: 8px 13px;
+    box-shadow: none;
+    font-size: 12px;
+}
+.departures button[aria-pressed='true'] {
+    background: #ed592f;
+}
+.parked {
+    top: 24%;
+    padding: 10px 19px;
+    background: #146558;
+}
+@media (max-height: 500px) {
+    .departures {
+        bottom: auto;
+        top: 0;
+        transform: translateY(-105%);
+    }
+    .departures button {
+        padding: 5px 9px;
     }
 }
 </style>

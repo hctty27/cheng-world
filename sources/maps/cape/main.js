@@ -1,3 +1,4 @@
+import { streets, district, parked, garden, townY } from './town.ts'
 import { createApp, reactive } from 'vue'
 import * as T from 'three/webgpu'
 import { GameEngine } from '../../engine/core/GameEngine.ts'
@@ -38,6 +39,10 @@ function minimap(road, points) {
     ctx.lineWidth = 9
     ctx.strokeStyle = '#ffeec6'
     ctx.stroke()
+    ctx.fillStyle = '#ffbf72'
+    for (const [x, z, u, v] of streets) ctx.fillRect(x, z, u - x, v - z)
+    ctx.fillStyle = '#418373'
+    ctx.fillRect(garden[0], garden[1], garden[2] - garden[0], garden[3] - garden[1])
     for (const { position: p } of points) {
         ctx.beginPath()
         ctx.arc(p.x, p.z, 6, 0, Math.PI * 2)
@@ -50,9 +55,12 @@ function minimap(road, points) {
         textureUrl: map.toDataURL(),
         worldToMap: createMapProjection(manifest.bounds),
         draw({ position, forward }) {
-            screen.drawImage(map, 0, 0, 418, 296)
+            const local = position.x > -145 && position.x < -40 && position.z > 34 && position.z < 156
+            if (local) screen.drawImage(map, 172, 458, 408, 288, 0, 0, 418, 296)
+            else screen.drawImage(map, 0, 0, 418, 296)
             screen.save()
-            screen.translate(209 + (position.x * 418) / 560, 148 + (position.z * 296) / 400)
+            if (local) screen.translate(((388 + position.x * 2) * 418) / 408, ((position.z * 2 - 58) * 296) / 288)
+            else screen.translate(209 + (position.x * 418) / 560, 148 + (position.z * 296) / 400)
             screen.rotate(Math.atan2(forward.z, forward.x))
             screen.beginPath()
             screen.moveTo(18, 0)
@@ -88,6 +96,8 @@ async function start() {
         length: Math.round(road.length),
         speed: 0,
         area: '',
+        parked: false,
+        departure: 0,
         pins: []
     })
     const game = {
@@ -104,7 +114,10 @@ async function start() {
         audio: { groups: new Map([['hitDefault', { playRandomNext() {} }]]) },
         respawns: { items: new Map(points.map((p) => [p.id, { ...p, name: p.id }])) },
         i18n: { language: 'zh-CN', t: (key) => points.find((p) => 'map.' + p.id === key)?.name ?? key },
-        environment: dryEnvironment({ groundHeight: (p) => road.heightAt(p) ?? 0, resetBelow: 0 })
+        environment: dryEnvironment({
+            groundHeight: (p) => (district(p.x, p.z) ? townY : (road.heightAt(p) ?? 0)),
+            resetBelow: 0
+        })
     }
     const loader = (game.resourcesLoader = new ResourcesLoader(game))
     engine.mount('render', ({ onDispose }) => {
@@ -127,7 +140,12 @@ async function start() {
     const held = new Set()
     const actions = {
         select(i) {
+            state.departure = 0
             state.selected = i
+            manager.reset()
+        },
+        depart(i) {
+            state.departure = i
             manager.reset()
         },
         start() {
@@ -187,7 +205,12 @@ async function start() {
             this.reset()
         },
         reset() {
-            const { position, yaw } = points[state.selected]
+            const { position, yaw } = [
+                points[state.selected],
+                { position: { x: -112, y: 5.45, z: 85 }, yaw: Math.PI / 2 },
+                { position: { x: -126, y: 5.45, z: 134 }, yaw: 0 }
+            ][state.departure]
+            state.parked = false
             vehicle.moveTo(position, yaw)
             held.clear()
             car.reset()
@@ -254,7 +277,8 @@ async function start() {
                     state.speed = Math.round(vehicle.xzSpeed * 3.6)
                     const { x, z } = vehicle.position
                     const { index } = nearest(road, x, z)
-                    state.area = points.findLast((p) => p.index <= index).name
+                    state.area = district(x, z) ?? points.findLast((p) => p.index <= index).name
+                    state.parked = parked(x, z, vehicle.xzSpeed, vehicle.renderPose.forward.z)
                     game.map.draw(vehicle.renderPose)
                 }
             })

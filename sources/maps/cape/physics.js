@@ -1,9 +1,10 @@
+import { districtMesh } from './town.ts'
 import { rails } from './layout.ts'
 
 export function bindRoad(game, road) {
     const { RAPIER, physics } = game
     const body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
-    for (const mesh of [road, ...rails(road)]) {
+    for (const mesh of [road, ...rails(road), districtMesh()]) {
         const collider = RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices)
             .setCollisionGroups(physics.categories.floor)
             .setFriction(0.18)
