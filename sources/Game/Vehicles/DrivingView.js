@@ -78,29 +78,212 @@ export class DrivingView
         if(show) this.timeout = setTimeout(() => this.status.hidden = true, 2200)
     }
 
-    async loadCabin()
+    loadCabin(silent = false)
     {
-        this.loading = true
-        this.notify('view.loading')
+        if(this.cockpit) return Promise.resolve()
+        if(!this.loading) this.loading = this.createCabin(silent)
+        return this.loading
+    }
+
+    async createCabin(silent)
+    {
+        if(!silent) this.notify('view.loading')
         try
         {
             const { cabin } = await this.game.resourcesLoader.load([[ 'cabin', path, 'gltf' ]])
+            if(this.game.resourcesLoader.disposed) return
             this.cockpit = new Cockpit(cabin.scene, this.game)
+            this.cockpit.root.userData.preventPreRender = true
             this.cockpit.visible = false
             this.game.scene.add(this.cockpit.root)
-            if(this.wantsCabin()) this.notify('view.driver')
+            if(!silent && this.wantsCabin()) this.notify('view.driver')
         }
         catch(error)
         {
             console.warn('Cockpit unavailable', error)
             this.game.resourcesLoader.cache.delete(path)
-            if(this.wantsCabin())
+            if(this.wantsCabin() && !this.game.resourcesLoader.disposed)
             {
-                this.set('chase')
+                this.set('chase', false)
                 this.notify('view.failed')
             }
         }
         finally { this.loading = false }
+    }
+
+    async prepareStart(timeout = 1500)
+    {
+        if(!this.wantsCabin()) return
+        let timer
+        try
+        {
+            await Promise.race([
+                this.loadCabin(true),
+                new Promise(resolve => { timer = setTimeout(resolve, timeout) })
+            ])
+            if(!this.wantsCabin() || this.game.resourcesLoader.disposed) return
+            if(!this.cockpit)
+            {
+                this.set('chase', false)
+                return
+            }
+            this.warmCabin()
+            if(!this.reducedMotion?.matches && this.game.canvasElement)
+                this.prepareGlass()
+        }
+        catch(error)
+        {
+            console.warn('Skipping cockpit warmup', error)
+        }
+        finally { clearTimeout(timer) }
+    }
+
+    scheduleCabin()
+    {
+        if(this.game.vehicles.current !== su7 || this.cockpit || this.loading ||
+            globalThis.navigator?.connection?.saveData) return
+        const preload = () =>
+        {
+            if(!this.game.resourcesLoader.disposed && this.game.vehicles.current === su7)
+                this.loadCabin(true)
+        }
+        if(globalThis.requestIdleCallback) globalThis.requestIdleCallback(preload)
+        else setTimeout(preload, 1200)
+    }
+
+    warmCabin()
+    {
+        const { game, cockpit } = this
+        const { renderer } = game.rendering
+        const { forward, position } = game.physicalVehicle.renderPose
+        const yaw = Math.atan2(-forward.x, -forward.z)
+        const camera = new THREE.PerspectiveCamera(64, game.view.camera.aspect, 0.035, 200)
+        camera.position.copy(position)
+        camera.rotation.set(-0.09, yaw, 0, 'YXZ')
+        cockpit.update(game, camera, yaw, 0, 0, 0, false)
+        cockpit.rearViewMirror.render(game, { cockpit, forward, yaw })
+
+        // Use a separate scene so neither the intro nor the inset canvas flashes.
+        const scene = new THREE.Scene()
+        const target = new THREE.RenderTarget(48, 32, { type: THREE.HalfFloatType })
+        const previous = renderer.getRenderTarget()
+        try
+        {
+            scene.add(cockpit.root)
+            cockpit.root.visible = true
+            renderer.setRenderTarget(target)
+            renderer.render(scene, camera)
+        }
+        finally
+        {
+            renderer.setRenderTarget(previous)
+            cockpit.root.visible = false
+            game.scene.add(cockpit.root)
+            target.dispose()
+        }
+    }
+
+    beginEntry()
+    {
+        const chase = this.mode === 'chase'
+        if(this.reducedMotion?.matches || (!chase && (!this.wantsCabin() || !this.cockpit))) return
+        const { camera } = this.game.view
+        const { position, forward } = this.game.physicalVehicle.renderPose
+        const distance = camera.position.distanceTo(position)
+        const focus = camera.getWorldDirection(new THREE.Vector3())
+            .multiplyScalar(distance).add(camera.position)
+        const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
+        const angle = rotation.y - Math.atan2(-forward.x, -forward.z)
+        this.entry = {
+            chase, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
+            turn: Math.atan2(Math.sin(angle), Math.cos(angle)),
+            elapsed: 0, last: this.frameTime(), eye: new THREE.Vector3()
+        }
+    }
+
+    frameTime()
+    {
+        const seconds = this.game.ticker.elapsed
+        return Number.isFinite(seconds) ? seconds * 1000 : performance.now()
+    }
+
+    entryProgress(active)
+    {
+        const entry = this.entry
+        if(!entry) return 1
+        const now = this.frameTime()
+        // Keep a slow first frame from skipping the entire approach.
+        entry.elapsed += clamp(now - entry.last, 0, 1000 / 30)
+        entry.last = now
+        const p = entry.elapsed / (entry.chase ? 1250 : 1550)
+        const valid = entry.chase ? this.mode === 'chase' : this.wantsCabin()
+        if(!active || !valid || p >= 1 || this.reducedMotion?.matches)
+        {
+            entry.layer?.remove()
+            this.glass = null
+            this.entry = null
+            return 1
+        }
+        if(entry.chase) return p
+        entry.radius = entry.distance * (1 - THREE.MathUtils.smoothstep(p, 0, 1)) ** 1.55
+        if(entry.layer)
+        {
+            const zoom = entry.radius / entry.captureRadius
+            entry.layer.style.transform = 'scale(' + (1 + (1 - zoom) * 1.25) + ')'
+            entry.layer.style.opacity = String(THREE.MathUtils.smoothstep(zoom, 0.32, 1))
+            if(zoom <= 0.32)
+            {
+                entry.layer.remove()
+                entry.layer = null
+            }
+        }
+        return p
+    }
+
+    prepareGlass()
+    {
+        const canvas = this.game.canvasElement
+        const layer = document.createElement('canvas')
+        const scale = Math.min(1, 800 / Math.max(canvas.width, canvas.height))
+        layer.width = Math.max(1, Math.round(canvas.width * scale))
+        layer.height = Math.max(1, Math.round(canvas.height * scale))
+        const context = layer.getContext('2d', { alpha: false })
+        if(!context) return
+        layer.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;will-change:transform,opacity'
+        layer.setAttribute('aria-hidden', 'true')
+        context.fillRect(0, 0, layer.width, layer.height)
+        this.glass = context
+    }
+
+    captureEntry()
+    {
+        const e = this.entry
+        if(!e || e.chase || e.inside || e.radius > 1.85 || !e.radius) return
+        e.inside = true
+        const context = this.glass
+        if(!context) return
+        this.glass = null
+        const layer = context.canvas
+        context.drawImage(this.game.canvasElement, 0, 0, layer.width, layer.height)
+        this.game.domElement.append(layer)
+        e.layer = layer
+        e.captureRadius = e.radius
+    }
+
+    approachSeat(camera, p)
+    {
+        const e = this.entry
+        const align = THREE.MathUtils.smoothstep(p, 0, 0.74)
+        const settle = THREE.MathUtils.smoothstep(p, 0.32, 0.96)
+        e.eye.copy(camera.position)
+        camera.rotation.set(
+            THREE.MathUtils.lerp(e.pitch, camera.rotation.x, settle),
+            camera.rotation.y + e.turn * (1 - align),
+            e.roll * (1 - align), 'YXZ')
+        // Travel backwards along the lens axis from the moving seat, shrinking
+        // the orbit continuously to zero without changing cameras at the glass.
+        camera.position.copy(e.focus).lerp(e.eye, THREE.MathUtils.smoothstep(p, 0, 0.52))
+        camera.translateZ(e.radius)
     }
 
     wantsCabin()
@@ -108,7 +291,7 @@ export class DrivingView
         return this.mode === 'driver' && this.game.vehicles.current === su7
     }
 
-    follow(camera, body, dt, entering)
+    follow(camera, body, dt, entering, progress)
     {
         const { RAPIER, physics } = this.game
         this.anchor.copy(camera.position)
@@ -116,16 +299,39 @@ export class DrivingView
         const distance = 5.6 + Math.max(0, 1 - camera.aspect) * 2
         this.direction.copy(this.forward).multiplyScalar(-distance)
         this.direction.y = 2.55
-        const length = this.direction.length()
+        const followLength = this.direction.length()
+        // Query the actual driving position, not every prop swept by the intro.
         const ray = new RAPIER.Ray(this.anchor, this.direction.normalize())
-        const hit = physics.world.castRay(ray, length, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        const hit = physics.world.castRay(ray, followLength, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
             undefined, undefined, body.chassis.physical.body)
-        const limit = hit ? Math.max(0.75, hit.timeOfImpact - 0.25) : length
-        // Pull in immediately when blocked and ease back once clear.
-        this.distance = entering ? limit : Math.min(limit, damp(this.distance, length, 5, dt))
+        const limit = hit ? Math.max(0.75, hit.timeOfImpact - 0.25) : followLength
+        const previous = this.followDistance ?? this.distance
+        this.followDistance = entering ? limit : Math.min(limit, damp(previous, followLength, 5, dt))
+        this.distance = this.followDistance
+        let framing = 1
+        if(this.entry?.chase)
+        {
+            const e = this.entry
+            const align = THREE.MathUtils.smoothstep(progress, 0, 0.92)
+            framing = THREE.MathUtils.smoothstep(progress, 0, 1)
+            this.anchor.lerp(e.focus, 1 - THREE.MathUtils.smoothstep(progress, 0, 0.56))
+            this.orbitYaw = this.yaw + e.turn * (1 - align)
+            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing)
+            this.direction.setFromSphericalCoords(1, Math.PI / 2 - elevation, this.orbitYaw)
+
+            // Interpolate the visible span at the target, compensating for the
+            // widening lens so the car grows steadily even on portrait screens.
+            const tangent = fov => Math.tan(THREE.MathUtils.degToRad(fov / 2))
+            const start = e.distance * tangent(e.fov)
+            const end = followLength * tangent(this.chaseFov)
+            const orbit = start * (end / start) ** framing / tangent(camera.fov)
+            const correction = (this.followDistance - followLength) * THREE.MathUtils.smoothstep(progress, 0.65, 1)
+            this.distance = orbit + correction
+        }
         camera.position.copy(this.anchor).addScaledVector(this.direction, this.distance)
         camera.position.y += Math.max(0, 3.5 - this.distance) * 0.8
-        return Math.atan2(this.anchor.y - camera.position.y, this.distance * distance / length) + 0.105
+        const horizontal = Math.hypot(this.direction.x, this.direction.z) * this.distance
+        return Math.atan2(this.anchor.y - camera.position.y, horizontal) + 0.105 * framing
     }
 
     updateInertia(speed, dt, reset)
@@ -148,27 +354,30 @@ export class DrivingView
         const car = game.visualVehicle
         const active = Boolean(enabled && this.mode !== 'overhead' && car && game.reveal?.step >= 1 &&
             !cinematic.active && cinematic.progress === 0)
-        const driver = active && this.mode === 'driver'
+        const progress = this.entryProgress(active)
+        const requested = active && this.mode === 'driver'
+        if(requested && this.wantsCabin() && !this.cockpit && !this.loading) this.loadCabin()
+        // Keep the exterior visible while loading or approaching the car.
+        const driver = requested && (!this.wantsCabin() || !!this.cockpit)
+        const interior = driver && (!this.entry || this.entry.inside)
         const body = game.physicalVehicle
         const speed = Number.isFinite(body?.forwardSpeed) ? body.forwardSpeed : 0
         const sameCar = this.vehicle === car?.vehicle
         const reverse = driver && reverseEngaged(sameCar && this.reversing, game.player?.accelerating ?? 0, speed)
         const changeDirection = this.reversing !== reverse
         this.reversing = reverse
-        const cabin = driver && this.wantsCabin()
+        const cabin = interior && this.wantsCabin()
         if(car?.antenna)
-            car.antenna.head.visible = !driver
-        if(cabin && !this.cockpit && !this.loading)
-            this.loadCabin()
+            car.antenna.head.visible = !interior
 
         if(this.cockpit && this.cockpit.root.visible !== cabin)
             this.cockpit.visible = cabin
-        if(this.hidden && (!driver || this.hidden !== car.parts.chassis))
+        if(this.hidden && (!interior || this.hidden !== car.parts.chassis))
         {
             this.hidden.visible = true
             this.hidden = null
         }
-        if(driver)
+        if(interior)
         {
             this.hidden = car.parts.chassis
             this.hidden.visible = false
@@ -176,9 +385,13 @@ export class DrivingView
 
         const baseFov = driver ? 64 : 56
         const fov = active ? baseFov + clamp((1.35 - camera.aspect) * 20, 0, 22) : view.defaultCamera.fov
-        if(camera.fov !== fov || active !== this.active)
+        const chaseEntry = this.entry?.chase
+        if(chaseEntry) this.chaseFov = fov
+        const lens = this.entry ? THREE.MathUtils.lerp(this.entry.fov, fov,
+            THREE.MathUtils.smoothstep(progress, chaseEntry ? 0 : 0.32, 1)) : fov
+        if(camera.fov !== lens || active !== this.active)
         {
-            camera.fov = fov
+            camera.fov = lens
             camera.near = active ? 0.035 : view.defaultCamera.near
             camera.updateProjectionMatrix()
             view.speedLines.mesh.visible = !active
@@ -216,7 +429,7 @@ export class DrivingView
         }
         else
         {
-            pitch = this.follow(camera, body, dt, entering)
+            pitch = this.follow(camera, body, dt, entering, progress)
         }
 
         const { pointer, gamepad, filters } = game.inputs
@@ -230,7 +443,20 @@ export class DrivingView
         }
 
         camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
+        if(chaseEntry)
+        {
+            const blend = THREE.MathUtils.smoothstep(progress, 0, 1)
+            camera.rotation.set(pitch + this.inertia * 0.026 * blend,
+                this.orbitYaw + this.look * blend, this.entry.roll * (1 - blend), 'YXZ')
+        }
+        else if(this.entry)
+        {
+            this.approachSeat(camera, progress)
+        }
         if(cabin && this.cockpit)
+        {
             this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse)
+            if(this.entry) this.cockpit.root.position.copy(this.entry.eye).addScaledVector(this.forward, 0.032 * this.inertia)
+        }
     }
 }

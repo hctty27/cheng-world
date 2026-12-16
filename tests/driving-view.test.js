@@ -214,3 +214,183 @@ test('Dashboard uses world coordinates, throttles draws, and refreshes stationar
     map.update(game, 0)
     assert.deepEqual(draws[3].slice(1), [-1000, -1500, 4000, 2000])
 })
+
+test('slow startup uses chase without overwriting driver preference or snapping back', async t =>
+{
+    const { driving, game, prefs, chassis, update } = fixture(t)
+    driving.set('driver')
+    let requests = 0
+    game.resourcesLoader = { load() { requests++; return new Promise(() => {}) } }
+    const pending = driving.loadCabin(true)
+    assert.equal(driving.loadCabin(true), pending)
+    await driving.prepareStart(1)
+    assert.equal(requests, 1)
+    assert.equal(driving.mode, 'chase')
+    assert.equal(prefs.get('cheng-world.view'), 'driver')
+    driving.cockpit = { root: { visible: false } }
+    update()
+    assert.ok(chassis.visible)
+    assert.equal(driving.mode, 'chase')
+})
+
+test('saved SU7 driver warms before start, other views skip warmup', async t =>
+{
+    const { driving, game } = fixture(t)
+    game.resourcesLoader = {}
+    driving.cockpit = {}
+    const warm = t.mock.method(driving, 'warmCabin', () => {})
+    await driving.prepareStart()
+    assert.equal(warm.mock.callCount(), 0)
+    driving.set('driver')
+    await driving.prepareStart()
+    assert.equal(warm.mock.callCount(), 1)
+    game.vehicles.current = classic
+    await driving.prepareStart()
+    assert.equal(warm.mock.callCount(), 1)
+})
+
+test('SU7 entry orbits from the actual camera to the seat without jumping through the glass', t =>
+{
+    const { driving, game, view, update, chassis } = fixture(t)
+    game.view = view
+    let time = 0
+    t.mock.method(performance, 'now', () => time)
+    const camera = view.camera
+    camera.position.set(12, 14, 12)
+    camera.lookAt(game.physicalVehicle.renderPose.position)
+    const start = camera.position.clone()
+    const direction = camera.quaternion.clone()
+    const root = new Group()
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
+        root, inset: {}, update() {}, rearViewMirror: { render() {} }
+    })
+    driving.set('driver')
+    driving.beginEntry()
+    update()
+    assert.ok(camera.position.distanceTo(start) < 1e-6)
+    assert.ok(camera.quaternion.angleTo(direction) < 1e-6)
+    assert.ok(chassis.visible && !root.visible)
+    let last = Infinity
+    let crossed = false
+    for(time = 10; time < 1550; time += 10)
+    {
+        const previous = camera.position.clone()
+        const fov = camera.fov
+        update()
+        const entry = driving.entry
+        assert.ok(entry.radius < last)
+        last = entry.radius
+        assert.ok(Math.abs(camera.fov - fov) < 1)
+        if(crossed)
+        {
+            assert.ok(root.visible && !chassis.visible)
+            assert.ok(camera.position.distanceTo(previous) < 0.2)
+        }
+        if(entry.radius < 1.85) crossed = entry.inside = true
+    }
+    assert.ok(crossed)
+    update()
+    assert.equal(driving.entry, null)
+    const seat = camera.position.clone()
+    update()
+    assert.ok(camera.position.distanceTo(seat) < 1e-6)
+})
+
+test('entry cancellation removes the glass overlay and respects reduced motion', t =>
+{
+    const { driving, game, view, update, chassis } = fixture(t)
+    game.view = view
+    driving.cockpit = { root: { visible: false } }
+    driving.set('driver')
+    driving.beginEntry()
+    let removed = false
+    driving.entry.layer = { remove() { removed = true } }
+    driving.set('overhead')
+    update()
+    assert.ok(removed && chassis.visible)
+    driving.set('driver')
+    driving.reducedMotion = { matches: true }
+    driving.beginEntry()
+    assert.equal(driving.entry, null)
+})
+
+for(const aspect of [1.78, 0.55])
+test('chase entry keeps the car framed and joins normal follow at aspect ' + aspect, t =>
+{
+    const { driving, game, view, chassis, update } = fixture(t)
+    game.view = view
+    const camera = view.camera
+    camera.aspect = aspect
+    camera.position.set(13, 15, 13)
+    camera.lookAt(game.physicalVehicle.renderPose.position)
+    const start = camera.position.clone()
+    const rotation = camera.quaternion.clone()
+    let time = 0
+    t.mock.method(performance, 'now', () => time)
+    driving.set('chase')
+    driving.beginEntry()
+    update()
+    assert.ok(camera.position.distanceTo(start) < 1e-6)
+    assert.ok(camera.quaternion.angleTo(rotation) < 1e-6)
+    let span = Infinity
+    for(time = 10; time <= 1250; time += 10)
+    {
+        const previous = camera.position.clone()
+        game.physicalVehicle.renderPose.position.x += 0.02
+        update()
+        assert.ok(camera.position.distanceTo(previous) < 1.5)
+        const width = driving.distance * Math.tan(camera.fov * Math.PI / 360)
+        assert.ok(width <= span + 1e-6)
+        span = width
+        assert.ok(chassis.visible && !driving.cockpit)
+    }
+    assert.equal(driving.entry, null)
+    const end = camera.position.clone()
+    const endRotation = camera.quaternion.clone()
+    update()
+    assert.ok(end.distanceTo(camera.position) < 1e-6)
+    assert.ok(endRotation.angleTo(camera.quaternion) < 1e-6)
+})
+
+test('chase orbit ignores passing props, retains follow collision and cancels on switch', t =>
+{
+    const { driving, game, view, update } = fixture(t)
+    game.view = view
+    view.camera.position.set(10, 15, 10)
+    view.camera.lookAt(game.physicalVehicle.renderPose.position)
+    driving.set('chase')
+    driving.beginEntry()
+    update()
+    const startDistance = driving.distance
+    game.physics.world.castRay = () => ({ timeOfImpact: 3 })
+    update()
+    assert.ok(Math.abs(driving.distance - startDistance) < 0.01)
+    assert.equal(driving.followDistance, 2.75)
+    driving.set('overhead')
+    update()
+    assert.equal(driving.entry, null)
+    assert.equal(view.camera.fov, view.defaultCamera.fov)
+    driving.beginEntry()
+    assert.equal(driving.entry, null)
+})
+
+test('a stalled frame cannot skip the windshield transition or trigger extra mirror renders', t =>
+{
+    const { driving, game, view, update } = fixture(t)
+    game.view = view
+    game.ticker.elapsed = 10
+    view.camera.position.set(13, 15, 13)
+    view.camera.lookAt(game.physicalVehicle.renderPose.position)
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
+        root: new Group(), inset: {}, update() {},
+        rearViewMirror: { render() { assert.fail('unexpected extra render') } }
+    })
+    driving.set('driver')
+    driving.beginEntry()
+    for(let i = 0; i < 20; i++)
+    {
+        game.ticker.elapsed += 0.09
+        update()
+    }
+    assert.ok(Math.abs(driving.entry.elapsed - 20000 / 30) < 0.001)
+})

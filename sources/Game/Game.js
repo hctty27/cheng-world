@@ -138,6 +138,9 @@ export class Game
         this.explosions = new Explosions()
         this.world = map.createWorld(this)
 
+        const { driving } = this.view
+        if(driving.wantsCabin()) driving.loadCabin(true)
+
         // Load and init RAPIER
         const rapierPromise = import('@dimforge/rapier3d')
 
@@ -183,9 +186,10 @@ export class Game
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)
             PreRenderer.render()
 
-        this.ticker.wait(3, () =>
+        this.ticker.wait(3, async () =>
         {
-            this.reveal.updateStep(0)
+            await driving.prepareStart()
+            if(!this.resourcesLoader.disposed) this.reveal.updateStep(0)
         })
 
         // Debug achievement

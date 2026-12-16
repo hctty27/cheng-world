@@ -149,6 +149,7 @@ export class Reveal
         else if(step === 1)
         {
             // Audio
+            this.game.view.driving.beginEntry()
             this.game.audio.init()
             this.sound.play()
 
@@ -157,7 +158,7 @@ export class Reveal
                 this.distance,
                 {
                     value: 30,
-                    ease: 'back.in(1.3)',
+                    ease: this.game.view.driving.entry ? 'power2.out' : 'back.in(1.3)',
                     duration: 2 / speedMultiplier,
                     overwrite: true,
                     onComplete: () =>
@@ -219,6 +220,7 @@ export class Reveal
 
             this.game.overlay.moveOnTop()
 
+            this.game.view.driving.scheduleCabin()
             this.game.server.start()
 
             this.game.menu.preopen()

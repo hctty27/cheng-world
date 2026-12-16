@@ -139,8 +139,9 @@ export class Rendering
     async render()
     {
         const driving = this.game.view.driving
-        if(driving.cockpit?.root.visible) driving.cockpit.rearViewMirror.render(this.game, driving)
+        if(!driving.entry && driving.cockpit?.root.visible) driving.cockpit.rearViewMirror.render(this.game, driving)
         this.postProcessing.render()
+        if(driving.entry) driving.captureEntry()
 
         if(this.stats)
             this.stats.update()
