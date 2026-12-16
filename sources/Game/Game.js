@@ -1,3 +1,4 @@
+import { GameEngine } from '../engine/core/GameEngine.ts'
 import * as THREE from 'three/webgpu'
 
 import { Debug } from './Debug.js'
@@ -66,7 +67,11 @@ export class Game
 
         Game.instance = this
 
-        this.init()
+        this.ready = this.init().catch(async error =>
+        {
+            await this.engine?.dispose()
+            throw error
+        })
     }
 
     async init()
@@ -84,6 +89,7 @@ export class Game
         this.quality = new Quality()
         this.server = new Server()
         this.ticker = new Ticker()
+        this.engine = new GameEngine(this.ticker)
         this.time = new Time()
         this.dayCycles = new DayCycles()
         this.yearCycles = new YearCycles()
@@ -94,8 +100,9 @@ export class Game
         this.viewport = new Viewport(this.domElement)
         this.modals = new Modals()
         this.menu = new Menu()
-        this.rendering = new Rendering()
+        this.rendering = this.engine.mount('rendering', context => new Rendering(this, context))
         await this.rendering.setRenderer()
+        await this.engine.loop.start(this.rendering.renderer)
 
         const compressed = !!import.meta.env.VITE_COMPRESSED
         const compressedModelSuffix = compressed ? '-compressed' : ''
@@ -112,7 +119,7 @@ export class Game
         ])
         this.vehicles = new VehicleManager(this, compressed)
         this.options = new Options()
-        this.respawns = new Respawns(import.meta.env.VITE_PLAYER_SPAWN || 'landing')
+        this.respawns = new Respawns(this.resources.respawnsReferencesModel.scene.children, import.meta.env.VITE_PLAYER_SPAWN || 'landing')
         this.view = new View()
         this.rendering.setPostprocessing()
         this.rendering.start()
@@ -180,7 +187,7 @@ export class Game
         this.resources = { ...newResources, ...this.resources }
 
         this.terrain = new Terrain()
-        this.physics = new Physics(this)
+        this.physics = this.engine.mount('physics', context => new Physics(this, context))
         this.wireframe = new PhysicsWireframe()
         this.physicalVehicle = new PhysicsVehicle(this)
         this.zones = new Zones()
@@ -190,7 +197,15 @@ export class Game
         this.konamiCode = new KonamiCode()
         this.achievements = new Achievements()
         this.tornado = new Tornado()
-        this.map = new Map()
+        this.engine.mount('teleport', ({ events, onDispose }) =>
+        {
+            onDispose(events.on('teleport', name =>
+            {
+                this.player.respawn(name, () => { this.view.focusPoint.isTracking = true })
+                this.modals.close()
+            }))
+        })
+        this.map = this.engine.mount('map', context => new Map(this, context))
         this.title = new Title()
         // this.monitoring = new Monitoring()
         this.physicalVehicle.fitVehicle(this.vehicles.current.fit)

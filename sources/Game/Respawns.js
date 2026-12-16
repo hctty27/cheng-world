@@ -1,21 +1,19 @@
 import * as THREE from 'three/webgpu'
-import { Game } from './Game.js'
 
 export class Respawns
 {
-    constructor(defaultName = 'landing')
+    constructor(markers, defaultName = 'landing')
     {
-        this.game = Game.getInstance()
         this.defaultName = defaultName
 
-        this.setItems()
+        this.setItems(markers)
     }
 
-    setItems()
+    setItems(markers)
     {
         this.items = new Map()
 
-        for(const child of this.game.resources.respawnsReferencesModel.scene.children)
+        for(const child of markers)
         {
             child.rotation.reorder('YXZ')
 

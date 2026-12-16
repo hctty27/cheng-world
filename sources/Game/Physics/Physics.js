@@ -1,3 +1,4 @@
+import { tickOrder } from '../../engine/core/GameLoop.ts'
 import * as THREE from 'three/webgpu'
 
 // The original 60 Hz handling uses two simulation seconds per real second.
@@ -5,7 +6,7 @@ const step = 1 / 30
 
 export class Physics
 {
-    constructor(game)
+    constructor(game, context)
     {
         this.game = game
 
@@ -59,10 +60,9 @@ export class Physics
         // this.world.lengthUnit = 1 // 1
         // this.world.integrationParameters.lengthUnit = 1 // 1
         
-        this.game.ticker.events.on('tick', () =>
-        {
-            this.update()
-        }, 3)
+        context.onDispose(context.loop.onTick(tickOrder.physics, () => this.update()))
+        context.onDispose(() => this.world.free())
+        context.onDispose(() => this.eventQueue.free())
 
         if(this.game.debug.active)
         {

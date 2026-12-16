@@ -1,15 +1,16 @@
 import * as THREE from 'three/webgpu'
 import { pass, mrt, output, emissive, renderOutput, vec4 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { Game } from './Game.js'
+import { tickOrder } from '../engine/core/GameLoop.ts'
 import { cheapDOF } from './Passes/cheapDOF.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
 
 export class Rendering
 {
-    constructor()
+    constructor(game, context)
     {
-        this.game = Game.getInstance()
+        this.game = game
+        this.context = context
 
         if(this.game.debug.active)
         {
@@ -24,15 +25,11 @@ export class Rendering
     {
         this.setStats()
 
-        this.game.ticker.events.on('tick', () =>
-        {
-            this.render()
-        }, 998)
-
-        this.game.viewport.events.on('change', () =>
-        {
-            this.resize()
-        })
+        const { loop, onDispose } = this.context
+        onDispose(loop.onTick(tickOrder.render, () => this.render()))
+        const resize = () => this.resize()
+        this.game.viewport.events.on('change', resize)
+        onDispose(() => this.game.viewport.events.off('change', resize))
     }
 
     async setRenderer()
@@ -64,11 +61,8 @@ export class Rendering
             this.renderer.inspector = new Inspector()
         }
 
-        // Make the renderer control the ticker
-        this.renderer.setAnimationLoop((elapsedTime) => { this.game.ticker.update(elapsedTime) })
-
-        return this.renderer
-            .init()
+        await this.renderer.init()
+        this.context.onDispose(() => this.renderer.dispose())
     }
 
     setPostprocessing()
@@ -102,6 +96,7 @@ export class Rendering
         }
         qualityChange(this.game.quality.level)
         this.game.quality.events.on('change', qualityChange)
+        this.context.onDispose(() => this.game.quality.events.off('change', qualityChange))
 
         // Debug
         if(this.game.debug.active)

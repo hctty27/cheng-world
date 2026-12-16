@@ -1,11 +1,16 @@
 import { createMapProjection } from '../world/map/MapProjection.ts'
-import { Game } from './Game.js'
+import { tickOrder } from '../engine/core/GameLoop.ts'
 
 export class Map
 {
-    constructor()
+    constructor(game, context)
     {
-        this.game = Game.getInstance()
+        this.game = game
+        this.context = context
+
+        const controller = new AbortController()
+        this.signal = controller.signal
+        context.onDispose(() => controller.abort())
 
         const size = this.game.terrain.size
         this.worldToMap = createMapProjection({ centerX: 0, centerZ: 0, width: size, depth: size })
@@ -16,13 +21,19 @@ export class Map
         this.setTrigger()
         this.setInputs()
 
-        this.modal.events.on('open', () =>
+        this.listen(this.modal.events, 'open', () =>
         {
             if(!this.initiated)
                 this.init()
 
             this.texture.update()
         })
+    }
+
+    listen(events, name, callback)
+    {
+        events.on(name, callback)
+        this.context.onDispose(() => events.off(name, callback))
     }
 
     init()
@@ -33,10 +44,7 @@ export class Map
         this.setPlayer()
         this.setTexture()
 
-        this.game.ticker.events.on('tick', () =>
-        {
-            this.update()
-        }, 14)
+        this.context.onDispose(this.context.loop.onTick(tickOrder.map, () => this.update()))
     }
 
     setLocations()
@@ -82,12 +90,9 @@ export class Map
 
             element.addEventListener('click', () =>
             {
-                this.game.player.respawn(item.respawnName, () =>
-                {
-                    this.game.view.focusPoint.isTracking = true
-                })
-                this.game.modals.close()
-            })
+                this.context.events.emit('teleport', item.respawnName)
+            }, { signal: this.signal })
+            this.context.onDispose(() => element.remove())
         }
     }
     
@@ -112,7 +117,7 @@ export class Map
         this.texture.element.addEventListener('load', () =>
         {
             this.texture.element.classList.add('is-visible')
-        })
+        }, { signal: this.signal })
         
         this.texture.update = () =>
         {
@@ -134,11 +139,11 @@ export class Map
         element.addEventListener('click', (event) =>
         {
             this.game.modals.open('map')
-        })
+        }, { signal: this.signal })
         element.addEventListener('keydown', (event) =>
         {
             event.preventDefault()
-        })
+        }, { signal: this.signal })
     }
 
     setInputs()
@@ -147,7 +152,13 @@ export class Map
         this.game.inputs.addActions([
             { name: 'map', categories: [ 'modal', 'menu', 'wandering' ], keys: [ 'Keyboard.m', 'Keyboard.KeyM' ] },
         ])
-        this.game.inputs.events.on('map', (action) =>
+        const actions = this.game.inputs.actions
+        const action = actions.get('map')
+        this.context.onDispose(() =>
+        {
+            if(actions.get('map') === action) actions.delete('map')
+        })
+        this.listen(this.game.inputs.events, 'map', (action) =>
         {
             if(action.active)
             {
