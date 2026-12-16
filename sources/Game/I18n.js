@@ -6,6 +6,11 @@ import english from '../locales/en.js'
 const locales = new Map([ [ 'zh-CN', simplified ], [ 'zh-TW', traditional ], [ 'en', english ] ])
 const storageKey = 'cheng-world.language'
 
+export function translate(language, key)
+{
+    return locales.get(language)?.[key] || simplified[key] || key
+}
+
 export class I18n
 {
     constructor()
@@ -20,7 +25,7 @@ export class I18n
 
     t(key)
     {
-        return locales.get(this.language)[key] || simplified[key] || key
+        return translate(this.language, key)
     }
 
     setLanguage(language)

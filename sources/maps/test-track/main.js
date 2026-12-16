@@ -1,3 +1,8 @@
+import { createApp } from 'vue'
+import { createPinia, disposePinia } from 'pinia'
+import { useTelemetry } from '../../ui/store.ts'
+import TrackHud from '../../ui/TrackHud.vue'
+import { I18n } from '../../Game/I18n.js'
 import * as T from 'three/webgpu'
 import { GameEngine } from '../../engine/core/GameEngine.ts'
 import { MapManager } from '../../world/map/MapManager.ts'
@@ -10,19 +15,28 @@ import { buildScene, makeStream } from './scene.js'
 
 const $ = selector => document.querySelector(selector)
 const status = $('#status')
+const i18n = new I18n()
+document.title = i18n.t('track.title') + ' · Cheng World'
+status.textContent = i18n.t('track.loading')
 const ticker = new Ticker()
 const engine = new GameEngine(ticker)
 
 function controls(game, reset, select, signal) {
     const keys = new Set()
-    const buttons = checkpoints.map((point, i) => {
-        const button = document.createElement('button')
-        button.textContent = point.name
-        button.onclick = () => select(i)
-        $('.actions').append(button)
-        return button
+    const pinia = createPinia()
+    const hud = useTelemetry(pinia)
+    const app = createApp(TrackHud, {
+        language: i18n.language,
+        points: checkpoints.map(p => p.id),
+        onReset: reset, onSelect: select,
+        onPress: (key,down) => down ? keys.add(key) : keys.delete(key)
     })
-    $('#reset').onclick = reset
+    app.use(pinia)
+    app.mount('#track-ui')
+    signal.addEventListener('abort', () => {
+        app.unmount()
+        disposePinia(pinia)
+    }, {once: true})
     window.addEventListener('keydown', e => {
         if (e.code === 'Space') e.preventDefault()
         if (!e.repeat && e.code === 'KeyR') reset()
@@ -30,16 +44,9 @@ function controls(game, reset, select, signal) {
     }, {signal})
     window.addEventListener('keyup', e => keys.delete(e.code), {signal})
     window.addEventListener('blur', () => keys.clear(), {signal})
-    for (const button of document.querySelectorAll('[data-key]')) {
-        button.onpointerdown = e => {
-            button.setPointerCapture(e.pointerId)
-            keys.add(button.dataset.key)
-        }
-        button.onlostpointercapture = () => keys.delete(button.dataset.key)
-    }
     const pressed = (...names) => Number(names.some(name => keys.has(name)))
     return {
-        mark(index) { buttons.forEach((button,i) => button.setAttribute('aria-pressed', i === index)) },
+        hud,
         poll() {
             const p = game.player
             p.braking = pressed('Space')
@@ -108,7 +115,7 @@ async function start() {
             const {position,yaw} = points.get(checkpoints[index].id)
             stream.update(position.x, position.z)
             vehicle.moveTo(position,yaw)
-            input.mark(index)
+            input.hud.checkpoint = index
         }
     }
     manager.register(adapter)
@@ -156,9 +163,10 @@ async function start() {
             renderer.render(scene,camera)
             if (ticker.elapsed >= next) {
                 next = ticker.elapsed + 0.09
-                $('#speed').textContent = Math.round(vehicle.xzSpeed * 3.6)
-                $('#height').textContent = '地面 ' + height.toFixed(1) + ' m'
-                $('#metrics').textContent = Math.round(road.length) + ' m  ·  ' + stream.count + ' 区块'
+                input.hud.$patch({
+                    speed: Math.round(vehicle.xzSpeed * 3.6), height,
+                    length: Math.round(road.length), chunks: stream.count
+                })
                 drawRoute(road,pose.position)
                 status.hidden = true
             }
@@ -169,7 +177,7 @@ async function start() {
 }
 
 start().catch(async error => {
-    status.textContent = '加载失败：' + error.message
+    status.textContent = i18n.t('track.failed') + ' · ' + error.message
     console.error(error)
     await engine.dispose()
 })

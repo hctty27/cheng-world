@@ -38,16 +38,13 @@ footer{bottom:84px;padding:5px 10px;gap:8px}
 #speed{font-size:20px}
 #keys{display:none}
 }
-@media(max-width:640px){.actions{top:86px;left:8px;right:auto}}
+@media(max-width:720px){.actions{top:86px;left:8px;right:auto}}
+@media(max-width:380px){#touch{gap:4px}#touch button{font-size:13px;padding:6px;min-width:42px}.actions button{font-size:11px;padding:7px}}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
-<header><canvas id="route" width="324" height="246"></canvas>
-<div><small>CHENG WORLD / 05</small><strong>山谷试车场</strong><small id="metrics">准备地形中…</small></div></header>
-<nav class="actions" aria-label="传送至测试点"></nav>
+<div id="track-ui"></div>
 <div id="status" role="status">正在加载试车场…</div>
-<footer><span id="speed">0</span><small>km/h</small><span id="height"></span><span id="keys">WASD 驾驶　空格 刹车　Shift 加速　R 复位</span><button id="reset">复位</button></footer>
-<div id="touch"><button data-key="KeyA">←</button><button data-key="KeyD">→</button><i style="flex:1"></i><button data-key="KeyS">倒车</button><button data-key="Space">刹车</button><button data-key="KeyW">前进</button></div>
 <script type="module" src="./maps/test-track/main.js"></script>
 </body></html>

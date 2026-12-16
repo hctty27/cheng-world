@@ -3,34 +3,14 @@ import { VehiclePreview } from './VehiclePreview.js'
 
 export class VehicleSelector
 {
-    constructor(game)
+    constructor(game, ui, onDispose)
     {
         this.game = game
+        this.ui = ui
         this.manager = game.vehicles
         const item = game.menu.items.get('options')
-        const panel = item.contentElement
         this.stage = item.previewElement.querySelector('.garage-stage')
-        this.use = panel.querySelector('.garage-use')
-        this.status = panel.querySelector('.garage-status')
-        this.counter = panel.querySelector('.garage-index')
         this.revision = 0
-
-        this.buttons = vehicles.map((vehicle, index) =>
-        {
-            const button = document.createElement('button')
-            button.className = 'garage-choice'
-            const name = document.createElement('span')
-            const detail = document.createElement('small')
-            game.i18n.bind(name, vehicle.name)
-            game.i18n.bind(detail, vehicle.detail)
-            button.append(name, detail)
-            button.addEventListener('click', () => this.browse(index))
-            panel.querySelector('.garage-list').append(button)
-            return button
-        })
-        panel.querySelector('.garage-prev').addEventListener('click', () => this.browse(this.index - 1))
-        panel.querySelector('.garage-next').addEventListener('click', () => this.browse(this.index + 1))
-        this.use.addEventListener('click', () => this.apply())
 
         const sync = () =>
         {
@@ -47,24 +27,20 @@ export class VehicleSelector
         item.tabs.element.addEventListener('tabchange', sync)
         game.menu.events.on('open', sync)
         item.events.on('close', sync)
+        onDispose(() =>
+        {
+            this.revision++
+            item.tabs.element.removeEventListener('tabchange', sync)
+            game.menu.events.off('open', sync)
+            item.events.off('close', sync)
+            this.preview?.stop()
+            this.preview?.renderer?.dispose()
+        })
     }
 
-    update(action, message)
+    update(action, message = '')
     {
-        this.buttons.forEach((button, index) =>
-        {
-            button.setAttribute('aria-pressed', index === this.index)
-            button.classList.toggle('driving', vehicles[index] === this.manager.current)
-        })
-        this.use.disabled = action === 'garage.current' || action === 'garage.loading'
-        this.game.i18n.bind(this.use, action)
-        if(message)
-            this.game.i18n.bind(this.status, message)
-        else
-        {
-            delete this.status.dataset.i18n
-            this.status.textContent = ''
-        }
+        this.ui.garage = { index: this.index, current: this.manager.current.id, action, message }
     }
 
     async browse(index)
@@ -72,7 +48,6 @@ export class VehicleSelector
         const revision = ++this.revision
         this.index = (index + vehicles.length) % vehicles.length
         const vehicle = vehicles[this.index]
-        this.counter.textContent = [ this.index + 1, vehicles.length ].map(n => String(n).padStart(2, '0')).join(' / ')
         this.preview?.stop()
         this.update('garage.loading')
         let template
@@ -107,7 +82,9 @@ export class VehicleSelector
 
     async apply()
     {
-        if(this.use.dataset.i18n === 'garage.retry')
+        if(this.ui.garage.action === 'garage.loading' || this.ui.garage.action === 'garage.current')
+            return
+        if(this.ui.garage.action === 'garage.retry')
             return this.browse(this.index)
 
         const revision = this.revision

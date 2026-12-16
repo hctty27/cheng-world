@@ -1,3 +1,4 @@
+import { Events } from '../Events.js'
 import * as THREE from 'three/webgpu'
 import { Cockpit } from './Cockpit.js'
 import { su7 } from '../../data/vehicles.js'
@@ -30,14 +31,13 @@ export class DrivingView
         this.anchor = new THREE.Vector3()
         this.direction = new THREE.Vector3()
         this.yaw = 0
-        this.select = game.domElement.querySelector('.js-driving-view')
+        this.events = new Events()
         this.button = game.domElement.querySelector('.js-view-trigger')
         this.status = this.button.querySelector('span')
         let saved
         try { saved = localStorage.getItem(key) }
         catch { /* Use the default when storage is blocked. */ }
         this.set(modes.includes(saved) ? saved : 'overhead', false)
-        this.select.addEventListener('change', () => this.set(this.select.value))
         const cycle = () => this.set(modes[(modes.indexOf(this.mode) + 1) % modes.length])
         this.button.addEventListener('click', cycle)
         game.inputs.addActions([ { name: 'drivingView', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyC' ] } ])
@@ -59,7 +59,7 @@ export class DrivingView
     set(mode, save = true)
     {
         this.mode = mode
-        this.select.value = mode
+        this.events.trigger('change', [ mode ])
         this.look = 0
         this.label()
         this.notify('view.' + mode, save)

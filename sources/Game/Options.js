@@ -1,122 +1,55 @@
+import { createApp } from 'vue'
+import { createPinia, disposePinia } from 'pinia'
 import { VehicleSelector } from './Vehicles/VehicleSelector.js'
-import { Game } from './Game.js'
+import Panel from '../ui/Panel.vue'
+import { usePanel } from '../ui/store.ts'
 
+// The game owns commands and persistent preferences. Vue receives only scalar snapshots.
 export class Options
 {
-    constructor()
+    constructor(game, { onDispose })
     {
-        this.game = Game.getInstance()
-        this.element = this.game.menu.items.get('options').contentElement
-
-        const language = this.element.querySelector('.js-language')
-        language.value = this.game.i18n.language
-        language.addEventListener('change', () => this.game.i18n.setLanguage(language.value))
-        this.game.i18n.events.on('change', value => language.value = value)
-
-        this.setSound()
-        this.setQuality()
-        this.setRespawn()
-        this.setReset()
-        this.setRenderer()
-        this.setServer()
-        this.garage = new VehicleSelector(this.game)
-    }
-
-    setSound()
-    {
-        const element = this.element.querySelector('.js-audio-toggle')
-
-        element.addEventListener('click', this.game.audio.mute.toggle)
-    }
-
-    setQuality()
-    {
-        const element = this.element.querySelector('.js-quality-toggle')
-        const text = element.querySelector('span')
-        const update = () => this.game.i18n.bind(text, this.game.quality.level === 0 ? 'settings.high' : 'settings.low')
-        update()
-        this.game.quality.events.on('change', update)
-
-        element.addEventListener('click', () =>
-        {
-            this.game.quality.changeLevel(this.game.quality.level === 0 ? 1 : 0)
+        const pinia = createPinia()
+        onDispose(() => disposePinia(pinia))
+        this.ui = usePanel(pinia)
+        const ui = this.ui
+        ui.$patch({
+            language: game.i18n.language, muted: game.audio.mute.active,
+            quality: game.quality.level, online: !!game.server.connected
         })
-    }
-
-    setRespawn()
-    {
-        const element = this.element.querySelector('.js-respawn')
-
-        element.addEventListener('click', () =>
-        {
-            this.game.player.respawn()
-            this.game.menu.close()
-        })
-    }
-
-    setReset()
-    {
-        const element = this.element.querySelector('.js-reset')
-
-        element.addEventListener('click', () =>
-        {
-            this.game.reset()
-            this.game.menu.close()
-        })
-    }
-
-    setRenderer()
-    {        
-        if(this.game.rendering.renderer.backend.isWebGLBackend)
-        {
-            const element = this.element.querySelector('.js-renderer')
-            element.classList.remove('is-success')
-            element.classList.add('is-danger')
-
-            const text = element.querySelector('span')
-            text.textContent = 'WebGL'
-
-            const tooltip = element.querySelector('.js-tooltip')
-            this.game.i18n.bind(tooltip, 'settings.compatibility')
+        const commands = {
+            open: name => game.menu.open(name),
+            language: value => game.i18n.setLanguage(value),
+            view: mode => game.view.driving.set(mode),
+            mute: () => game.audio.mute.toggle(),
+            quality: () => game.quality.changeLevel(game.quality.level === 0 ? 1 : 0),
+            respawn: () => { game.player.respawn(); game.menu.close() },
+            reset: () => { game.reset(); game.menu.close() },
+            browse: index => this.garage?.browse(index),
+            apply: () => this.garage?.apply()
         }
-    }
+        const app = createApp(Panel, { commands })
+        app.use(pinia)
+        app.mount('#game-panel')
+        onDispose(() => app.unmount())
 
-    setServer()
-    {
-        const element = this.element.querySelector('.js-server')
-        const text = element.querySelector('span')
-        const tooltip = element.querySelector('.js-tooltip')
-        
-        const update = (connected) =>
+        this.listen = (events, name, callback) =>
         {
-            if(connected)
-            {
-                element.classList.add('is-success')
-                element.classList.remove('is-danger')
-                
-                this.game.i18n.bind(text, 'settings.online')
-
-                this.game.i18n.bind(tooltip, 'settings.multiplayer')
-            }
-            else
-            {
-                element.classList.remove('is-success')
-                element.classList.add('is-danger')
-                this.game.i18n.bind(text, 'settings.offline')
-
-                this.game.i18n.bind(tooltip, 'settings.wait')
-            }
+            events.on(name, callback)
+            onDispose(() => events.off(name, callback))
         }
-
-        update(this.game.server.connected)
-
-        this.game.server.events.on('connected', () =>
+        this.listen(game.i18n.events, 'change', language => ui.language = language)
+        this.listen(game.audio.events, 'muteChange', muted => ui.muted = muted)
+        this.listen(game.quality.events, 'change', level => ui.quality = level)
+        this.listen(game.server.events, 'connected', () => ui.online = true)
+        this.listen(game.server.events, 'disconnected', () => ui.online = false)
+        this.connect = () =>
         {
-            update(true)
-        })
-        this.game.server.events.on('disconnected', () =>
-        {
-            update(false)
-        })
+            ui.renderer = game.rendering.renderer.backend.isWebGLBackend ? 'WebGL' : 'WebGPU'
+            ui.view = game.view.driving.mode
+            this.listen(game.view.driving.events, 'change', mode => ui.view = mode)
+            this.listen(game.menu.events, 'open', () => ui.page = game.menu.current.name)
+            this.garage = new VehicleSelector(game, ui, onDispose)
+        }
     }
 }

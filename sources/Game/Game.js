@@ -100,6 +100,8 @@ export class Game
         this.rayCursor = new RayCursor()
         this.viewport = new Viewport(this.domElement)
         this.modals = new Modals()
+        // Mount navigation and settings before Menu and Tabs discover their elements.
+        this.options = this.engine.mount('ui', context => new Options(this, context))
         this.menu = new Menu()
         this.rendering = this.engine.mount('rendering', context => new Rendering(this, context))
         await this.rendering.setRenderer()
@@ -112,10 +114,10 @@ export class Game
         const assets = this.mapManager.resources(sharedResources(compressed), compressed)
         this.resources = await this.resourcesLoader.load(assets.intro)
         this.vehicles = new VehicleManager(this, compressed)
-        this.options = new Options()
         this.respawns = map.createRespawns(this.resources, import.meta.env.VITE_PLAYER_SPAWN || map.manifest.defaultSpawn)
         this.mapManager.validateSpawns(this.respawns)
         this.view = new View(this)
+        this.options.connect()
         this.rendering.setPostprocessing()
         this.rendering.start()
         this.reveal = new Reveal()
@@ -170,6 +172,7 @@ export class Game
         this.visualVehicle = new VisualVehicle(this, vehicle.clone(), this.vehicles.current)
         this.mapManager.mount(this.world, vehicle)
         this.overlay = new Overlay()
+        this.options.ui.ready = true
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)

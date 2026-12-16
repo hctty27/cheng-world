@@ -1,3 +1,4 @@
+import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
 import { renderProfile } from './scripts/profile.js'
 import 'dotenv/config'
@@ -32,6 +33,7 @@ export default {
     plugins:
     [
         { name: 'profile', transformIndexHtml: { order: 'pre', handler: renderProfile } },
+        vue(),
         wasm(),
         restart({ restart: [ '../static/**', ] }), // Restart server on static file change
         nodePolyfills(),
