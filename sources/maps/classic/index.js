@@ -1,0 +1,72 @@
+import { World } from '../../Game/World/World.js'
+import { Terrain } from '../../Game/Terrain.js'
+import { Respawns } from '../../Game/Respawns.js'
+import { classicManifest } from './manifest.ts'
+import { classicResources } from './resources.js'
+
+export const classic = {
+    manifest: classicManifest,
+    resources: classicResources,
+
+    createRespawns(resources, defaultName)
+    {
+        return new Respawns(resources.respawnsReferencesModel.scene.children, defaultName, classicManifest.spawnHeight)
+    },
+
+    createWorld(game)
+    {
+        return new World(game)
+    },
+
+    createTerrain(game)
+    {
+        return new Terrain(game, classicManifest.bounds.width, classicManifest.subdivisions)
+    },
+
+    mount(world, vehicle)
+    {
+        world.step(1, vehicle)
+    },
+
+    reset(world)
+    {
+        // Explosive crates
+        if(world.explosiveCrates)
+            world.explosiveCrates.reset()
+
+        // Bowling
+        if(world.areas.bowling)
+            world.areas.bowling.restart()
+
+        // Cookie
+        if(world.areas.cookie)
+            world.areas.cookie.cookies.instancedGroup.needsUpdate = true
+
+        // Toilet
+        if(world.areas.toilet)
+            world.areas.toilet.cabin.down = false
+
+        // Social
+        if(world.areas.social)
+        {
+            world.areas.social.statue.down = false
+            world.areas.social.fans.instancedGroup.needsUpdate = true
+        }
+
+        // Benches
+        if(world.benches)
+            world.benches.instancedGroup.needsUpdate = true
+
+        // Fences
+        if(world.fences)
+            world.fences.instancedGroup.needsUpdate = true
+
+        // Bricks
+        if(world.bricks)
+            world.bricks.instancedGroup.needsUpdate = true
+
+        // Lanterns
+        if(world.lanterns)
+            world.lanterns.instancedGroup.needsUpdate = true
+    }
+}

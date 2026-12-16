@@ -3,7 +3,7 @@ import { tickOrder } from '../engine/core/GameLoop.ts'
 
 export class Map
 {
-    constructor(game, context)
+    constructor(game, context, manifest)
     {
         this.game = game
         this.context = context
@@ -12,8 +12,8 @@ export class Map
         this.signal = controller.signal
         context.onDispose(() => controller.abort())
 
-        const size = this.game.terrain.size
-        this.worldToMap = createMapProjection({ centerX: 0, centerZ: 0, width: size, depth: size })
+        this.manifest = manifest
+        this.worldToMap = createMapProjection(manifest.bounds)
         this.initiated = false
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
@@ -50,20 +50,7 @@ export class Map
     setLocations()
     {
         this.locations = {}
-        this.locations.items = [
-            { respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
-            { respawnName: 'altar', offset: { x: 0, y: -0.05 } },
-            { respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
-            { respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
-            { respawnName: 'career', offset: { x: 0, y: -0.06 } },
-            { respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
-            { respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
-            { respawnName: 'lab', offset: { x: -0.03, y: 0 } },
-            { respawnName: 'landing', offset: { x: 0.02, y: 0 } },
-            { respawnName: 'projects', offset: { x: 0, y: -0.02 } },
-            { respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
-            { respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
-        ]
+        this.locations.items = this.manifest.locations
 
         for(const item of this.locations.items)
         {
@@ -105,7 +92,7 @@ export class Map
     
     get textureUrl()
     {
-        return this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+        return this.game.dayCycles.intervalEvents.get('night').inInterval ? this.manifest.minimap.night : this.manifest.minimap.day
     }
 
     setTexture()

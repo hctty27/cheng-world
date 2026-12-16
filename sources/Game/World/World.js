@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { Game } from '../Game.js'
 import { Floor } from './Floor.js'
 import { Grid } from './Grid.js'
 import { Grass } from './Grass.js'
@@ -31,9 +30,9 @@ import { Scenery } from './Scenery.js'
 
 export class World
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
         this.step(0)
 

@@ -34,7 +34,7 @@ export class Floor
     {
         this.size = Math.round(this.game.view.optimalArea.radius * 2) + 1
         this.halfSize = this.size * 0.5
-        this.cellSize = 1.5
+        this.cellSize = this.game.terrain.cellSize
         this.subdivisions = this.size / this.cellSize
 
         // Geometry

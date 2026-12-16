@@ -1,3 +1,4 @@
+import { classicManifest } from '../sources/maps/classic/manifest.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { GameEngine } from '../sources/engine/core/GameEngine.ts'
@@ -84,7 +85,7 @@ test('map panel remount removes old pins, input bindings and teleport callbacks'
     const destinations = []
     engine.mount('player', ctx => ctx.onDispose(ctx.events.on('teleport', id => destinations.push(id))))
     for (let i = 1; i <= 2; i++) {
-        engine.mount('map', ctx => new MapPanel(game, ctx))
+        engine.mount('map', ctx => new MapPanel(game, ctx, classicManifest))
         modal.events.trigger('open')
         modal.events.trigger('open')
         const pin = [...pins][0]
