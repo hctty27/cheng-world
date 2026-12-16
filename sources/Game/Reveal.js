@@ -149,6 +149,7 @@ export class Reveal
         else if(step === 1)
         {
             // Audio
+            this.game.view.driving.beginEntry()
             this.game.audio.init()
             this.sound.play()
 
@@ -219,6 +220,7 @@ export class Reveal
 
             this.game.overlay.moveOnTop()
 
+            this.game.view.driving.scheduleCabin()
             this.game.server.start()
 
             this.game.menu.preopen()

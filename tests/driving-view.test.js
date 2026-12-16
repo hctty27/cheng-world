@@ -214,3 +214,62 @@ test('Dashboard uses world coordinates, throttles draws, and refreshes stationar
     map.update(game, 0)
     assert.deepEqual(draws[3].slice(1), [-1000, -1500, 4000, 2000])
 })
+
+test('slow startup uses chase without overwriting driver preference or snapping back', async t =>
+{
+    const { driving, game, prefs, chassis, update } = fixture(t)
+    driving.set('driver')
+    let requests = 0
+    game.resourcesLoader = { load() { requests++; return new Promise(() => {}) } }
+    const pending = driving.loadCabin(true)
+    assert.equal(driving.loadCabin(true), pending)
+    await driving.prepareStart(1)
+    assert.equal(requests, 1)
+    assert.equal(driving.mode, 'chase')
+    assert.equal(prefs.get('cheng-world.view'), 'driver')
+    driving.cockpit = { root: { visible: false } }
+    update()
+    assert.ok(chassis.visible)
+    assert.equal(driving.mode, 'chase')
+})
+
+test('saved SU7 driver warms before start, other views skip warmup', async t =>
+{
+    const { driving, game } = fixture(t)
+    game.resourcesLoader = {}
+    driving.cockpit = {}
+    const warm = t.mock.method(driving, 'warmCabin', () => {})
+    await driving.prepareStart()
+    assert.equal(warm.mock.callCount(), 0)
+    driving.set('driver')
+    await driving.prepareStart()
+    assert.equal(warm.mock.callCount(), 1)
+    game.vehicles.current = classic
+    await driving.prepareStart()
+    assert.equal(warm.mock.callCount(), 1)
+})
+
+test('entry keeps the car visible until the fade and cancels on preference change', t =>
+{
+    const { driving, update, chassis } = fixture(t)
+    let removed = 0
+    const veil = { style: {}, remove() { removed++ } }
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
+        root: new Group(), inset: {}, update() {}, rearViewMirror: { render() {} }
+    })
+    driving.set('driver')
+    driving.entry = { start: performance.now(), veil }
+    update()
+    assert.ok(chassis.visible && !driving.cockpit.root.visible)
+    driving.entry.start -= 550
+    update()
+    assert.ok(!chassis.visible && driving.cockpit.root.visible)
+    driving.set('overhead')
+    update()
+    assert.equal(removed, 1)
+    assert.ok(chassis.visible)
+    driving.set('driver')
+    driving.reducedMotion = { matches: true }
+    driving.beginEntry()
+    assert.equal(driving.entry, null)
+})
