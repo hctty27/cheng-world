@@ -1,0 +1,272 @@
+import { createApp, reactive } from 'vue'
+import * as T from 'three/webgpu'
+import { GameEngine } from '../../engine/core/GameEngine.ts'
+import { mobileDevice, monitor, pixelLimit } from '../../engine/core/Performance.ts'
+import { releaseAssets } from '../../engine/resources/releaseAssets.js'
+import { MapManager } from '../../world/map/MapManager.ts'
+import { dryEnvironment } from '../../world/map/MapEnvironment.ts'
+import { ResourcesLoader } from '../../Game/ResourcesLoader.js'
+import { Physics } from '../../Game/Physics/Physics.js'
+import { PhysicsVehicle } from '../../Game/Physics/PhysicsVehicle.js'
+import { Ticker } from '../../Game/Ticker.js'
+import { su7 } from '../../data/vehicles.js'
+import { bindRoad } from './physics.js'
+import { createMapProjection } from '../../world/map/MapProjection.ts'
+import { buildRoad, manifest, nearest, stations } from './layout.ts'
+import { landscape } from './landscape.js'
+import { buildCar } from './car.js'
+import Hud from './Hud.vue'
+
+const status = document.querySelector('#status')
+const ticker = new Ticker()
+const engine = new GameEngine(ticker)
+
+function minimap(road, points) {
+    const map = document.createElement('canvas')
+    map.width = 1120
+    map.height = 800
+    const ctx = map.getContext('2d')
+    ctx.fillStyle = '#185264'
+    ctx.fillRect(0, 0, 1120, 800)
+    ctx.translate(560, 400)
+    ctx.scale(2, 2)
+    ctx.beginPath()
+    for (const p of road.centers) ctx.lineTo(p.x, p.z)
+    ctx.closePath()
+    ctx.fillStyle = '#418373'
+    ctx.fill()
+    ctx.lineWidth = 9
+    ctx.strokeStyle = '#ffeec6'
+    ctx.stroke()
+    for (const { position: p } of points) {
+        ctx.beginPath()
+        ctx.arc(p.x, p.z, 6, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffa553'
+        ctx.fill()
+    }
+    const screen = document.querySelector('#route').getContext('2d')
+    return {
+        manifest,
+        textureUrl: map.toDataURL(),
+        worldToMap: createMapProjection(manifest.bounds),
+        draw({ position, forward }) {
+            screen.drawImage(map, 0, 0, 418, 296)
+            screen.save()
+            screen.translate(209 + (position.x * 418) / 560, 148 + (position.z * 296) / 400)
+            screen.rotate(Math.atan2(forward.z, forward.x))
+            screen.beginPath()
+            screen.moveTo(18, 0)
+            screen.lineTo(-12, 12)
+            screen.lineTo(-7, 0)
+            screen.lineTo(-12, -12)
+            screen.closePath()
+            screen.lineWidth = 4
+            screen.strokeStyle = 'white'
+            screen.fillStyle = '#ff4d1b'
+            screen.fill()
+            screen.stroke()
+            screen.restore()
+        }
+    }
+}
+
+async function start() {
+    const RAPIER = await import('@dimforge/rapier3d')
+    const renderer = new T.WebGPURenderer({ canvas: document.querySelector('#ocean'), antialias: true })
+    await renderer.init()
+    const scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(60, 1, 0.045, 1450)
+    const atlas = new T.OrthographicCamera(-1, 1, 1, -1, 1, 1450)
+    const mobile = mobileDevice(navigator.userAgent, navigator.maxTouchPoints)
+    renderer.shadowMap.enabled = !mobile
+    const road = buildRoad(),
+        points = stations(road)
+    const state = reactive({
+        overview: true,
+        selected: 0,
+        driver: false,
+        length: Math.round(road.length),
+        speed: 0,
+        area: '',
+        pins: []
+    })
+    const game = {
+        RAPIER,
+        ticker,
+        scene,
+        rendering: { renderer },
+        quality: { level: mobile ? 1 : 0 },
+        debug: { active: false },
+        player: { steering: 0, accelerating: 0, braking: 1, boosting: 0, suspensions: Array(4).fill('low') },
+        objects: { add: (_, desc) => ({ physical: game.physics.getPhysical(desc) }) },
+        domElement: document.body,
+        dayCycles: { properties: { electricField: { value: 0 } } },
+        audio: { groups: new Map([['hitDefault', { playRandomNext() {} }]]) },
+        respawns: { items: new Map(points.map((p) => [p.id, { ...p, name: p.id }])) },
+        i18n: { language: 'zh-CN', t: (key) => points.find((p) => 'map.' + p.id === key)?.name ?? key },
+        environment: dryEnvironment({ groundHeight: (p) => road.heightAt(p) ?? 0, resetBelow: 0 })
+    }
+    const loader = (game.resourcesLoader = new ResourcesLoader(game))
+    engine.mount('render', ({ onDispose }) => {
+        onDispose(() => renderer.dispose())
+        onDispose(() => loader.dispose())
+        onDispose(() => {
+            scene.traverse((o) => {
+                if (o.isDirectionalLight) o.shadow.dispose()
+            })
+            releaseAssets([scene])
+        })
+    })
+    game.physics = engine.mount('physics', (ctx) => new Physics(game, ctx))
+    const vehicle = (game.physicalVehicle = new PhysicsVehicle(game))
+    vehicle.fitVehicle(su7.fit)
+    vehicle.chassis.physical.body.enableCcd(true)
+    const manager = new MapManager(manifest.id)
+    const animate = landscape(scene, road)
+    const car = await buildCar(game)
+    const held = new Set()
+    const actions = {
+        select(i) {
+            state.selected = i
+            manager.reset()
+        },
+        start() {
+            held.clear()
+            state.overview = false
+            car.reset()
+        },
+        map() {
+            if (!state.overview) manager.reset()
+            state.overview = true
+        },
+        view() {
+            state.driver = !state.driver
+            resize()
+        },
+        reset() {
+            manager.reset()
+        },
+        hold(key, event) {
+            event.currentTarget.setPointerCapture(event.pointerId)
+            held.add(key)
+        },
+        release(key) {
+            held.delete(key)
+        }
+    }
+    const app = createApp(Hud, { state, actions })
+    app.mount('#hud')
+    game.map = minimap(road, points)
+    function resize() {
+        const aspect = innerWidth / innerHeight
+        camera.aspect = aspect
+        camera.fov = (state.driver ? 64 : 56) + T.MathUtils.clamp((1.35 - aspect) * 20, 0, 22)
+        camera.updateProjectionMatrix()
+        const w = Math.max(592, aspect * (innerHeight < 500 ? 470 : 425)),
+            h = w / aspect
+        atlas.left = -w / 2
+        atlas.right = w / 2
+        const offset = aspect < 0.88 ? 0.075 : 0.045
+        atlas.top = h * (0.5 - offset)
+        atlas.bottom = -h * (0.5 + offset)
+        atlas.position.set(0, 570, 402)
+        atlas.lookAt(0, 0, 0)
+        atlas.updateProjectionMatrix()
+        atlas.updateMatrixWorld()
+        state.pins = points.map(({ position }) => {
+            const v = new T.Vector3().copy(position).project(atlas)
+            return { left: (v.x + 1) * 50 + '%', top: (1 - v.y) * 50 + '%' }
+        })
+        renderer.setPixelRatio(Math.min(devicePixelRatio, pixelLimit(mobile, mobile), 1.6))
+        renderer.setSize(innerWidth, innerHeight, false)
+    }
+    resize()
+    manager.register({
+        manifest,
+        mount() {
+            this.reset()
+        },
+        reset() {
+            const { position, yaw } = points[state.selected]
+            vehicle.moveTo(position, yaw)
+            held.clear()
+            car.reset()
+        }
+    })
+    manager.select()
+    manager.validateSpawns({ getDefault: () => points[0], getByName: (name) => points.find((p) => p.id === name) })
+    engine.mount('cape', ({ loop, onDispose }) => {
+        onDispose(bindRoad(game, road))
+        onDispose(() => car.dispose())
+        onDispose(() => app.unmount())
+        const abort = new AbortController(),
+            options = { signal: abort.signal }
+        onDispose(() => abort.abort())
+        const stats = monitor(renderer)
+        onDispose(() => stats?.dispose())
+        addEventListener('resize', resize, options)
+        addEventListener('blur', () => held.clear(), options)
+        addEventListener(
+            'keydown',
+            (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return
+                if (e.code === 'Space') e.preventDefault()
+                if (!e.repeat) {
+                    if (e.code === 'KeyM' || e.code === 'Escape') actions.map()
+                    if (e.code === 'KeyC') actions.view()
+                    if (e.code === 'KeyR') actions.reset()
+                    if (e.code === 'Enter' && state.overview && e.target.tagName !== 'BUTTON') actions.start()
+                }
+                held.add(e.code)
+            },
+            options
+        )
+        addEventListener('keyup', (e) => held.delete(e.code), options)
+        manager.mount(scene, vehicle)
+        const down = (...keys) => Number(keys.some((k) => held.has(k)))
+        onDispose(
+            loop.onTick(2, () => {
+                const p = game.player
+                p.braking = state.overview ? 1 : down('Space')
+                p.accelerating = p.braking ? 0 : down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')
+                p.steering = state.overview ? 0 : down('KeyA', 'ArrowLeft') - down('KeyD', 'ArrowRight')
+                if (
+                    vehicle.position.y < 0 ||
+                    Math.abs(vehicle.position.x) > 280 ||
+                    Math.abs(vehicle.position.z) > 200
+                )
+                    manager.reset()
+            })
+        )
+        let next = 0
+        onDispose(
+            loop.onTick(998, () => {
+                const overview = state.overview
+                scene.fog.near = overview ? 800 : 112
+                scene.fog.far = overview ? 1320 : 480
+                animate(ticker.elapsed)
+                car.update(camera, overview ? 'map' : state.driver ? 'driver' : 'chase')
+                renderer.render(scene, overview ? atlas : camera)
+                stats?.update()
+                status.hidden = true
+                if (!overview && ticker.elapsed >= next) {
+                    next = ticker.elapsed + 0.09
+                    state.speed = Math.round(vehicle.xzSpeed * 3.6)
+                    const { x, z } = vehicle.position
+                    const { index } = nearest(road, x, z)
+                    state.area = points.findLast((p) => p.index <= index).name
+                    game.map.draw(vehicle.renderPose)
+                }
+            })
+        )
+    })
+    await engine.loop.start(renderer)
+    if (import.meta.hot) import.meta.hot.dispose(() => engine.dispose())
+}
+
+start().catch(async (error) => {
+    status.hidden = false
+    status.textContent = '岬湾加载失败 · ' + error.message
+    console.error(error)
+    await engine.dispose()
+})

@@ -240,3 +240,43 @@ test('both track levels remain driveable across chunk boundaries at speed', asyn
         assert.equal(game.physics.world.bodies.len(),2)
     }
 })
+
+test('SU7 completes a Cape Bay lap on the generated deck with no terrain floor', async (t) => {
+    const { buildRoad, stations, nearest } = await import('../sources/maps/cape/layout.ts')
+    const { bindRoad } = await import('../sources/maps/cape/physics.js')
+    const road = buildRoad()
+    const { game, player, car, tick } = fixture(t, vehicles[0])
+    game.physics.world.removeRigidBody(game.physics.physicals[0].body)
+    const remove = bindRoad(game, road)
+    const point = stations(road)[0]
+    game.environment = dryEnvironment({ groundHeight: (p) => road.heightAt(p) ?? 0 })
+    car.moveTo(point.position, point.yaw)
+    tick(60, 90)
+    let distance = 0,
+        last = 0,
+        max = 0,
+        air = 0
+    // Follow a point about ten units ahead, lifting off above 14 units/s.
+    for (let i = 0; i < 5200; i++) {
+        const { d, index } = nearest(road, car.position.x, car.position.z)
+        const n = road.centers.length
+        const dest = road.centers[(index + 6) % n],
+            dx = dest.x - car.position.x,
+            dz = dest.z - car.position.z
+        const err = Math.atan2(dx * car.forward.z - dz * car.forward.x, dx * car.forward.x + dz * car.forward.z)
+        player.steering = Math.max(-1, Math.min(1, err * 0.88))
+        player.accelerating = car.xzSpeed < 14 ? 1 : 0
+        if (!car.wheels.inContactCount) air++
+        max = Math.max(max, d)
+        distance += ((index - last + n * 1.5) % n) - n * 0.5
+        last = index
+
+        tick()
+        if (distance >= n) break
+    }
+    assert.equal(air, 0)
+    assert.ok(max < 3)
+    remove()
+    assert.equal(game.physics.world.bodies.len(), 1)
+    assert.ok(distance >= road.centers.length)
+})

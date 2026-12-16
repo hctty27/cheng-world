@@ -1,0 +1,357 @@
+import * as T from 'three/webgpu'
+import { HeightGrid } from '../../world/terrain/HeightGrid.ts'
+import { nearest, strip } from './layout.ts'
+
+const { sin, cos, hypot, PI } = Math
+const { smoothstep, lerp } = T.MathUtils
+const cream = 0xfff0cb,
+    rust = 0xe45438,
+    ink = 0x23435a,
+    gold = 0xffb040
+
+function island(x, z) {
+    const oval = (u, v, w, h) => (1 - hypot((x - u) / w, (z - v) / h)) * Math.min(w, h)
+    return (
+        Math.max(
+            oval(-106, 34, 137, 126),
+            oval(190, 20, 68, 128),
+            oval(-4, -80, 239, 102),
+            oval(-30, 85, 76, 55),
+            oval(147, 99, 32, 34)
+        ) +
+        3 * sin(x / 8) * cos(z / 10) +
+        4 * sin(z / 17)
+    )
+}
+
+export function terrain(road) {
+    return new HeightGrid(-288, -288, 576, 192, (x, z) => {
+        const { d, point } = nearest(road, x, z)
+        const coast = island(x, z)
+        const bay = z > 68 && x > 10 && x < 156
+        const peaks =
+            46 * Math.exp(-((x + 86) ** 2 + (z + 70) ** 2) / 1400) +
+            48 * Math.exp(-((x - 3) ** 2 + (z + 62) ** 2) / 1600) +
+            30 * Math.exp(-((x - 133) ** 2 + (z + 54) ** 2) / 1600)
+        const ridge = 26 * smoothstep(-z, -4, 120) + peaks + 4 * cos(x / 12) * sin(z / 17)
+        const natural = lerp(-6, 4 + ridge, smoothstep(coast, -14, 24))
+        const edge = bay ? coast + 3 * sin(x / 5 + z / 6) : Math.max(coast, 20 - d)
+        const high = Math.min(1, smoothstep(edge, -3, 22) + (bay ? 0 : 1 - smoothstep(d, 9, 18)))
+        const shoulder = lerp(-5, point.y - 0.39, high)
+        const y = lerp(shoulder, natural, smoothstep(d, 9, 37))
+        if (x > -151 && x < -38 && z > 82 && z < 129) return Math.min(3.55, lerp(y, 3.55, smoothstep(z, 82, 91)))
+        return d < 10 ? Math.min(y, point.y - 0.38) : y
+    })
+}
+
+function surface(scene, data, color, flat = false) {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.BufferAttribute(data.vertices, 3))
+    g.setIndex(new T.BufferAttribute(data.indices, 1))
+    g.computeVertexNormals()
+    const material = new T.MeshLambertMaterial({ color, side: T.DoubleSide, flatShading: flat })
+    const mesh = new T.Mesh(g, material)
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    return mesh
+}
+
+function shadeGrid(mesh, paint) {
+    const g = mesh.geometry,
+        v = g.attributes.position,
+        colors = []
+    for (let i = 0; i < v.count; i++) {
+        const c = paint(v.getX(i), v.getY(i), v.getZ(i))
+        colors.push(c.r, c.g, c.b)
+    }
+    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    mesh.material.vertexColors = true
+}
+
+// One instance buffer per shape, including street furniture, buildings and vegetation.
+function kit(scene) {
+    const shapes = {
+        box: new T.BoxGeometry(),
+        rock: new T.IcosahedronGeometry(1, 0),
+        cone: new T.ConeGeometry(1, 1, 7),
+        pipe: new T.CylinderGeometry(1, 1, 1, 10),
+        taper: new T.CylinderGeometry(0.67, 1, 1, 12),
+        roof: new T.ConeGeometry(1, 1, 4, 1, false, PI / 4)
+    }
+    const batches = new Map(),
+        dummy = new T.Object3D(),
+        up = new T.Vector3(0, 1, 0)
+    function add(shape, c, x, y, z, w, h, d, yaw = 0, rotation = null) {
+        dummy.position.set(x, y, z)
+        dummy.scale.set(w, h, d)
+        if (rotation) dummy.quaternion.copy(rotation)
+        else dummy.rotation.set(0, yaw, 0)
+        dummy.updateMatrix()
+        if (!batches.has(shape)) batches.set(shape, [])
+        batches.get(shape).push([dummy.matrix.clone(), new T.Color(c)])
+    }
+    function beam(c, a, b, width, depth = width) {
+        const v = new T.Vector3(...b).sub(new T.Vector3(...a))
+        const len = v.length(),
+            q = new T.Quaternion().setFromUnitVectors(up, v.normalize())
+        add('box', c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, width, len, depth, 0, q)
+    }
+    return {
+        add,
+        beam,
+        finish() {
+            const mat = new T.MeshLambertMaterial({ flatShading: true })
+            for (const [key, list] of batches) {
+                const m = new T.InstancedMesh(shapes[key], mat, list.length)
+                list.forEach(([matrix, color], i) => {
+                    m.setMatrixAt(i, matrix)
+                    m.setColorAt(i, color)
+                })
+                m.castShadow = true
+                m.receiveShadow = true
+                scene.add(m)
+            }
+        }
+    }
+}
+
+export function landscape(scene, road) {
+    const land = terrain(road)
+    const { add, beam, finish } = kit(scene)
+    const box = (...args) => add('box', ...args)
+    let seed = 258
+    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)]
+    const yAt = (x, z) => land.sample(x, z)
+    scene.background = new T.Color(0xffe7be)
+    scene.fog = new T.Fog(0xffedcf, 120, 530)
+    scene.add(new T.HemisphereLight(0xfff8ec, 0x9cacbd, 1.85))
+    const sun = new T.DirectionalLight(0xffedca, 2.18)
+    sun.position.set(-280, 400, 230)
+    sun.castShadow = true
+    Object.assign(sun.shadow.camera, { left: -325, right: 325, top: 290, bottom: -290, near: 10, far: 975 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.19
+    sun.shadow.bias = -0.00016
+    sun.shadow.mapSize.setScalar(2048)
+    // The island and infrastructure do not move. Cache the sun pass.
+    sun.shadow.autoUpdate = false
+    sun.shadow.needsUpdate = true
+    scene.add(sun)
+    const sky = new T.Mesh(
+        new T.SphereGeometry(1120, 36, 32),
+        new T.MeshBasicMaterial({ side: T.BackSide, fog: false })
+    )
+    shadeGrid(sky, (_, y) => new T.Color(0xffedcf).lerp(new T.Color(0x62bdec), smoothstep(y, 0, 445)))
+    scene.add(sky)
+    const water = surface(scene, new HeightGrid(-790, -790, 1580, 210, () => 0), 0xffffff)
+    shadeGrid(water, (x, _, z) =>
+        new T.Color(0x117ca1).lerp(
+            new T.Color(0x64e6cd),
+            smoothstep(island(x, z) + 3 * sin(z * 0.32 + x * 0.1), -65, 1)
+        )
+    )
+    shadeGrid(surface(scene, land, 0xffffff, true), (x, y, z) => {
+        if (y < 1.8) return new T.Color(0xffdf9b)
+        const grass = new T.Color(0x99c962).lerp(new T.Color(0x328974), smoothstep(y, 6, 53))
+        if (y > 52) grass.lerp(new T.Color(0x73877a), smoothstep(y, 52, 69))
+        return grass.multiplyScalar(0.94 + 0.07 * sin(x / 7) * sin(z / 4))
+    })
+    for (let i = 0; i < 2300; i++) {
+        const x = rand() * 920 - 460,
+            z = rand() * 730 - 365
+        if (island(x, z) < 0)
+            box(pick([0x8ce6e1, 0xb7f9ed, 0x4ac9cb]), x, 0.08, z, 1 + rand() * 7, 0.05, 0.15 + rand() * 0.38)
+    }
+    for (let i = 0; i < 32; i++) {
+        const a = (2 * PI * i) / 32,
+            r = 395 + rand() * 110
+        add('rock', 0x67a59c, r * cos(a), -5, r * sin(a), 35 + rand() * 80, 15 + rand() * 70, 54, a)
+        for (let j = 0; j < 5; j++)
+            add('rock', 0xfffbec, r * cos(a) + j * 10, 64 + 20 * sin(i), r * sin(a), 17, 3 + rand() * 5, 12)
+    }
+    surface(scene, road, 0x435264)
+    const line = (a, b, h, k, color, dashed) => surface(scene, strip(road, a, b, h, k, dashed), color)
+    line(-0.09, 0.09, 0.035, 0.035, 0xffc954, true)
+    for (const s of [-1, 1]) {
+        line(s * 4.55, s * 4.72, 0.033, 0.033, cream)
+        line(s * 5.49, s * 5.49, -1, 0.02, 0x8f9290)
+        line(s * 5.19, s * 5.48, 0.12, 0.12, 0xe4ddca)
+        line(s * 5.28, s * 5.28, 0.47, 0.68, 0xf3efe2)
+        line(s * 5.28, s * 5.42, 0.68, 0.68, cream)
+        for (let i = 0; i < road.centers.length; i += 3) {
+            const p = road.centers[i].clone().addScaledVector(road.normals[i], s * 5.35)
+            box(ink, p.x, p.y + 0.35, p.z, 0.15, 0.74, 0.15)
+            box(i % 9 === 0 ? gold : cream, p.x, p.y + 0.78, p.z, 0.18, 0.17, 0.18)
+        }
+    }
+    // Two coral portals, fan stays and piers above the tidal channel.
+    for (const x of [55, 119]) {
+        for (const s of [-1, 1]) {
+            const z = 114 + s * 5.85
+            box(0xe7dbc2, x, 5, z, 3.3, 12, 2.5)
+            box(rust, x, 23.5, z, 1.5, 26, 1.3)
+            box(cream, x, 36.6, z, 1.65, 1, 1.5)
+            for (const side of [-1, 1])
+                for (let i = 1; i <= 6; i++) beam(cream, [x, 26 + i * 1.45, z], [x + side * i * 5.2, 11, z], 0.135)
+        }
+        for (const h of [20, 34]) box(rust, x, h, 114, 1.5, 1.4, 12)
+        box(cream, x, 10, 114, 4, 1.28, 14)
+    }
+    // Chevron boards face approaching cars on the outside of tight bends.
+    for (let i = 0; i < road.centers.length; i += 6) {
+        const n = road.normals[i],
+            next = road.normals[(i + 5) % road.normals.length]
+        const turn = n.x * next.z - n.z * next.x
+        if (Math.abs(turn) < 0.27) continue
+        const side = -Math.sign(turn)
+        const p = road.centers[i].clone().addScaledVector(n, side * 5.93)
+        const yaw = Math.atan2(n.x, n.z)
+        box(ink, p.x, p.y + 0.77, p.z, 0.13, 1.8, 0.13)
+        box(gold, p.x, p.y + 1.59, p.z, 0.13, 1.16, 1.8, yaw)
+        for (const sign of [-1, 1]) {
+            const stripe = (f, h) => [
+                p.x + 0.08 * -n.z + f * n.x * side,
+                p.y + 1.59 + h,
+                p.z + 0.08 * n.x + f * n.z * side
+            ]
+            beam(ink, stripe(0.36, sign * 0.43), stripe(-0.34, 0), 0.17)
+        }
+    }
+    // Streetlights and blue distance banners along the promenade.
+    for (let x = -136; x <= -54; x += 16) {
+        const y = 4
+        box(ink, x, y + 2.35, 106.8, 0.17, 5.6, 0.17)
+        box(ink, x, y + 5.1, 107.52, 0.17, 0.17, 1.65)
+        box(cream, x, y + 5, 108.3, 0.4, 0.2, 0.8)
+        box(0x188ea3, x, y + 3.3, 106.18, 0.09, 2.3, 1.1)
+        box(cream, x, y + 2.65, 106.18, 0.11, 0.17, 1.1)
+        box(gold, x, y + 3.84, 106.18, 0.11, 0.5, 0.48)
+        for (let side of [-1, 1]) {
+            const z = side === 1 ? 121.6 : 105.6
+            box(cream, x + 3, 3.86, z, 3, 0.62, 1.3)
+            for (let j = -2; j <= 2; j++)
+                add('rock', j % 2 ? 0xe26848 : 0xffc041, x + 3 + j * 0.54, 4.3, z, 0.46, 0.44, 0.45)
+        }
+    }
+    // Short stripes make the change from town to the bridge readable.
+    for (let i = 0; i < 10; i++) box(cream, -68, 3.84, 110 + i * 0.87, 2, 0.04, 0.4)
+    const shadow = (x, y, z, w, d) => add('rock', 0x507d54, x, y + 0.08, z, w, 0.12, d)
+    function palm(x, y, z, h) {
+        shadow(x, y, z, h * 0.42, h * 0.32)
+        beam(0x986448, [x, y - 0.6, z], [x + 0.65, y + h, z], 0.34)
+        for (let j = 0; j < 8; j++) {
+            const a = (j * PI) / 4,
+                r = h * (0.38 + 0.14 * (j % 2))
+            const end = [x + 0.65 + cos(a) * r, y + h + (j % 2 ? 0.5 : -0.6), z + sin(a) * r]
+            const mid = [x + 0.65 + cos(a) * r * 0.5, y + h + 1, z + sin(a) * r * 0.5]
+            const leaf = j % 2 ? 0x208566 : 0x64ae45
+            beam(leaf, [x + 0.65, y + h, z], mid, 0.55, 0.3)
+            beam(leaf, mid, end, 0.67, 0.22)
+            beam(leaf, end, [end[0] + cos(a) * 0.6, end[1] - 0.85, end[2] + sin(a) * 0.6], 0.37, 0.15)
+        }
+    }
+    for (let i = 0; i < 3600; i++) {
+        const x = rand() * 520 - 260,
+            z = rand() * 365 - 186,
+            y = yAt(x, z)
+        if (
+            y < 0.5 ||
+            (z > 78 && x > -157 && x < 0) ||
+            (z > 52 && x > 219) ||
+            nearest(road, x, z).d < 10 ||
+            hypot(x + 5, z + 67) < 21
+        )
+            continue
+        const h = 3 + rand() * 7
+        if (y < 2.4 || y > 54 || rand() < 0.16) {
+            add(
+                'rock',
+                pick([0x8d9686, 0x789486, 0xc9bd97]),
+                x,
+                y - 0.5,
+                z,
+                h * 0.51,
+                h * 0.5,
+                h * 0.44,
+                rand() * 3
+            )
+        } else if (z > 42 && y < 10 && rand() < 0.4) palm(x, y, z, h)
+        else {
+            shadow(x, y, z, h * 0.33, h * 0.24)
+            box(0x73583c, x, y + h * 0.12, z, 0.45, h * 0.6, 0.45)
+            const tone = pick([0x1e6859, 0x238462, 0x469555, 0x366f56, 0x75a642])
+            add('cone', tone, x, y + h * 0.53, z, h * 0.32, h * 0.75, h * 0.32)
+            add('cone', tone, x, y + h * 0.85, z, h * 0.24, h * 0.65, h * 0.24)
+        }
+    }
+    // Terracotta roofs, shop awnings, a marina and a palm-lined seafront.
+    for (let j = 0; j < 11; j++) {
+        const x = -141 + j * 9
+        const h = 5 + Math.floor(rand() * 4) * 2.8
+        const wall = pick([0xffcd8b, 0xfff2da, 0xf28b6c, 0x79bdc0]),
+            roof = pick([rust, 0xd97043, 0x3b7181])
+        box(wall, x, 3.3 + h / 2, 97, 8, h, 11)
+        add('roof', roof, x, 4.2 + h, 97, 6.5, 2.2, 8.6)
+        box(ink, x, 5, 102.55, 6, 3, 0.2)
+        box(cream, x, 6.7, 102.65, 8, 0.24, 0.26)
+        box(cream, x, 7.76, 102.72, 8, 0.18, 0.45)
+        for (const dx of [-2.6, 0, 2.6]) box(cream, x + dx, 5, 102.7, 0.14, 3, 0.15)
+        box(0xf4ce99, x, 3.59, 104, 9, 0.15, 4)
+        box(roof, x + 2.7, 5.2, 102.7, 0.38, 0.95, 0.22)
+        for (let f = 0; f < h - 4; f += 2.8)
+            for (let col = -1; col <= 1; col++) box(ink, x + col * 2, 8.6 + f, 102.56, 1.1, 1.45, 0.15)
+        for (let k = -4; k <= 4; k++) box(k % 2 ? cream : roof, x + k * 0.81, 6.85, 103.25, 0.82, 0.27, 1.65)
+        palm(x, 3.5, 123, 6 + rand() * 3)
+        if (j % 2 === 0) palm(x, 3.5, 106, 6 + rand() * 2)
+    }
+    for (const x of [-124, -84, -44]) {
+        box(0xb67e57, x, 2, 158, 4, 0.6, 53)
+        for (let j = 0; j < 10; j++)
+            for (const s of [-1, 1]) box(0x845138, x + s * 1.9, 1, 135 + j * 5.3, 0.43, 3, 0.43)
+    }
+    for (let i = 0; i < 24; i++) {
+        const x = rand() * 420 - 210,
+            z = rand() * 96 + 164
+        if ([-124, -84, -44].some((u) => Math.abs(u - x) < 7)) continue
+        const h = 5 + rand() * 8
+        add('rock', cream, x, 0.45, z, 4.6, 1.1, 1.6)
+        box(ink, x, h / 2, z, 0.14, h, 0.14)
+        const sail = pick([cream, 0xf89755, 0xffeb91])
+        for (let j = 0; j < 7; j++) {
+            const w = 3.5 * (1 - j / 7)
+            box(sail, x - w / 2, 1.9 + (j * (h - 2)) / 7, z, w, (h - 2) / 7 + 0.04, 0.11)
+        }
+    }
+    // A striped lighthouse on the cape.
+    const lx = 235,
+        lz = 71
+    add('pipe', 0xc4ab85, lx, 3, lz, 10, 8, 10)
+    for (let i = 0; i < 5; i++)
+        add('pipe', i % 2 ? rust : cream, lx, 9 + i * 4, lz, 4.2 - i * 0.35, 4, 4.2 - i * 0.35)
+    add('pipe', ink, lx, 27, lz, 4, 0.9, 4)
+    add('pipe', gold, lx, 29, lz, 2.5, 3.3, 2.5)
+    add('cone', rust, lx, 32, lz, 3.75, 3, 3.75)
+    box(cream, lx, 34, lz, 0.23, 4, 0.23)
+    const rotors = []
+    for (const [x, z] of [
+        [-18, -142],
+        [10, -142],
+        [-5, -67]
+    ]) {
+        const y = yAt(x, z)
+        add('taper', cream, x, y + 13, z, 1.18, 29, 1.18)
+        const hub = new T.Group()
+        hub.position.set(x, y + 27, z + 1.4)
+        scene.add(hub)
+        for (let i = 0; i < 3; i++) {
+            const blade = new T.Mesh(new T.BoxGeometry(1.05, 13, 0.45), new T.MeshLambertMaterial({ color: cream }))
+            blade.rotation.z = (i * PI * 2) / 3
+            blade.translateY(6.5)
+            hub.add(blade)
+        }
+        rotors.push(hub)
+    }
+    finish()
+    return (time) => rotors.forEach((r, i) => (r.rotation.z = time * 0.42 + i))
+}
