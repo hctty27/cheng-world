@@ -64,6 +64,8 @@ function makeMirror()
     return { group, target, camera, glass }
 }
 
+const mirrorLocal = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.075, Math.PI, 0, 'YXZ'))
+
 export class RearViewMirror
 {
     constructor(model)
@@ -73,6 +75,7 @@ export class RearViewMirror
         this.root.rotation.x = -0.09
         this.display = makeMirror()
         this.root.add(this.display.group)
+        this.offset = new THREE.Vector3()
         this.next = 0
     }
 
@@ -102,9 +105,18 @@ export class RearViewMirror
         this.next = ticker.elapsed + 1 / (low ? 8 : 16)
         const { camera, target, glass } = this.display
         target.setSize(low ? 224 : 448, low ? 56 : 112)
-        camera.position.copy(position).addScaledVector(driving.forward, -1.48)
-        camera.position.y -= 0.12
-        camera.rotation.set(-0.075, driving.yaw + Math.PI, 0, 'YXZ')
+        if(driving.orientation)
+        {
+            this.offset.set(0, -0.12, 1.48).applyQuaternion(driving.orientation)
+            camera.position.copy(position).add(this.offset)
+            camera.quaternion.copy(driving.orientation).multiply(mirrorLocal)
+        }
+        else
+        {
+            camera.position.copy(position).addScaledVector(driving.forward, -1.48)
+            camera.position.y -= 0.12
+            camera.rotation.set(-0.075, driving.yaw + Math.PI, 0, 'YXZ')
+        }
 
         const previous = renderer.getRenderTarget()
         const visible = chassis.visible

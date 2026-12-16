@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group, PerspectiveCamera, Vector3 } from 'three/webgpu'
+import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { Cockpit } from '../sources/Game/Vehicles/Cockpit.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
@@ -393,4 +393,95 @@ test('a stalled frame cannot skip the windshield transition or trigger extra mir
         update()
     }
     assert.ok(Math.abs(driving.entry.elapsed - 20000 / 30) < 0.001)
+})
+
+test('Driver view follows full chassis pitch, roll and upside-down flips while chase stays level', t =>
+{
+    const { driving, game, view, update } = fixture(t)
+    const root = new Group()
+    const cockpit = Object.assign(Object.create(Cockpit.prototype), {
+        root, inset: {},
+        update(_game, camera, heading, _s, _v, _i, _r, orientation)
+        {
+            root.position.copy(camera.position)
+            root.quaternion.copy(orientation)
+        }
+    })
+    driving.cockpit = cockpit
+    driving.set('driver')
+
+    const setAttitude = q =>
+    {
+        game.physicalVehicle.renderPose.quaternion = q.clone()
+        game.physicalVehicle.renderPose.forward.set(1, 0, 0).applyQuaternion(q)
+    }
+
+    // Climb a steep slope (nose up around car local +Z).
+    setAttitude(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.5))
+    update()
+    const uphillDir = view.camera.getWorldDirection(new Vector3())
+    assert.ok(uphillDir.x > 0.8 && uphillDir.y > 0.35)
+    assert.ok(root.quaternion.angleTo(driving.orientation) < 1e-6)
+
+    // Roll right by 45 degrees (around car local +X).
+    setAttitude(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 4))
+    update()
+    const rolledUp = new Vector3(0, 1, 0).applyQuaternion(view.camera.quaternion)
+    assert.ok(rolledUp.y > 0.65 && rolledUp.z > 0.65)
+    assert.ok(view.camera.position.y > 1) // left-hand seat (-0.26) lifts above center when rolling right
+
+    // Flip completely upside down (180 degrees around car local +X).
+    setAttitude(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI))
+    update()
+    const invertedUp = new Vector3(0, 1, 0).applyQuaternion(view.camera.quaternion)
+    const invertedDir = view.camera.getWorldDirection(new Vector3())
+    assert.ok(invertedUp.y < -0.95)
+    assert.ok(invertedDir.x > 0.95)
+    assert.ok(Math.abs(view.camera.position.y - 1.18) < 1e-5)
+    assert.ok(Math.abs(view.camera.position.z - 0.26) < 1e-5)
+    assert.ok(root.quaternion.angleTo(driving.orientation) < 1e-6)
+
+    // Pointing straight up preserves horizontal yaw instead of snapping to zero.
+    const previousYaw = driving.yaw
+    setAttitude(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2))
+    update()
+    assert.equal(driving.yaw, previousYaw)
+    assert.ok(view.camera.getWorldDirection(new Vector3()).y > 0.95)
+
+    // Chase mode remains upright when the car is upside down.
+    setAttitude(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI))
+    driving.set('chase')
+    update()
+    const chaseUp = new Vector3(0, 1, 0).applyQuaternion(view.camera.quaternion)
+    assert.ok(chaseUp.y > 0.85)
+})
+
+test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
+{
+    const { driving, game, view, update } = fixture(t)
+    game.view = view
+    let time = 0
+    t.mock.method(performance, 'now', () => time)
+    const tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.6)
+    game.physicalVehicle.renderPose.quaternion = tilt.clone()
+    game.physicalVehicle.renderPose.forward.set(1, 0, 0).applyQuaternion(tilt)
+    const camera = view.camera
+    camera.position.set(12, 14, 12)
+    camera.lookAt(game.physicalVehicle.renderPose.position)
+    const startQuat = camera.quaternion.clone()
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
+        root: new Group(), inset: {}, update() {}, rearViewMirror: { render() {} }
+    })
+    driving.set('driver')
+    driving.beginEntry()
+    update()
+    assert.ok(camera.quaternion.angleTo(startQuat) < 1e-6)
+    for(time = 20; time <= 1600; time += 20) update()
+    assert.equal(driving.entry, null)
+    const settled = camera.quaternion.clone()
+    const settledPos = camera.position.clone()
+    update()
+    assert.ok(camera.quaternion.angleTo(settled) < 1e-6)
+    assert.ok(camera.position.distanceTo(settledPos) < 1e-6)
+    assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).z > 0.5)
 })

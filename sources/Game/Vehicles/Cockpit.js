@@ -93,10 +93,11 @@ export class Cockpit
         }
     }
 
-    update(game, camera, heading, steering, speed, inertia, reverse)
+    update(game, camera, heading, steering, speed, inertia, reverse, orientation)
     {
         this.root.position.copy(camera.position)
-        this.root.rotation.y = heading
+        if(orientation) this.root.quaternion.copy(orientation)
+        else this.root.rotation.set(0, heading, 0)
         this.root.translateZ(-0.032 * inertia)
         this.rearViewMirror.layout(camera, inertia)
         this.wheel.quaternion.setFromAxisAngle(axis, steering * 2.1)
