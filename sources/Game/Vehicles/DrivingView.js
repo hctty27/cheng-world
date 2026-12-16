@@ -7,6 +7,8 @@ const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
 const path = 'vehicle/su7-cockpit.glb?cb=1'
 const { clamp, damp } = THREE.MathUtils
+const upAxis = new THREE.Vector3(0, 1, 0)
+const carToCamera = new THREE.Quaternion().setFromAxisAngle(upAxis, -Math.PI / 2)
 
 // Holding reverse while still moving forward applies the brakes first.
 // Keep R selected during a backwards coast, without triggering it on a collision.
@@ -30,6 +32,11 @@ export class DrivingView
         this.right = new THREE.Vector3()
         this.anchor = new THREE.Vector3()
         this.direction = new THREE.Vector3()
+        this.seat = new THREE.Vector3()
+        this.orientation = new THREE.Quaternion()
+        this.lookEuler = new THREE.Euler(0, 0, 0, 'YXZ')
+        this.lookQuaternion = new THREE.Quaternion()
+        this.entryQuaternion = new THREE.Quaternion()
         this.yaw = 0
         this.events = new Events()
         this.button = game.domElement.querySelector('.js-view-trigger')
@@ -151,17 +158,26 @@ export class DrivingView
         else setTimeout(preload, 1200)
     }
 
+    cabinOrientation(pose, heading, target = this.orientation)
+    {
+        if(pose.quaternion) return target.copy(pose.quaternion).multiply(carToCamera)
+        return target.setFromAxisAngle(upAxis, heading)
+    }
+
     warmCabin()
     {
         const { game, cockpit } = this
         const { renderer } = game.rendering
-        const { forward, position } = game.physicalVehicle.renderPose
+        const pose = game.physicalVehicle.renderPose
+        const { forward, position } = pose
         const yaw = Math.atan2(-forward.x, -forward.z)
+        const orientation = this.cabinOrientation(pose, yaw, new THREE.Quaternion())
         const camera = new THREE.PerspectiveCamera(64, game.view.camera.aspect, 0.035, 200)
         camera.position.copy(position)
-        camera.rotation.set(-0.09, yaw, 0, 'YXZ')
-        cockpit.update(game, camera, yaw, 0, 0, 0, false)
-        cockpit.rearViewMirror.render(game, { cockpit, forward, yaw })
+        this.lookEuler.set(-0.09, 0, 0, 'YXZ')
+        camera.quaternion.copy(orientation).multiply(this.lookQuaternion.setFromEuler(this.lookEuler))
+        cockpit.update(game, camera, yaw, 0, 0, 0, false, orientation)
+        cockpit.rearViewMirror.render(game, { cockpit, forward, yaw, orientation })
 
         // Use a separate scene so neither the intro nor the inset canvas flashes.
         const scene = new THREE.Scene()
@@ -196,6 +212,7 @@ export class DrivingView
         const angle = rotation.y - Math.atan2(-forward.x, -forward.z)
         this.entry = {
             chase, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
+            quaternion: camera.quaternion.clone(),
             turn: Math.atan2(Math.sin(angle), Math.cos(angle)),
             elapsed: 0, last: this.frameTime(), eye: new THREE.Vector3()
         }
@@ -273,13 +290,9 @@ export class DrivingView
     approachSeat(camera, p)
     {
         const e = this.entry
-        const align = THREE.MathUtils.smoothstep(p, 0, 0.74)
-        const settle = THREE.MathUtils.smoothstep(p, 0.32, 0.96)
         e.eye.copy(camera.position)
-        camera.rotation.set(
-            THREE.MathUtils.lerp(e.pitch, camera.rotation.x, settle),
-            camera.rotation.y + e.turn * (1 - align),
-            e.roll * (1 - align), 'YXZ')
+        this.entryQuaternion.copy(e.quaternion).slerp(camera.quaternion, THREE.MathUtils.smoothstep(p, 0, 0.96))
+        camera.quaternion.copy(this.entryQuaternion)
         // Travel backwards along the lens axis from the moving seat, shrinking
         // the orbit continuously to zero without changing cameras at the glass.
         camera.position.copy(e.focus).lerp(e.eye, THREE.MathUtils.smoothstep(p, 0, 0.52))
@@ -405,12 +418,13 @@ export class DrivingView
         view.focusPoint.isTracking = true
         const dt = game.ticker.delta
         const pose = body.renderPose
-        const heading = Math.atan2(-pose.forward.x, -pose.forward.z)
+        const horizontalForward = Math.hypot(pose.forward.x, pose.forward.z)
+        const heading = horizontalForward > 1e-4 ? Math.atan2(-pose.forward.x, -pose.forward.z) : this.yaw
         const delta = heading - this.yaw
         if(entering || driver) this.yaw = heading
         else this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-10 * dt))
 
-        // Follow the horizontal heading, filtering suspension motion and ignoring roll.
+        // Driver view follows the full chassis attitude; chase stays horizontal and filters suspension motion.
         const height = pose.position.y
         const reset = entering || Math.abs(height - this.height) > 1 || this.vehicle !== car.vehicle
         this.vehicle = car.vehicle
@@ -418,17 +432,18 @@ export class DrivingView
         this.height = reset ? height : damp(this.height, height, 14, dt)
         this.forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
         this.right.set(-this.forward.z, 0, this.forward.x)
+        this.cabinOrientation(pose, this.yaw, this.orientation)
         camera.position.copy(pose.position)
-        camera.position.y = this.height
         let pitch = -0.09
         if(driver)
         {
             const sedan = game.vehicles.current === su7
-            camera.position.addScaledVector(this.right, sedan ? -0.26 : 0)
-            camera.position.y += sedan ? -0.18 : 0.42
+            this.seat.set(sedan ? -0.26 : 0, sedan ? -0.18 : 0.42, 0).applyQuaternion(this.orientation)
+            camera.position.add(this.seat)
         }
         else
         {
+            camera.position.y = this.height
             pitch = this.follow(camera, body, dt, entering, progress)
         }
 
@@ -442,7 +457,16 @@ export class DrivingView
             this.look = damp(this.look, playing && stick.active ? -stick.x * 1.1 : 0, 9, dt)
         }
 
-        camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
+        if(driver)
+        {
+            this.lookEuler.set(pitch + this.inertia * 0.026, this.look, 0, 'YXZ')
+            this.lookQuaternion.setFromEuler(this.lookEuler)
+            camera.quaternion.copy(this.orientation).multiply(this.lookQuaternion)
+        }
+        else
+        {
+            camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
+        }
         if(chaseEntry)
         {
             const blend = THREE.MathUtils.smoothstep(progress, 0, 1)
@@ -455,8 +479,12 @@ export class DrivingView
         }
         if(cabin && this.cockpit)
         {
-            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse)
-            if(this.entry) this.cockpit.root.position.copy(this.entry.eye).addScaledVector(this.forward, 0.032 * this.inertia)
+            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse, this.orientation)
+            if(this.entry)
+            {
+                this.cockpit.root.position.copy(this.entry.eye)
+                this.cockpit.root.translateZ(-0.032 * this.inertia)
+            }
         }
     }
 }
