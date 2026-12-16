@@ -1,3 +1,4 @@
+import { RearViewMirror } from './RearViewMirror.js'
 import { CockpitMap } from './CockpitMap.js'
 import * as THREE from 'three/webgpu'
 
@@ -26,6 +27,8 @@ export class Cockpit
         this.root = new THREE.Group()
         this.root.scale.setScalar(0.653)
         this.root.add(model)
+        this.rearViewMirror = new RearViewMirror(model)
+        this.root.add(this.rearViewMirror.root)
         model.position.set(0.398, -1.165, 0.005)
 
         // Cover the low-resolution baked screens with readable instruments.
@@ -90,13 +93,20 @@ export class Cockpit
         }
     }
 
-    update(game, camera, heading, steering, speed, inertia)
+    update(game, camera, heading, steering, speed, inertia, reverse, parking)
     {
         this.root.position.copy(camera.position)
         this.root.rotation.y = heading
         this.root.translateZ(-0.032 * inertia)
+        this.rearViewMirror.layout(camera, inertia)
         this.wheel.quaternion.setFromAxisAngle(axis, steering * 2.1)
-        this.map.update(game, heading)
+        this.inset.hidden = parking
+        if(parking)
+        {
+            this.map.dirty = true
+            this.map.nextDraw = 0
+        }
+        else this.map.update(game, heading)
         const night = THREE.MathUtils.clamp(game.dayCycles.properties.electricField.value, 0, 1)
         this.light.opacity = night
         this.halo.opacity = night * 0.25
@@ -105,7 +115,7 @@ export class Cockpit
         this.console.mesh.material.color.setScalar(1 - night * 0.32)
 
         const kmh = Math.round(speed * 3.6)
-        const gear = kmh > 0 || game.player.accelerating > 0 ? 'D' : 'N'
+        const gear = reverse ? 'R' : kmh > 0 || game.player.accelerating > 0 ? 'D' : 'N'
         if(this.kmh === kmh && this.gear === gear)
             return
         this.kmh = kmh
