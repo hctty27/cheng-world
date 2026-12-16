@@ -4,7 +4,9 @@ import { buildRoad, manifest, stations, rails } from '../sources/maps/cape/layou
 import { terrain } from '../sources/maps/cape/landscape.js'
 import { createMapProjection } from '../sources/world/map/MapProjection.ts'
 
-import { district, entrance, parked, stalls } from '../sources/maps/cape/town.ts'
+import { sea, paving } from '../sources/maps/cape/materials.js'
+import { releaseAssets } from '../sources/engine/resources/releaseAssets.js'
+import { district, districtMesh, streets, entrance, parked, stalls } from '../sources/maps/cape/town.ts'
 
 const road = buildRoad()
 
@@ -62,4 +64,40 @@ test('Cape Bay parking requires a stationary, aligned car inside a marked bay', 
         assert.ok(!parked(x + 2, z, 0, 1))
         assert.ok(!parked(x, z - 3, 0, 1))
     }
+})
+
+test('Cape Bay asphalt follows both Rapier decks with continuous world coordinates', () => {
+    const mesh = paving(road)
+    const { position, uv } = mesh.geometry.attributes
+    assert.deepEqual(position.array.slice(0, road.vertices.length), road.vertices)
+    assert.deepEqual(
+        position.array.slice(road.vertices.length),
+        districtMesh().vertices.slice(0, streets.length * 12)
+    )
+    for (let i = 0; i < position.count; i++) {
+        assert.ok(Math.abs(uv.getX(i) * 13 - position.getX(i)) < 0.0001)
+        assert.ok(Math.abs(uv.getY(i) * 13 - position.getZ(i)) < 0.0001)
+    }
+    assert.ok(releaseAssets([mesh]) > 0)
+})
+
+test('Cape Bay shore follows the terrain, with static buffers and disposable ripple texture', () => {
+    const grid = terrain(road)
+    const { mesh, update } = sea(grid)
+    const { position, seaDepth } = mesh.geometry.attributes
+    assert.deepEqual(mesh.geometry.index.array, grid.indices)
+    for (let i = 0; i < position.count; i++) {
+        const [x, y, z] = grid.vertices.subarray(3 * i, 3 * i + 3)
+        assert.equal(position.getY(i), 0)
+        assert.equal(seaDepth.getX(i), -y)
+        if (position.getX(i) !== x || position.getZ(i) !== z) assert.ok(y < -4)
+    }
+    const version = position.version
+    update(1)
+    update(2)
+    assert.equal(position.version, version)
+    let disposed = false
+    mesh.material.map.addEventListener('dispose', () => (disposed = true))
+    releaseAssets([mesh])
+    assert.equal(disposed, true)
 })

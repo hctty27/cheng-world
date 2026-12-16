@@ -78,10 +78,39 @@ function minimap(road, points) {
     }
 }
 
+async function initRenderer(canvas) {
+    const renderer = new T.WebGPURenderer({ canvas, antialias: true })
+    await renderer.init()
+    if (!renderer.backend.isWebGPUBackend) return renderer
+
+    // Some older WebGPU implementations accept an adapter but reject the identity
+    // swizzle used by Three's render targets. Probe it before the first frame.
+    const probe = renderer.backend.device.createTexture({
+        size: [1, 1],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.TEXTURE_BINDING
+    })
+    try {
+        probe.createView({ swizzle: 'rgba' })
+        return renderer
+    } catch (error) {
+        if (!(error instanceof TypeError)) throw error
+        console.warn('Cape Bay: incompatible WebGPU texture view, using WebGL2.', error)
+    } finally {
+        probe.destroy()
+    }
+    // A canvas with a WebGPU context cannot also supply a WebGL2 context.
+    await renderer.dispose()
+    const replacement = canvas.cloneNode(false)
+    canvas.replaceWith(replacement)
+    const fallback = new T.WebGPURenderer({ canvas: replacement, antialias: true, forceWebGL: true })
+    await fallback.init()
+    return fallback
+}
+
 async function start() {
     const RAPIER = await import('@dimforge/rapier3d')
-    const renderer = new T.WebGPURenderer({ canvas: document.querySelector('#ocean'), antialias: true })
-    await renderer.init()
+    const renderer = await initRenderer(document.querySelector('#ocean'))
     const scene = new T.Scene(),
         camera = new T.PerspectiveCamera(60, 1, 0.045, 1450)
     const atlas = new T.OrthographicCamera(-1, 1, 1, -1, 1, 1450)

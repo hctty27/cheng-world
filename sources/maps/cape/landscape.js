@@ -1,4 +1,5 @@
 import { entrance } from './town.ts'
+import { sea, paving } from './materials.js'
 import { harbor } from './harbor.js'
 import * as T from 'three/webgpu'
 import { HeightGrid } from '../../world/terrain/HeightGrid.ts'
@@ -41,7 +42,11 @@ export function terrain(road) {
         const high = Math.min(1, smoothstep(edge, -3, 22) + (bay ? 0 : 1 - smoothstep(d, 9, 18)))
         const shoulder = lerp(-5, point.y - 0.39, high)
         const y = lerp(shoulder, natural, smoothstep(d, 9, 37))
-        if (x >= -138 && x <= -45 && z >= 24 && z <= 153) return 3.54
+        // Ease the east end of the quay back into the beach outside the marina.
+        if (x >= -138 && x <= -45 && z >= 24 && z <= 153) {
+            if (x > -48 && z > 129) return lerp(3.54, y, smoothstep(z, 129, 153) * smoothstep(x, -48, -43))
+            return 3.54
+        }
         return d < 10 ? Math.min(y, point.y - 0.38) : y
     })
 }
@@ -72,7 +77,14 @@ function shadeGrid(mesh, paint) {
 
 // One instance buffer per shape, including street furniture, buildings and vegetation.
 function kit(scene) {
+    const sail = new T.BufferGeometry()
+    sail.setAttribute(
+        'position',
+        new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0.04, 1, 0, 0, 0, 0, 0.04, 1, 0, 1, 0, 0], 3)
+    )
+    sail.computeVertexNormals()
     const shapes = {
+        sail,
         box: new T.BoxGeometry(),
         rock: new T.IcosahedronGeometry(1, 0),
         cone: new T.ConeGeometry(1, 1, 7),
@@ -126,7 +138,7 @@ export function landscape(scene, road) {
     const pick = (arr) => arr[Math.floor(rand() * arr.length)]
     const yAt = (x, z) => land.sample(x, z)
     scene.background = new T.Color(0xffe7be)
-    scene.fog = new T.Fog(0xffedcf, 120, 530)
+    scene.fog = new T.Fog(0xffefd7, 120, 530)
     scene.add(new T.HemisphereLight(0xfff8ec, 0x9cacbd, 1.85))
     const sun = new T.DirectionalLight(0xffedca, 2.18)
     sun.position.set(-280, 400, 230)
@@ -144,35 +156,35 @@ export function landscape(scene, road) {
         new T.SphereGeometry(1120, 36, 32),
         new T.MeshBasicMaterial({ side: T.BackSide, fog: false })
     )
-    shadeGrid(sky, (_, y) => new T.Color(0xffedcf).lerp(new T.Color(0x62bdec), smoothstep(y, 0, 445)))
+    shadeGrid(sky, (_, y) => new T.Color(0xffedcf).lerp(new T.Color(0x419edb), smoothstep(y, -45, 355)))
     scene.add(sky)
-    const water = surface(scene, new HeightGrid(-790, -790, 1580, 210, () => 0), 0xffffff)
-    shadeGrid(water, (x, _, z) =>
-        new T.Color(0x117ca1).lerp(
-            new T.Color(0x64e6cd),
-            smoothstep(island(x, z) + 3 * sin(z * 0.32 + x * 0.1), -65, 1)
-        )
-    )
+    const water = sea(land)
+    scene.add(water.mesh, paving(road))
     shadeGrid(surface(scene, land, 0xffffff, true), (x, y, z) => {
         if (y < 1.8) return new T.Color(0xffdf9b)
         const grass = new T.Color(0x99c962).lerp(new T.Color(0x328974), smoothstep(y, 6, 53))
         if (y > 52) grass.lerp(new T.Color(0x73877a), smoothstep(y, 52, 69))
         return grass.multiplyScalar(0.94 + 0.07 * sin(x / 7) * sin(z / 4))
     })
-    for (let i = 0; i < 2300; i++) {
-        const x = rand() * 920 - 460,
-            z = rand() * 730 - 365
-        if (island(x, z) < 0)
-            box(pick([0x8ce6e1, 0xb7f9ed, 0x4ac9cb]), x, 0.08, z, 1 + rand() * 7, 0.05, 0.15 + rand() * 0.38)
+    // Break up the skyline with wooded headlands and sunlit cloud banks.
+    for (let i = 0; i < 23; i++) {
+        const a = (2 * PI * i) / 23,
+            r = 395 + rand() * 95
+        const x = r * cos(a),
+            z = r * sin(a)
+        const peak = 18 + rand() * 38
+        for (let j = -1; j <= 1; j++) {
+            const h = peak * (1 - Math.abs(j) * 0.42)
+            add('rock', 0x648f8e, x + j * 31, -6, z, 46, h, 47, a)
+            add('rock', 0x76a785, x + j * 31, h * 0.39 - 6, z, 31, h * 0.69, 37, a)
+        }
+        if (i % 3 === 1) continue
+        const height = 46 + rand() * 49
+        for (let j = -3; j <= 3; j++) {
+            const h = 5 + rand() * 14 * (1 - Math.abs(j) / 4)
+            add('rock', 0xfff9e8, x + j * 13, height + h * 0.52, z + j * 5, 22, h, 15, 0.4 * j)
+        }
     }
-    for (let i = 0; i < 32; i++) {
-        const a = (2 * PI * i) / 32,
-            r = 395 + rand() * 110
-        add('rock', 0x67a59c, r * cos(a), -5, r * sin(a), 35 + rand() * 80, 15 + rand() * 70, 54, a)
-        for (let j = 0; j < 5; j++)
-            add('rock', 0xfffbec, r * cos(a) + j * 10, 64 + 20 * sin(i), r * sin(a), 17, 3 + rand() * 5, 12)
-    }
-    surface(scene, road, 0x435264)
     const line = (a, b, h, k, color, dashed) => surface(scene, strip(road, a, b, h, k, dashed), color)
     line(-0.09, 0.09, 0.035, 0.035, 0xffc954, true)
     for (const s of [-1, 1]) {
@@ -284,9 +296,53 @@ export function landscape(scene, road) {
         else {
             shadow(x, y, z, h * 0.33, h * 0.24)
             box(0x73583c, x, y + h * 0.12, z, 0.45, h * 0.6, 0.45)
+            if (y < 28 && rand() < 0.34) {
+                add('rock', 0x318467, x, y + h * 0.59, z, h * 0.41, h * 0.39, h * 0.4)
+                add(
+                    'rock',
+                    pick([0x94bd4a, 0x58a851, 0x6cb961]),
+                    x + h * 0.1,
+                    y + h * 0.78,
+                    z,
+                    h * 0.34,
+                    h * 0.35,
+                    h * 0.33
+                )
+                continue
+            }
             const tone = pick([0x1e6859, 0x238462, 0x469555, 0x366f56, 0x75a642])
             add('cone', tone, x, y + h * 0.53, z, h * 0.32, h * 0.75, h * 0.32)
             add('cone', tone, x, y + h * 0.85, z, h * 0.24, h * 0.65, h * 0.24)
+        }
+    }
+    // Separate roadside planting from the forest, leaving the deck and junction sight lines clear.
+    for (let i = 0; i < road.centers.length; i += 2) {
+        const center = road.centers[i],
+            n = road.normals[i]
+        if (center.z > 19 && center.x > -152 && center.x < 165) continue
+        const side = rand() < 0.5 ? -1 : 1
+        const offset = side * (6.9 + rand() * 1.5)
+        const x = center.x + n.x * offset,
+            z = center.z + n.z * offset,
+            y = yAt(x, z)
+        if (y === undefined || Math.abs(y - center.y) > 1.2 || nearest(road, x, z).d < 6.4) continue
+        const h = 0.4 + rand() * 0.74
+        add('rock', pick([0x5f9f47, 0x318162, 0x84b447]), x, y + 0.12, z, 1.1, h, 0.93, rand() * 3)
+        if (i % 6 === 0) {
+            const tone = pick([0xffd64c, 0xff7754, 0xfff1cf, 0xe285b3])
+            for (let j = -1; j <= 1; j++)
+                add(
+                    'rock',
+                    tone,
+                    x + j * n.z * 0.39,
+                    y + h + 0.1 - Math.abs(j) * 0.14,
+                    z - j * n.x * 0.39,
+                    0.21,
+                    0.21,
+                    0.22
+                )
+        } else {
+            add('rock', 0xa1c653, x + 0.41, y + 0.29, z + 0.3, 0.66, h * 0.8, 0.74)
         }
     }
     // Terracotta roofs, shop awnings, a marina and a palm-lined seafront.
@@ -307,27 +363,64 @@ export function landscape(scene, road) {
         for (let f = 0; f < h - 4; f += 2.8)
             for (let col = -1; col <= 1; col++) box(ink, x + col * 2, 8.6 + f, 102.56, 1.1, 1.45, 0.15)
         for (let k = -4; k <= 4; k++) box(k % 2 ? cream : roof, x + k * 0.81, 6.85, 103.25, 0.82, 0.27, 1.65)
+        // Upper side windows facing the junctions.
+        for (const sign of [-1, 1]) {
+            const u = x + sign * 4.05
+            for (const v of [94, 97, 100]) {
+                box(cream, u, 6.1, v, 0.19, 2.61, 1.95)
+                box(ink, u + sign * 0.11, 6.1, v, 0.12, 2.26, 1.62)
+                box(cream, u + sign * 0.2, 6.1, v, 0.08, 2.26, 0.09)
+                box(roof, u + sign * 0.23, 7.42, v, 0.63, 0.22, 2.19)
+                box(0x508755, u + sign * 0.26, 5, v, 0.52, 0.54, 2.04)
+            }
+        }
         palm(x, 3.5, 123, 6 + rand() * 3)
         if (j % 2 === 0) palm(x, 3.5, 106, 6 + rand() * 2)
     }
-    harbor(scene, add, beam, palm)
+    // Quayside flower beds and sunshades, outside both turning lanes.
+    for (const x of [-128, -102, -91, -80, -54]) {
+        for (const z of [106, 121.8]) {
+            box(0xf3cd93, x, 3.92, z, 4.6, 0.78, 1.38)
+            for (let j = -3; j <= 3; j++) {
+                const u = x + j * 0.6
+                add('rock', j % 2 ? 0x3c9469 : 0x69a64a, u, 4.33, z, 0.64, 0.55, 0.67)
+                add('rock', j % 2 ? 0xffbd3f : 0xf2614b, u, 4.75, z, 0.39, 0.33, 0.38)
+            }
+        }
+    }
+    for (const x of [-130, -100, -89, -78, -53]) {
+        box(ink, x, 5.68, 125, 0.12, 4.1, 0.12)
+        add('cone', x % 2 ? 0x1e8997 : rust, x, 7.64, 125, 2.5, 1.24, 2.5)
+        add('pipe', cream, x, 7.01, 125, 2.5, 0.17, 2.5)
+        add('pipe', 0xb87449, x, 4.79, 125, 1.1, 0.17, 1.1)
+        for (const s of [-1, 1]) {
+            box(ink, x + s * 1.55, 4, 125, 0.22, 0.91, 0.22)
+            box(cream, x + s * 1.55, 4.45, 125, 0.75, 0.17, 0.8)
+        }
+    }
+    // Keep the facade instances in their own bounds, so a view toward the hills can cull them together.
+    const town = kit(scene)
+    harbor(scene, town.add, town.beam, palm)
+    town.finish()
     for (const x of [-124, -84, -44]) {
         box(0xb67e57, x, 3.35, 169, 4, 0.6, 31)
         for (let j = 0; j < 10; j++)
             for (const s of [-1, 1]) box(0x845138, x + s * 1.9, 1, 155 + j * 3.2, 0.43, 5, 0.43)
     }
-    for (let i = 0; i < 24; i++) {
+    const berths = []
+    for (let i = 0; i < 36; i++) {
         const x = rand() * 420 - 210,
             z = rand() * 96 + 164
         if ([-124, -84, -44].some((u) => Math.abs(u - x) < 7)) continue
-        const h = 5 + rand() * 8
+        if (berths.some(([a, b]) => hypot(a - x, b - z) < 12) || yAt(x, z) > -1) continue
+        berths.push([x, z])
+        const h = 7 + rand() * 9
         add('rock', cream, x, 0.45, z, 4.6, 1.1, 1.6)
         box(ink, x, h / 2, z, 0.14, h, 0.14)
-        const sail = pick([cream, 0xf89755, 0xffeb91])
-        for (let j = 0; j < 7; j++) {
-            const w = 3.5 * (1 - j / 7)
-            box(sail, x - w / 2, 1.9 + (j * (h - 2)) / 7, z, w, (h - 2) / 7 + 0.04, 0.11)
-        }
+        box(rust, x, 1.1, z, 6.4, 0.23, 1.7)
+        add('sail', pick([cream, 0xf57c43, 0xffd754]), x - 0.15, 1.82, z, 4, h - 2, 1, PI)
+        add('sail', cream, x + 0.23, 1.89, z, 3.12, h - 3.6, 1)
+        add('sail', rust, x, h - 0.4, z, 1.5, 0.76, 1)
     }
     // A striped lighthouse on the cape.
     const lx = 235,
@@ -337,6 +430,18 @@ export function landscape(scene, road) {
         add('pipe', i % 2 ? rust : cream, lx, 9 + i * 4, lz, 4.2 - i * 0.35, 4, 4.2 - i * 0.35)
     add('pipe', ink, lx, 27, lz, 4, 0.9, 4)
     add('pipe', gold, lx, 29, lz, 2.5, 3.3, 2.5)
+    for (let j = 0; j < 12; j++) {
+        const a = (j * PI) / 6,
+            b = ((j + 1) * PI) / 6
+        box(ink, lx + cos(a) * 3.82, 28.05, lz + sin(a) * 3.82, 0.13, 1.3, 0.13)
+        beam(
+            ink,
+            [lx + cos(a) * 3.82, 28.7, lz + sin(a) * 3.82],
+            [lx + cos(b) * 3.82, 28.7, lz + sin(b) * 3.82],
+            0.13
+        )
+        if (j % 2 === 0) box(ink, lx + cos(a) * 2.4, 29, lz + sin(a) * 2.4, 0.17, 3.2, 0.17)
+    }
     add('cone', rust, lx, 32, lz, 3.75, 3, 3.75)
     box(cream, lx, 34, lz, 0.23, 4, 0.23)
     const rotors = []
@@ -359,5 +464,8 @@ export function landscape(scene, road) {
         rotors.push(hub)
     }
     finish()
-    return (time) => rotors.forEach((r, i) => (r.rotation.z = time * 0.42 + i))
+    return (time) => {
+        water.update(time)
+        rotors.forEach((r, i) => (r.rotation.z = time * 0.42 + i))
+    }
 }
