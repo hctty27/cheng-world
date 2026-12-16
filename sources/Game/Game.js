@@ -180,9 +180,9 @@ export class Game
         this.resources = { ...newResources, ...this.resources }
 
         this.terrain = new Terrain()
-        this.physics = new Physics()
+        this.physics = new Physics(this)
         this.wireframe = new PhysicsWireframe()
-        this.physicalVehicle = new PhysicsVehicle()
+        this.physicalVehicle = new PhysicsVehicle(this)
         this.zones = new Zones()
         this.player = new Player()
         this.closingManager = new ClosingManager()

@@ -1,13 +1,12 @@
 import * as THREE from 'three/webgpu'
-import { Game } from '../Game.js'
 import { Events } from '../Events.js'
-import { lerp, remap, remapClamp, smallestAngle } from '../utilities/maths.js'
+import { lerp, smoothstep, smallestAngle } from '../utilities/maths.js'
 
 export class PhysicsVehicle
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
         this.events = new Events()
 
@@ -27,6 +26,16 @@ export class PhysicsVehicle
         this.quaternion = new THREE.Quaternion()
         this.velocity = new THREE.Vector3()
         this.direction = this.forward.clone()
+        this.previousPosition = this.position.clone()
+        this.previousQuaternion = this.quaternion.clone()
+        this.renderPose = {
+            position: this.position.clone(),
+            quaternion: this.quaternion.clone(),
+            forward: this.forward.clone()
+        }
+        this.frameDistance = 0
+        this.xzSpeed = 0
+        this.forwardSpeed = 0
         this.speed = 0
         this.suspensionsHeights = {
             low: 0.88,
@@ -73,15 +82,6 @@ export class PhysicsVehicle
         this.setStuck()
         // this.setBackWheel()
         this.setFlip()
-
-        this.game.ticker.events.on('tick', () =>
-        {
-            this.updatePrePhysics()
-        }, 2)
-        this.game.ticker.events.on('tick', () =>
-        {
-            this.updatePostPhysics()
-        }, 5)
     }
 
     setChassis()
@@ -468,14 +468,29 @@ export class PhysicsVehicle
         this.chassis.physical.body.setAngvel({ x: 0, y: 0, z: 0 })
 
         this.position.copy(position)
+        this.quaternion.copy(quaternion)
+        this.previousPosition.copy(position)
+        this.previousQuaternion.copy(quaternion)
+        this.forward.set(1, 0, 0).applyQuaternion(quaternion)
+        this.velocity.set(0, 0, 0)
+        this.speed = this.xzSpeed = this.forwardSpeed = 0
+        this.interpolate(1)
     }
 
-    updatePrePhysics()
+    interpolate(alpha)
+    {
+        const pose = this.renderPose
+        pose.position.lerpVectors(this.previousPosition, this.position, alpha)
+        pose.quaternion.slerpQuaternions(this.previousQuaternion, this.quaternion, alpha)
+        pose.forward.set(1, 0, 0).applyQuaternion(pose.quaternion)
+    }
+
+    updatePrePhysics(dt)
     {
         // Engine force
         const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting)
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
-        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude / (1 + overflowSpeed) * this.game.ticker.deltaScaled
+        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude / (1 + overflowSpeed) * dt
 
         // Brake
         let brake = this.game.player.braking
@@ -495,10 +510,18 @@ export class PhysicsVehicle
             engineForce = 0
         }
 
-        brake *= this.brakeAmplitude * this.game.ticker.deltaScaled
+        brake *= this.brakeAmplitude * dt
 
         // Steer
         const steer = this.game.player.steering * this.steeringAmplitude
+
+        // Full lateral stiffness overcorrects tiny sideways errors under idle braking.
+        // Ease back to the tuned grip before normal driving, without locking the body.
+        const grip = this.wheels.settings.sideFrictionStiffness
+        const parking = this.wheels.inContactCount === 4 && Math.abs(this.game.player.accelerating) < 0.1
+        const stiffness = parking
+            ? lerp(Math.min(0.9, grip), grip, smoothstep(this.xzSpeed, this.stop.lowThreshold, this.stop.highThreshold))
+            : grip
 
         // Update wheels
         this.controller.setWheelSteering(0, steer)
@@ -506,6 +529,7 @@ export class PhysicsVehicle
 
         for(let i = 0; i < 4; i++)
         {
+            this.controller.setWheelSideFrictionStiffness(i, stiffness)
             this.controller.setWheelBrake(i, brake)
             this.controller.setWheelEngineForce(i, engineForce)
             this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]])
@@ -523,25 +547,27 @@ export class PhysicsVehicle
             }
         }
 
-        // Update controller
-        const delta = this.game.quality.level === 1 ? 1/60 : Math.min(1/60, this.game.ticker.deltaAverage)
-        this.controller.updateVehicle(delta)
+        // Suspension is tuned for 1/60 s per 1/30 s of world time.
+        this.controller.updateVehicle(dt * 0.5)
     }
 
-    updatePostPhysics()
+    updatePostPhysics(dt)
     {
+        this.previousPosition.copy(this.position)
+        this.previousQuaternion.copy(this.quaternion)
+
         // Various measures
-        const newPosition = new THREE.Vector3().copy(this.chassis.physical.body.translation())
-        this.velocity = newPosition.clone().sub(this.position)
-        this.direction = this.velocity.clone().normalize()
-        this.position.copy(newPosition)
+        this.position.copy(this.chassis.physical.body.translation())
+        this.velocity.subVectors(this.position, this.previousPosition)
+        this.direction.copy(this.velocity).normalize()
         this.quaternion.copy(this.chassis.physical.body.rotation())
         this.sideward.set(0, 0, 1).applyQuaternion(this.quaternion)
         this.upward.set(0, 1, 0).applyQuaternion(this.quaternion)
         this.forward.set(1, 0, 0).applyQuaternion(this.quaternion)
         // this.speed = this.controller.currentVehicleSpeed()
-        this.speed = this.velocity.length() / this.game.ticker.deltaScaled
-        this.xzSpeed = Math.hypot(this.velocity.x, this.velocity.z) / this.game.ticker.deltaScaled
+        this.speed = this.velocity.length() / dt
+        this.xzSpeed = Math.hypot(this.velocity.x, this.velocity.z) / dt
+        this.frameDistance += this.xzSpeed * dt
         this.forwardRatio = this.direction.dot(this.forward)
         this.goingForward = this.forwardRatio > 0.5
         this.forwardSpeed = this.speed * this.forwardRatio
@@ -551,7 +577,7 @@ export class PhysicsVehicle
         this.zRotation = new THREE.Euler().setFromQuaternion(this.quaternion, 'ZYX').z
 
         if(Math.abs(this.game.player.accelerating) > 0.5)
-            this.stuck.accumulate(this.velocity.length(), this.game.ticker.deltaScaled)
+            this.stuck.accumulate(this.velocity.length(), dt)
 
         let inContactCount = 0
         for(let i = 0; i < 4; i++)
@@ -584,7 +610,7 @@ export class PhysicsVehicle
         }
 
         this.wheels.inContactCount = inContactCount
-        this.wheels.justTouchedCount = justTouchedCount
+        this.wheels.justTouchedCount = Math.max(this.wheels.justTouchedCount, justTouchedCount)
 
         this.stop.test()
         this.upsideDown.test()

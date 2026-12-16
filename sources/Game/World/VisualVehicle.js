@@ -369,8 +369,8 @@ export class VisualVehicle
         const physicalVehicle = this.game.physicalVehicle
         
         // Chassis
-        this.parts.chassis.position.copy(physicalVehicle.position)
-        this.parts.chassis.quaternion.copy(physicalVehicle.quaternion)
+        this.parts.chassis.position.copy(physicalVehicle.renderPose.position)
+        this.parts.chassis.quaternion.copy(physicalVehicle.renderPose.quaternion)
         
         // Align the sedan's short wheel arches with the average suspension travel.
         // Leave raised suspension and jumps under the controller's normal control.

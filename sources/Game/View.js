@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { DrivingView } from './Vehicles/DrivingView.js'
 import CameraControls from 'camera-controls'
 import { Game } from './Game.js'
 import { clamp, lerp, remap, smoothstep } from './utilities/maths.js'
@@ -61,6 +62,7 @@ export class View
         this.setFree()
         this.setCinematic()
         this.setSpeedLines()
+        this.driving = new DrivingView(this.game)
         this.setMapControls()
 
         this.game.ticker.events.on('tick', () =>
@@ -589,7 +591,7 @@ export class View
 
         this.game.inputs.events.on('viewMapPointer', (action) =>
         {
-            if(this.mode === View.MODE_DEFAULT)
+            if(this.mode === View.MODE_DEFAULT && !this.driving.active)
             {
                 // Focus point
                 if(action.active)
@@ -620,7 +622,7 @@ export class View
     update()
     {
         // Gamepad Joystick map controls
-        if(this.mode === View.MODE_DEFAULT && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active)
+        if(this.mode === View.MODE_DEFAULT && !this.driving.active && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active)
         {
             this.focusPoint.isTracking = false
 
@@ -746,6 +748,8 @@ export class View
             this.camera.quaternion.copy(this.freeCamera.quaternion)
         }
 
+        this.driving.update(this, this.mode === View.MODE_DEFAULT)
+
         // Cameras matrices
         this.camera.updateMatrixWorld()
         this.defaultCamera.updateMatrixWorld()
@@ -758,6 +762,14 @@ export class View
         this.optimalArea.position
             .copy(this.optimalArea.basePosition)
             .add(new THREE.Vector3(this.focusPoint.smoothedPosition.x, 0, this.focusPoint.smoothedPosition.z))
+
+        // Keep the terrain patches ahead of the car at road level.
+        if(this.driving.active)
+        {
+            this.optimalArea.position.copy(this.game.physicalVehicle.position)
+            this.optimalArea.position.y = 0
+            this.optimalArea.position.addScaledVector(this.driving.forward, this.optimalArea.radius * 0.44)
+        }
 
         for(const point of this.optimalArea.quad2)
         {
@@ -782,7 +794,8 @@ export class View
 
         // Speed lines
         this.speedLines.clipSpaceTarget.value.copy(this.speedLines.worldTarget)
-        this.speedLines.clipSpaceTarget.value.project(this.camera)
+        if(!this.driving.active)
+            this.speedLines.clipSpaceTarget.value.project(this.camera)
 
         this.speedLines.smoothedStrength.value = lerp(this.speedLines.smoothedStrength.value, this.speedLines.strength, this.game.ticker.delta * 2)
     }

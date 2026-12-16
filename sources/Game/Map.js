@@ -96,6 +96,11 @@ export class Map
         this.player.roundedPosition = { x: 0, y: 0 }
     }
     
+    get textureUrl()
+    {
+        return this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+    }
+
     setTexture()
     {
         this.texture = {}
@@ -109,7 +114,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+            const url = this.textureUrl
 
             if(url !== this.texture.previousUrl)
             {

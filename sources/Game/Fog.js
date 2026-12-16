@@ -44,6 +44,12 @@ export class Fog
         const amplitude = this.game.view.optimalArea.farDistance - this.game.view.optimalArea.nearDistance
         this.colorA.value.copy(this.game.dayCycles.properties.fogColorA.value)
         this.colorB.value.copy(this.game.dayCycles.properties.fogColorB.value)
+        if(this.game.view.driving.active)
+        {
+            this.near.value = 5
+            this.far.value = this.game.view.optimalArea.radius * 1.35
+            return
+        }
         this.near.value = this.game.view.optimalArea.nearDistance + this.game.dayCycles.properties.fogNearRatio.value * amplitude
         this.far.value = this.game.view.optimalArea.nearDistance + this.game.dayCycles.properties.fogFarRatio.value * amplitude
     }

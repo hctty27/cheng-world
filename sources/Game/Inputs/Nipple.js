@@ -133,7 +133,10 @@ export class Nipple
         if(action.trigger === 'start')
         {
             if(pointer.touches.length == 1)
+            {
                 this.active = true
+                this.origin = { ...pointer.current }
+            }
         }
 
         // End
@@ -155,6 +158,16 @@ export class Nipple
                 // One finger => Handle it
                 if(pointer.touches.length == 1)
                 {
+                    // In a road-level view, a swipe is relative to the car, not a ground-plane ray.
+                    if(this.game.view.driving.active)
+                    {
+                        const dx = pointer.current.x - this.origin.x
+                        const dy = this.origin.y - pointer.current.y
+                        this.relativeAngle = Math.atan2(dx, dy)
+                        this.progress = clamp((Math.hypot(dx, dy) - 8) / 65, 0, 1)
+                        this.inRadiusLow = action.trigger === 'start' || (this.inRadiusLow && !this.progress)
+                        return
+                    }
                     // Intersect
                     const ndcPointer = new THREE.Vector2(
                         (pointer.current.x / this.game.viewport.width) * 2 - 1,
@@ -191,6 +204,7 @@ export class Nipple
                 // More than one finger => End
                 else
                 {
+                    this.inRadiusLow = false
                     this.active = false
                 }
             }
@@ -232,6 +246,9 @@ export class Nipple
     {
         if(this.active || this.animated)
         {
+            if(this.game.view?.driving.active)
+                this.targetAngle = this.angle + (this.relativeAngle ?? 0)
+
             // Smallest angle and forward
             this.smallestAngle = smallestAngle(this.angle, this.targetAngle)
             let smallestAngleAbs = Math.abs(this.smallestAngle)
@@ -267,7 +284,7 @@ export class Nipple
             this.uniforms.colorMultiplier.value = this.progress === 1 ? 1.5 : 1
 
             // Group visiblity
-            this.group.visible = true
+            this.group.visible = !this.game.view?.driving.active
         }
 
         else

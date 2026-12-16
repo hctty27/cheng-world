@@ -12,3 +12,7 @@ The lower rear badges were refinished in black and the Max suffix was removed.
 The silver center badge and raised spoiler are retained.
 A Draco-compressed version is included.
 This is a stylized interpretation of the 2024 SU7 Pro, not an official model.
+
+su7-cockpit.glb uses the same licensed source. The front interior was
+extracted, the steering wheel separated and the textures resized and compressed.
+Cheng World adds a live speed display and compass over the original screens.

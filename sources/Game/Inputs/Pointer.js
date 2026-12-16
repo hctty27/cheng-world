@@ -110,12 +110,19 @@ export class Pointer
 
         this.element.addEventListener('touchend', (_event) =>
         {
-            _event.preventDefault()
+            if(_event.cancelable)
+                _event.preventDefault()
 
             this.upcomingTouches = [ ..._event.touches ]
 
             if(this.upcomingTouches.length === 0 || this.upcomingTouches.length === 1)
                 this.upcomingDown = false
+        })
+
+        this.element.addEventListener('touchcancel', () =>
+        {
+            this.upcomingTouches = []
+            this.upcomingDown = false
         })
 
         this.element.addEventListener('contextmenu', (_event) =>

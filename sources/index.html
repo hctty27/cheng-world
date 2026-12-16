@@ -47,6 +47,7 @@
     <div class="game">
 
         <canvas class="js-canvas"></canvas>
+        <canvas class="js-rear-guides rear-guides" aria-hidden="true" hidden></canvas>
 
         <!-- Touch buttons -->
         <div class="js-touch-buttons touch-buttons">
@@ -81,6 +82,18 @@
                     <img class="map-icon" src="ui/map.svg" loading="lazy">
                 </div>
             </div>
+        </button>
+
+        <button type="button" class="js-view-trigger map-trigger view-trigger">
+            <div class="button-inner">
+                <div class="icon-container">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 7h4l2-3h6l2 3h4v13H3z"/>
+                        <circle cx="12" cy="13" r="4"/>
+                    </svg>
+                </div>
+            </div>
+            <span role="status" hidden></span>
         </button>
 
         <!-- Menu -->
@@ -244,6 +257,16 @@
                                                         </td>
                                                     </tr>
                                                     <tr>
+                                                        <td><label for="driving-view" data-i18n="view.label"></label></td>
+                                                        <td>
+                                                            <select id="driving-view" class="js-driving-view button is-small">
+                                                                <option value="overhead" data-i18n="view.overhead"></option>
+                                                                <option value="chase" data-i18n="view.chase"></option>
+                                                                <option value="driver" data-i18n="view.driver"></option>
+                                                            </select>
+                                                        </td>
+                                                    </tr>
+                                                    <tr>
                                                         <td data-i18n="settings.sound">
                                                             Audio
                                                         </td>
@@ -384,6 +407,10 @@
                                                         <tr>
                                                             <td><span class="key">ENTER</span></td>
                                                             <td data-i18n="controls.interact">Interact</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">C</span></td>
+                                                            <td data-i18n="view.switch"></td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">M</span></td>

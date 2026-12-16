@@ -1,11 +1,13 @@
-import { Game } from '../Game.js'
 import * as THREE from 'three/webgpu'
+
+// The original 60 Hz handling uses two simulation seconds per real second.
+const step = 1 / 30
 
 export class Physics
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
         this.world = new this.game.RAPIER.World(
             { x: 0.0, y: -9.81, z: 0.0 },
@@ -25,8 +27,8 @@ export class Physics
         )
         this.eventQueue = new this.game.RAPIER.EventQueue(true)
 
+        this.accumulator = 0
         this.physicals = []
-        this.tempPosition = { x: 0, y: 0, z: 0 }
 
         this.groups = {
             all: 0b0000000000000001,
@@ -240,23 +242,35 @@ export class Physics
 
     update()
     {
-        this.world.timestep = this.game.ticker.deltaScaled
+        const vehicle = this.game.physicalVehicle
+        vehicle.wheels.justTouchedCount = 0
+        vehicle.frameDistance = 0
+        // Bound catch-up after a stall. Normal frames need at most two steps.
+        this.accumulator += THREE.MathUtils.clamp(this.game.ticker.deltaScaled, 0, 5 * step)
+        while(this.accumulator + 1e-10 >= step)
+        {
+            this.accumulator = Math.max(0, this.accumulator - step)
+            vehicle.updatePrePhysics(step)
+            this.stepWorld()
+            vehicle.updatePostPhysics(step)
+        }
+        vehicle.interpolate(this.accumulator / step)
+    }
+
+    stepWorld()
+    {
+        this.world.timestep = step
     
         for(const physical of this.physicals)
         {
-            const waterDepth = Math.max(- physical.body.translation(this.tempPosition).y, this.game.water.surfaceElevation)
-            // physical.body.setGravityScale(1 + waterDepth * physical.waterGravityMultiplier)
-
-            if(waterDepth > 0)
-            {
-                physical.body.setLinearDamping(1)
-                physical.body.setAngularDamping(1)
-            }
-            else
-            {
-                physical.body.setLinearDamping(physical.linearDamping)
-                physical.body.setAngularDamping(physical.angularDamping)
-            }
+            if(physical.type !== 'dynamic')
+                continue
+            const submerged = physical.body.translation().y < 0 || this.game.water.surfaceElevation > 0
+            if(submerged === physical.submerged)
+                continue
+            physical.submerged = submerged
+            physical.body.setLinearDamping(submerged ? 1 : physical.linearDamping)
+            physical.body.setAngularDamping(submerged ? 1 : physical.angularDamping)
         }
         
         // this.world.step()
