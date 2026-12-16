@@ -1,3 +1,5 @@
+import { closestRoute, junction } from './routes.ts'
+import { landmarks, streamBed } from './landmarks.js'
 import { entrance } from './town.ts'
 import { sea, paving } from './materials.js'
 import { harbor } from './harbor.js'
@@ -47,7 +49,31 @@ export function terrain(road) {
             if (x > -48 && z > 129) return lerp(3.54, y, smoothstep(z, 129, 153) * smoothstep(x, -48, -43))
             return 3.54
         }
-        return d < 10 ? Math.min(y, point.y - 0.38) : y
+        const ring = d < 10 ? Math.min(y, point.y - 0.38) : y
+        const branch = closestRoute(road.routes, x, z)
+        const wide =
+            (branch.route.id === 'beach' && x > 254 && z > 40 && z < 104) ||
+            (branch.route.id === 'garage' && x < -25 && z > 40 && z < 89)
+        const margin = wide ? 16 : 8.7
+        let ground = ring
+        if (branch.d < margin + 11) {
+            const base = branch.point.y - 0.79
+            ground = lerp(base, ring, smoothstep(branch.d, margin, margin + 11))
+            if (d < 10) ground = Math.min(ground, ring)
+        }
+        if (x > 170 && x < 255 && z > 122 && branch.d > 8)
+            ground = Math.min(ground, lerp(ground, 1.15, smoothstep(branch.d, 8, 15)))
+        if (x < -140 && x > -205 && z < -21 && z > -102) {
+            const bed = streamBed(x, z)
+            ground = lerp(Math.min(ground, 12.8), ground, smoothstep(bed, 0.94, 1.24))
+        }
+        // Cut a level terrace for the tents and blend its edges into the hillside.
+        if (x >= -15 && x < 9 && z >= -66 && z <= -21) {
+            const fringe = Math.max(0, -12 - x, x - 1, -59 - z, z + 30)
+            ground = lerp(38.88, ground, smoothstep(fringe, 0, 6))
+            if (branch.d < 8.5) ground = Math.min(ground, branch.point.y - 0.58)
+        }
+        return ground
     })
 }
 
@@ -161,7 +187,7 @@ export function landscape(scene, road) {
     const water = sea(land)
     scene.add(water.mesh, paving(road))
     shadeGrid(surface(scene, land, 0xffffff, true), (x, y, z) => {
-        if (y < 1.8) return new T.Color(0xffdf9b)
+        if (y < 1.8 || (x > 173 && z > 125 && y < 5.5)) return new T.Color(0xffdf9b)
         const grass = new T.Color(0x99c962).lerp(new T.Color(0x328974), smoothstep(y, 6, 53))
         if (y > 52) grass.lerp(new T.Color(0x73877a), smoothstep(y, 52, 69))
         return grass.multiplyScalar(0.94 + 0.07 * sin(x / 7) * sin(z / 4))
@@ -195,7 +221,7 @@ export function landscape(scene, road) {
         line(s * 5.28, s * 5.42, 0.68, 0.68, cream)
         for (let i = 0; i < road.centers.length; i += 3) {
             const p = road.centers[i].clone().addScaledVector(road.normals[i], s * 5.35)
-            if (entrance(p.x, p.z, 1)) continue
+            if (entrance(p.x, p.z, 1) || junction(road.routes, i, s) || junction(road.routes, i - 1, s)) continue
             box(ink, p.x, p.y + 0.35, p.z, 0.15, 0.74, 0.15)
             box(i % 9 === 0 ? gold : cream, p.x, p.y + 0.78, p.z, 0.18, 0.17, 0.18)
         }
@@ -220,6 +246,7 @@ export function landscape(scene, road) {
         const turn = n.x * next.z - n.z * next.x
         if (Math.abs(turn) < 0.27) continue
         const side = -Math.sign(turn)
+        if (junction(road.routes, i, side) || junction(road.routes, i - 1, side)) continue
         const p = road.centers[i].clone().addScaledVector(n, side * 5.93)
         const yaw = Math.atan2(n.x, n.z)
         box(ink, p.x, p.y + 0.77, p.z, 0.13, 1.8, 0.13)
@@ -276,6 +303,12 @@ export function landscape(scene, road) {
             (z > 78 && x > -157 && x < 0) ||
             (z > 52 && x > 219) ||
             nearest(road, x, z).d < 10 ||
+            closestRoute(road.routes, x, z).d < 9 ||
+            (x > -44 && x < 38 && z > 10 && z < 108) ||
+            (x < -140 && x > -205 && z < -21 && z > -102 && streamBed(x, z) < 1.34) ||
+            (x > -39 && x < 7 && z < -25 && z > -65) ||
+            (x > 115 && x < 155 && z < -17 && z > -65) ||
+            (x > 162 && z > 115) ||
             hypot(x + 5, z + 67) < 21
         )
             continue
@@ -325,7 +358,13 @@ export function landscape(scene, road) {
         const x = center.x + n.x * offset,
             z = center.z + n.z * offset,
             y = yAt(x, z)
-        if (y === undefined || Math.abs(y - center.y) > 1.2 || nearest(road, x, z).d < 6.4) continue
+        if (
+            y === undefined ||
+            Math.abs(y - center.y) > 1.2 ||
+            nearest(road, x, z).d < 6.4 ||
+            closestRoute(road.routes, x, z).d < 7
+        )
+            continue
         const h = 0.4 + rand() * 0.74
         add('rock', pick([0x5f9f47, 0x318162, 0x84b447]), x, y + 0.12, z, 1.1, h, 0.93, rand() * 3)
         if (i % 6 === 0) {
@@ -444,6 +483,9 @@ export function landscape(scene, road) {
     }
     add('cone', rust, lx, 32, lz, 3.75, 3, 3.75)
     box(cream, lx, 34, lz, 0.23, 4, 0.23)
+    const excursions = kit(scene)
+    landmarks(scene, road, excursions.add, excursions.beam, palm, yAt)
+    excursions.finish()
     const rotors = []
     for (const [x, z] of [
         [-18, -142],

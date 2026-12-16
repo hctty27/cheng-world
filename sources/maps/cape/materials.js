@@ -65,6 +65,13 @@ export function paving(road) {
         const c = rect === marina ? concrete : asphalt
         for (let j = 0; j < 4; j++) colors.push(c.r, c.g, c.b)
     }
+    for (const route of road.routes) {
+        const offset = vertices.length / 3
+        vertices.push(...route.vertices)
+        for (const i of route.indices) indices.push(i + offset)
+        const c = route.id === 'brook' ? new T.Color(0x907867) : asphalt
+        for (let j = 0; j < route.vertices.length / 3; j++) colors.push(c.r, c.g, c.b)
+    }
     const uv = []
     for (let i = 0; i < vertices.length; i += 3) uv.push(vertices[i] / 13, vertices[i + 2] / 13)
     const g = new T.BufferGeometry()

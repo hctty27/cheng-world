@@ -1,10 +1,32 @@
 <script setup>
 import { places } from './layout.ts'
-defineProps(['state', 'actions'])
+import { computed } from 'vue'
+const props = defineProps(['state', 'actions'])
+const options = computed(() => props.state.departures[props.state.selected])
+const departure = computed(() => options.value[props.state.departure])
 </script>
 
 <template>
     <template v-if="state.overview">
+        <svg
+            v-if="state.paths[departure.id]"
+            aria-hidden="true"
+            width="100%"
+            height="100%"
+            style="position: absolute; inset: 0"
+            fill="none"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+        >
+            <polyline :points="state.paths[departure.id]" stroke="#193c46" stroke-width="8" />
+            <polyline :points="state.paths[departure.id]" stroke="#ffce62" stroke-width="5" />
+            <polyline
+                :points="state.paths[departure.id]"
+                stroke="#fff7db"
+                stroke-width="2.4"
+                stroke-dasharray="4 8"
+            />
+        </svg>
         <header>
             <div class="brand">CHENG WORLD　/　01</div>
             <h1>岬湾<span>·</span></h1>
@@ -24,26 +46,22 @@ defineProps(['state', 'actions'])
             ><span>{{ p.name }}</span>
         </button>
         <section>
-            <div v-if="state.selected === 0" class="departures">
+            <div class="departures">
                 <button
-                    v-for="(label, i) in ['环岛路', '钟楼广场', '海边停车场']"
-                    :key="label"
+                    v-for="(option, i) in options"
+                    :key="option.label"
                     :aria-pressed="state.departure === i"
                     @click="actions.depart(i)"
                 >
-                    {{ label }}
+                    {{ option.label }}
                 </button>
             </div>
             <div class="trip">
-                <div class="brand">环岛公路　/　{{ state.length }} M</div>
-                <strong>{{ [places[state.selected].name, '钟楼广场', '帆影港停车场'][state.departure] }}</strong>
-                <p>
-                    {{
-                        [places[state.selected].note, '绕行钟楼 · 探索海风街', '靠海一侧 · 停进白线内'][
-                            state.departure
-                        ]
-                    }}
-                </p>
+                <div class="brand">
+                    {{ departure.length ? '探索支线' : '环岛公路' }}　/　{{ departure.length ?? state.length }} M
+                </div>
+                <strong>{{ departure.name }}</strong>
+                <p>{{ departure.note }}</p>
             </div>
             <div class="buttons">
                 <button class="secondary" @click="actions.view">
@@ -59,7 +77,7 @@ defineProps(['state', 'actions'])
             <button @click="actions.view">{{ state.driver ? '第一人称' : '第三人称' }} ⇄</button>
             <button @click="actions.reset">复位</button>
         </nav>
-        <div class="parked" v-if="state.parked">P　已停稳 · 帆影港</div>
+        <div class="parked" v-if="state.parked">P　已停稳 · {{ state.parked }}</div>
         <aside>
             <strong>{{ state.speed }}</strong> km/h　·　{{ state.area }}
         </aside>
@@ -473,6 +491,12 @@ aside strong {
     }
     .departures button {
         padding: 5px 9px;
+    }
+}
+@media (max-width: 420px) {
+    .departures button {
+        padding: 8px 7px;
+        font-size: 11px;
     }
 }
 </style>

@@ -1,3 +1,4 @@
+import { junction, makeRoute, plans } from './routes.ts'
 import { entrance } from './town.ts'
 import { SplineRoad } from '../../world/roads/SplineRoad.js'
 import type { MapManifest } from '../../world/map/MapManager.ts'
@@ -65,7 +66,8 @@ export const manifest: MapManifest = {
 
 export function buildRoad() {
     // Flat tangents on both sides of each intersection prevent a step at the seam.
-    return new SplineRoad(knots, 11, 1.6)
+    const ring = new SplineRoad(knots, 11, 1.6)
+    return Object.assign(ring, { routes: plans.map((plan) => makeRoute(ring, plan)) })
 }
 export type Road = ReturnType<typeof buildRoad>
 
@@ -105,7 +107,7 @@ export function strip(road: Road, a: number, b: number, h: number, k: number, da
         const u = 2 * i,
             v = (u + 2) % (count * 2)
         const q = road.centers[(i + 1) % count]
-        if (entrance((p.x + q.x) / 2, (p.z + q.z) / 2, 0.48)) continue
+        if (junction(road.routes, i, Math.sign(a + b)) || entrance((p.x + q.x) / 2, (p.z + q.z) / 2, 0.48)) continue
         if (!dash || i % 6 < 3) indices.push(u, u + 1, v, v, u + 1, v + 1)
     }
     return { vertices, indices: new Uint32Array(indices) }

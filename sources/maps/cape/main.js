@@ -1,3 +1,4 @@
+import { closestRoute, routeSpawn, routeArea, groundHeight, inBay } from './routes.ts'
 import { streets, district, parked, garden, townY } from './town.ts'
 import { createApp, reactive } from 'vue'
 import * as T from 'three/webgpu'
@@ -39,6 +40,13 @@ function minimap(road, points) {
     ctx.lineWidth = 9
     ctx.strokeStyle = '#ffeec6'
     ctx.stroke()
+    ctx.lineWidth = 7
+    ctx.strokeStyle = '#ffb573'
+    for (const route of road.routes) {
+        ctx.beginPath()
+        for (const p of route.centers) ctx.lineTo(p.x, p.z)
+        ctx.stroke()
+    }
     ctx.fillStyle = '#ffbf72'
     for (const [x, z, u, v] of streets) ctx.fillRect(x, z, u - x, v - z)
     ctx.fillStyle = '#418373'
@@ -118,7 +126,44 @@ async function start() {
     renderer.shadowMap.enabled = !mobile
     const road = buildRoad(),
         points = stations(road)
+    const option = (id) => {
+        const route = road.routes.find((r) => r.id === id)
+        return {
+            id,
+            label: route.name,
+            name: route.name,
+            note: route.note,
+            length: Math.round(route.length),
+            ...routeSpawn(route)
+        }
+    }
+    const branches = [
+        [
+            {
+                label: '钟楼广场',
+                name: '钟楼广场',
+                note: '绕行钟楼 · 探索海风街',
+                position: { x: -112, y: 5.45, z: 85 },
+                yaw: Math.PI / 2
+            },
+            {
+                label: '海边停车场',
+                name: '帆影港停车场',
+                note: '靠海一侧 · 停进白线内',
+                position: { x: -126, y: 5.45, z: 134 },
+                yaw: 0
+            },
+            option('garage')
+        ],
+        [option('beach')],
+        [option('beach'), option('tunnel')],
+        [option('ridge')],
+        [option('brook')]
+    ]
+    const departures = points.map((p, i) => [{ ...p, label: '环岛路' }, ...branches[i]])
     const state = reactive({
+        departures,
+        paths: {},
         overview: true,
         selected: 0,
         driver: false,
@@ -144,7 +189,7 @@ async function start() {
         respawns: { items: new Map(points.map((p) => [p.id, { ...p, name: p.id }])) },
         i18n: { language: 'zh-CN', t: (key) => points.find((p) => 'map.' + p.id === key)?.name ?? key },
         environment: dryEnvironment({
-            groundHeight: (p) => (district(p.x, p.z) ? townY : (road.heightAt(p) ?? 0)),
+            groundHeight: (p) => (district(p.x, p.z) ? townY : groundHeight(road, p)),
             resetBelow: 0
         })
     }
@@ -224,6 +269,21 @@ async function start() {
             const v = new T.Vector3().copy(position).project(atlas)
             return { left: (v.x + 1) * 50 + '%', top: (1 - v.y) * 50 + '%' }
         })
+        // Project the selected road over the overview, including the section under the mountain.
+        state.paths = Object.fromEntries(
+            road.routes.map((r) => [
+                r.id,
+                r.centers
+                    .map((p) => {
+                        const v = p.clone().project(atlas)
+                        return [
+                            (((v.x + 1) * innerWidth) / 2).toFixed(1),
+                            (((1 - v.y) * innerHeight) / 2).toFixed(1)
+                        ].join(',')
+                    })
+                    .join(' ')
+            ])
+        )
         renderer.setPixelRatio(Math.min(devicePixelRatio, pixelLimit(mobile, mobile), 1.6))
         renderer.setSize(innerWidth, innerHeight, false)
     }
@@ -234,11 +294,7 @@ async function start() {
             this.reset()
         },
         reset() {
-            const { position, yaw } = [
-                points[state.selected],
-                { position: { x: -112, y: 5.45, z: 85 }, yaw: Math.PI / 2 },
-                { position: { x: -126, y: 5.45, z: 134 }, yaw: 0 }
-            ][state.departure]
+            const { position, yaw } = departures[state.selected][state.departure]
             state.parked = false
             vehicle.moveTo(position, yaw)
             held.clear()
@@ -305,9 +361,15 @@ async function start() {
                     next = ticker.elapsed + 0.09
                     state.speed = Math.round(vehicle.xzSpeed * 3.6)
                     const { x, z } = vehicle.position
-                    const { index } = nearest(road, x, z)
-                    state.area = district(x, z) ?? points.findLast((p) => p.index <= index).name
-                    state.parked = parked(x, z, vehicle.xzSpeed, vehicle.renderPose.forward.z)
+                    const ring = nearest(road, x, z)
+                    const branch = closestRoute(road.routes, x, z)
+                    state.area =
+                        district(x, z) ??
+                        (branch.d < ring.d && branch.d < 14
+                            ? routeArea(branch.route, x, z)
+                            : points.findLast((p) => p.index <= ring.index).name)
+                    const f = vehicle.renderPose.forward
+                    state.parked = parked(x, z, vehicle.xzSpeed, f.z) ? '帆影港' : inBay(x, z, vehicle.xzSpeed, f.x)
                     game.map.draw(vehicle.renderPose)
                 }
             })
