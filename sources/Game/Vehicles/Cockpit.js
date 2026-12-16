@@ -1,3 +1,4 @@
+import { CockpitMap } from './CockpitMap.js'
 import * as THREE from 'three/webgpu'
 
 // The cockpit asset is in metres, facing -Z. The exterior uses 0.653 world units per metre.
@@ -5,12 +6,13 @@ const axis = new THREE.Vector3(0, 0.4, 0.917).normalize()
 
 export class Cockpit
 {
-    constructor(model)
+    constructor(model, game)
     {
         this.wheel = model.getObjectByName('steeringWheel')
         if(!this.wheel)
             throw new Error('Missing steering wheel')
 
+        this.trim = new Map()
         model.traverse(child =>
         {
             if(!child.isMesh)
@@ -19,6 +21,7 @@ export class Cockpit
             child.material = new THREE.MeshBasicMaterial({
                 map, color: map ? 0xffffff : 0x1b1c23, side: THREE.DoubleSide
             })
+            this.trim.set(child.material, child.material.color.clone())
         })
         this.root = new THREE.Group()
         this.root.scale.setScalar(0.653)
@@ -32,6 +35,21 @@ export class Cockpit
         this.console = this.screen(model, 640, 384, 0.374, 0.233)
         this.console.mesh.position.set(0, 0.906, -0.563)
         this.console.mesh.rotation.set(-0.137, -0.07, 0)
+        this.map = new CockpitMap(this.console)
+        this.addLighting(model)
+
+        // Narrow viewports crop the physical display. Reuse its canvas without another render.
+        this.inset = this.console.ctx.canvas
+        this.inset.className = 'cockpit-map'
+        this.inset.setAttribute('aria-hidden', 'true')
+        this.inset.hidden = true
+        game.domElement.append(this.inset)
+    }
+
+    set visible(visible)
+    {
+        this.root.visible = visible
+        this.inset.hidden = !visible
     }
 
     screen(model, width, height, w, h)
@@ -49,64 +67,49 @@ export class Cockpit
         return { mesh: display, texture, ctx: canvas.getContext('2d') }
     }
 
-    compass(heading)
+    addLighting(model)
     {
-        const degrees = (360 - Math.round(heading * 180 / Math.PI)) % 360
-        if(this.degrees === degrees) return
-        this.degrees = degrees
-        const { ctx, texture } = this.console
-        const gradient = ctx.createLinearGradient(0, 0, 640, 384)
-        gradient.addColorStop(0, '#101827')
-        gradient.addColorStop(1, '#22435b')
-        ctx.fillStyle = gradient
-        ctx.fillRect(0, 0, 640, 384)
-        ctx.lineWidth = 16
-        ctx.strokeStyle = '#0c1119'
-        ctx.strokeRect(0, 0, 640, 384)
-        ctx.fillStyle = '#a9f1ff'
-        ctx.font = 'bold 29px sans-serif'
-        ctx.fillText('SU7 Pro', 44, 68)
-        ctx.fillStyle = '#ffffff'
-        ctx.font = 'bold 90px sans-serif'
-        ctx.fillText(degrees + '°', 72, 224)
-        ctx.font = '26px sans-serif'
-        ctx.fillStyle = '#a8c8dd'
-        ctx.fillText('CHENG WORLD', 105, 332)
-
-        ctx.save()
-        ctx.translate(467, 197)
-        for(let i = 0; i < 48; i++)
+        // Follow the trim at the top of each door and around the instrument binnacle.
+        const left = [
+            [-0.785, 0.889, 0.06], [-0.785, 0.889, -0.38], [-0.777, 0.889, -0.56],
+            [-0.75, 0.89, -0.595], [-0.67, 0.89, -0.608], [-0.61, 0.89, -0.61],
+            [-0.573, 0.951, -0.643], [-0.523, 0.963, -0.646], [-0.275, 0.963, -0.646],
+            [-0.23, 0.95, -0.634], [-0.195, 0.89, -0.612], [-0.16, 0.89, -0.609]
+        ]
+        const right = [[0.16, 0.89, -0.61], [0.49, 0.89, -0.63], [0.68, 0.89, -0.61],
+            [0.75, 0.89, -0.595], [0.777, 0.889, -0.56], [0.785, 0.889, -0.38], [0.785, 0.889, 0.06]]
+        this.light = new THREE.MeshBasicMaterial({ color: 0x69ebff, transparent: true, depthWrite: false })
+        this.halo = new THREE.MeshBasicMaterial({
+            color: 0x686bff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+        })
+        for(const points of [ left, right ])
         {
-            ctx.fillStyle = i % 12 ? '#7597af' : '#ffffff'
-            ctx.fillRect(-2, -133, 4, i % 12 ? 9 : 18)
-            ctx.rotate(Math.PI / 24)
+            const path = new THREE.CatmullRomCurve3(points.map(v => new THREE.Vector3(...v)))
+            model.add(new THREE.Mesh(new THREE.TubeGeometry(path, 64, 0.003, 6), this.light))
+            model.add(new THREE.Mesh(new THREE.TubeGeometry(path, 64, 0.013, 6), this.halo))
         }
-        ctx.textAlign = 'center'
-        ctx.fillStyle = '#ffffff'
-        ctx.fillText('N', 0, -81)
-        ctx.rotate(degrees * Math.PI / 180)
-        ctx.beginPath()
-        ctx.moveTo(0, -64)
-        ctx.lineTo(42, 56)
-        ctx.lineTo(0, 33)
-        ctx.lineTo(-42, 56)
-        ctx.fillStyle = '#82efff'
-        ctx.fill()
-        ctx.restore()
-        texture.needsUpdate = true
     }
 
-    update(camera, heading, steering, speed)
+    update(game, camera, heading, steering, speed, inertia)
     {
         this.root.position.copy(camera.position)
         this.root.rotation.y = heading
+        this.root.translateZ(-0.032 * inertia)
         this.wheel.quaternion.setFromAxisAngle(axis, steering * 2.1)
+        this.map.update(game, heading)
+        const night = THREE.MathUtils.clamp(game.dayCycles.properties.electricField.value, 0, 1)
+        this.light.opacity = night
+        this.halo.opacity = night * 0.25
+        for(const [ material, dayColor ] of this.trim)
+            material.color.copy(dayColor).multiplyScalar(1 - night * 0.54)
+        this.console.mesh.material.color.setScalar(1 - night * 0.32)
 
-        this.compass(heading)
         const kmh = Math.round(speed * 3.6)
-        if(this.kmh === kmh)
+        const gear = kmh > 0 || game.player.accelerating > 0 ? 'D' : 'N'
+        if(this.kmh === kmh && this.gear === gear)
             return
         this.kmh = kmh
+        this.gear = gear
         const { ctx, texture } = this.cluster
         ctx.fillStyle = '#09121c'
         ctx.fillRect(0, 0, 768, 144)
@@ -117,7 +120,8 @@ export class Cockpit
         ctx.fillStyle = '#a0e6fa'
         ctx.font = 'bold 34px sans-serif'
         ctx.fillText('km/h', 546, 98)
-        ctx.fillText('SU7', 200, 98)
+        ctx.font = 'bold 48px sans-serif'
+        ctx.fillText(gear, 205, 96)
         ctx.fillRect(16, 130, Math.min(kmh / 160, 1) * 736, 5)
         texture.needsUpdate = true
     }
