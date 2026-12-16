@@ -290,7 +290,9 @@ export class DrivingView
             framing = THREE.MathUtils.smoothstep(progress, 0, 1)
             this.anchor.lerp(e.focus, 1 - THREE.MathUtils.smoothstep(progress, 0, 0.56))
             this.orbitYaw = this.yaw + e.turn * (1 - align)
-            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing)
+            // Clear low lamps beside the spawn before descending behind the car.
+            const lift = Math.sin(Math.PI * framing) ** 2
+            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing) + 0.37 * lift
             this.direction.setFromSphericalCoords(1, Math.PI / 2 - elevation, this.orbitYaw)
 
             // Interpolate the visible span at the target, compensating for the
