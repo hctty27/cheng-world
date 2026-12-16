@@ -203,3 +203,40 @@ test('a dry map below sea level does not apply water damping', t =>
     assert.equal(game.environment.groundHeight(body.translation()), -21)
     assert.equal(game.environment.water, null)
 })
+
+test('both track levels remain driveable across chunk boundaries at speed', async t => {
+    const { bindStatic, buildRoad, checkpoints, spawn, terrainTile, tileSize } = await import('../sources/maps/test-track/layout.js')
+    const { ChunkStream } = await import('../sources/world/chunks/ChunkStream.ts')
+    const road = buildRoad()
+    for (const [index, axis, end] of [[0,'x',92],[2,'z',48]]) {
+        const { game, car, player, tick } = fixture(t, vehicles[0])
+        // Remove the fixture floor so only generated geometry supports the vehicle.
+        const floor = game.physics.physicals.find(p => p.type === 'fixed')
+        game.physics.world.removeRigidBody(floor.body)
+        bindStatic(game, road)
+        const stream = new ChunkStream(tileSize,(x,z,detail) => {
+            const grid = terrainTile(x,z,detail)
+            return {grid, dispose: detail === 'near' ? bindStatic(game,grid) : () => {}}
+        })
+        const { position,yaw } = spawn(road,checkpoints[index])
+        car.moveTo(position,yaw)
+        stream.update(position.x,position.z)
+        tick(60,60)
+        player.accelerating = player.boosting = 1
+        let peak = 0, speed = 0
+        for (let i=0; i<650 && car.position[axis] < end; i++) {
+            const {x,z} = car.position
+            stream.update(x,z,car.forward.x * car.xzSpeed,car.forward.z * car.xzSpeed)
+            tick()
+            assert.ok(car.position.y > 0.25)
+            assert.ok(game.physics.world.bodies.len() <= 17)
+            peak = Math.max(peak,car.position.y)
+            speed = Math.max(speed,car.xzSpeed)
+        }
+        assert.ok(car.position[axis] >= end, 'crossing completed')
+        assert.ok(speed > 18)
+        assert.ok(index === 0 ? peak > 8 : peak < 3)
+        stream.dispose()
+        assert.equal(game.physics.world.bodies.len(),2)
+    }
+})

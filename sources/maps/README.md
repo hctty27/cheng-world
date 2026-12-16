@@ -18,3 +18,11 @@
 - `wheelSlip(ground, normalSlip)` 根据单个车轮的接触体返回 Rapier 摩擦参数。悬空或普通路面返回默认值。
 - `isSubmerged(position)` 控制刚体阻尼。`water` 控制水面显示。`resetBelow` 单独控制物体跌落重置，设置为 null 时不按高度重置。
 - 车辆显示对象由游戏创建。相机和换车逻辑读取 `game.visualVehicle`。旧世界保留同一实例的引用，地图无需再次创建车辆。
+
+## 山谷试车场
+
+运行 `npm run dev` 后访问 `/test-track.html`。它是独立的 Vite 入口，使用自己的 MapManager、GameEngine 和 Rapier 世界，无需更改默认首页或设置 VITE_MAP_ID。车辆使用 SU7 的物理配置和简化测试外观。按 WASD 或方向键驾驶，Shift 加速，空格刹车，R 回到当前测试点。手机提供触控按钮。
+
+测试道路采用常驻闭环曲面，顶点与索引同时用于绘制和碰撞。地形以 64 单位为区块，绘制 7×7 区块，近处 3×3 加载碰撞体，速度超过阈值后向行驶方向增加预加载。地形和植被在本地生成，不下载远程区块。路标、桥墩、植被仅作视觉参照。每次只运行一张地图。
+
+运行 `node --test tests/terrain-stream.test.js tests/parking.test.js` 可验证接缝、跨层查询、失败回滚和实际车辆通过上下层道路。
