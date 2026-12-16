@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { Game } from './Game.js'
 import { uniform, color, float, Fn, vec4, positionWorld, vec3, mix, max, If, frontFacing } from 'three/tsl'
 
 export class Lighting
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
         this.useDayCycles = true
         this.phi = 0.63

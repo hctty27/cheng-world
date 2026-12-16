@@ -535,16 +535,9 @@ export class PhysicsVehicle
             this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]])
             this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]])
 
-            // Ice slip
-            const groundObject = this.controller.wheelGroundObject(i)
-
-            if(groundObject && this.game.world.waterSurface)
-            {
-                const onIce = groundObject.parent() === this.game.world.waterSurface.ice.physical.body
-                const iceFriction = lerp(this.wheels.settings.frictionSlip, 0.04, this.game.world.waterSurface.iceRatio.value)
-
-                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : this.wheels.settings.frictionSlip)
-            }
+            const ground = this.controller.wheelGroundObject(i)
+            const slip = this.game.environment.wheelSlip(ground, this.wheels.settings.frictionSlip)
+            this.controller.setWheelFrictionSlip(i, slip)
         }
 
         // Suspension is tuned for 1/60 s per 1/30 s of world time.

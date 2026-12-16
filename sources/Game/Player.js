@@ -1,4 +1,3 @@
-import { Game } from './Game.js'
 import gsap from 'gsap'
 import { remapClamp, smallestAngle } from './utilities/maths.js'
 import * as THREE from 'three/webgpu'
@@ -10,9 +9,9 @@ export class Player
     static STATE_DEFAULT = 1
     static STATE_LOCKED = 2
 
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
         
         this.state = Player.STATE_DEFAULT
         this.accelerating = 0
@@ -115,7 +114,7 @@ export class Player
                 volume: 0,
                 onPlaying: (item) =>
                 {
-                    const defaultElevation = 1.08
+                    const defaultElevation = this.game.environment.groundHeight(this.game.physicalVehicle.position) + 1.08
                     const inAirEffect = remapClamp(Math.abs(this.game.physicalVehicle.position.y - defaultElevation), 0, 2, 1, 0)
                     const speedEffect = Math.min(1, this.game.physicalVehicle.xzSpeed * 0.1)
                     item.volume = inAirEffect * speedEffect * 0.25

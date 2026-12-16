@@ -36,6 +36,8 @@ import { InteractivePoints } from './InteractivePoints.js'
 import { Audio } from './Audio.js'
 import { ClosingManager } from './ClosingManager.js'
 import { RayCursor } from './RayCursor.js'
+import { VisualVehicle } from './World/VisualVehicle.js'
+import { dryEnvironment } from '../world/map/MapEnvironment.ts'
 import { Water } from './Water.js'
 import { Reveal } from './Reveal.js'
 import { KonamiCode } from './KonamiCode.js'
@@ -106,23 +108,24 @@ export class Game
         const compressed = !!import.meta.env.VITE_COMPRESSED
         this.mapManager = createMapManager()
         const map = this.mapManager.select(import.meta.env.VITE_MAP_ID || undefined)
+        this.environment = map.createEnvironment?.(this) ?? dryEnvironment()
         const assets = this.mapManager.resources(sharedResources(compressed), compressed)
         this.resources = await this.resourcesLoader.load(assets.intro)
         this.vehicles = new VehicleManager(this, compressed)
         this.options = new Options()
         this.respawns = map.createRespawns(this.resources, import.meta.env.VITE_PLAYER_SPAWN || map.manifest.defaultSpawn)
         this.mapManager.validateSpawns(this.respawns)
-        this.view = new View()
+        this.view = new View(this)
         this.rendering.setPostprocessing()
         this.rendering.start()
         this.reveal = new Reveal()
         this.noises = new Noises()
-        this.weather = new Weather()
-        this.wind = new Wind()
+        this.weather = new Weather(this)
+        this.wind = new Wind(this)
         this.tracks = new Tracks()
-        this.lighting = new Lighting()
-        this.fog = new Fog()
-        this.water = new Water()
+        this.lighting = new Lighting(this)
+        this.fog = new Fog(this)
+        this.water = this.environment.water ? new Water(this, this.environment.water) : null
         this.materials = new Materials()
         this.objects = new Objects()
         this.explosions = new Explosions()
@@ -146,7 +149,7 @@ export class Game
         this.wireframe = new PhysicsWireframe()
         this.physicalVehicle = new PhysicsVehicle(this)
         this.zones = new Zones()
-        this.player = new Player()
+        this.player = new Player(this)
         this.closingManager = new ClosingManager()
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()
@@ -164,6 +167,7 @@ export class Game
         this.title = new Title()
         // this.monitoring = new Monitoring()
         this.physicalVehicle.fitVehicle(this.vehicles.current.fit)
+        this.visualVehicle = new VisualVehicle(this, vehicle.clone(), this.vehicles.current)
         this.mapManager.mount(this.world, vehicle)
         this.overlay = new Overlay()
 

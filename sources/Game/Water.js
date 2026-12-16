@@ -1,14 +1,15 @@
 import { uniform } from 'three/tsl'
-import { Game } from './Game.js'
 
 export class Water
 {
-    constructor()
-    {
-        this.game = Game.getInstance()
+    get surfaceElevation() { return this.settings.surfaceElevation }
+    get depthElevation() { return this.settings.depthElevation }
 
-        this.surfaceElevation = -0.3
-        this.depthElevation = -1.5
+    constructor(game, water)
+    {
+        this.game = game
+
+        this.settings = water
 
         this.surfaceElevationUniform = uniform(this.surfaceElevation)
         this.surfaceThicknessUniform = uniform(0.013)

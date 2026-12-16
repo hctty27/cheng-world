@@ -1,3 +1,4 @@
+import { classicEnvironment } from './environment.ts'
 import { World } from '../../Game/World/World.js'
 import { Terrain } from '../../Game/Terrain.js'
 import { Respawns } from '../../Game/Respawns.js'
@@ -7,6 +8,11 @@ import { classicResources } from './resources.js'
 export const classic = {
     manifest: classicManifest,
     resources: classicResources,
+
+    createEnvironment(game)
+    {
+        return classicEnvironment(() => game.world?.waterSurface)
+    },
 
     createRespawns(resources, defaultName)
     {
@@ -23,9 +29,9 @@ export const classic = {
         return new Terrain(game, classicManifest.bounds.width, classicManifest.subdivisions)
     },
 
-    mount(world, vehicle)
+    mount(world)
     {
-        world.step(1, vehicle)
+        world.step(1)
     },
 
     reset(world)

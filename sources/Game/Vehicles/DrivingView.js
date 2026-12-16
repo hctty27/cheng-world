@@ -145,7 +145,7 @@ export class DrivingView
     {
         const { game } = this
         const { camera, cinematic } = view
-        const car = game.world?.visualVehicle
+        const car = game.visualVehicle
         const active = Boolean(enabled && this.mode !== 'overhead' && car && game.reveal?.step >= 1 &&
             !cinematic.active && cinematic.progress === 0)
         const driver = active && this.mode === 'driver'

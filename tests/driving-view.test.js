@@ -32,7 +32,7 @@ function fixture(t)
         i18n: { t: k => k, bind() {}, events: { on() {} } },
         vehicles: { current: su7 },
         ticker: { delta: 1 / 60 }, reveal: { step: 1 },
-        world: { visualVehicle: { parts: { chassis }, wheels: { steering: 0 } } },
+        visualVehicle: { parts: { chassis }, wheels: { steering: 0 } },
         physicalVehicle: {
             renderPose: { forward: new Vector3(1, 0, 0), position: new Vector3(0, 1, 0) },
             chassis: { physical: { body: {} } }
@@ -188,8 +188,8 @@ test('Dashboard uses world coordinates, throttles draws, and refreshes stationar
     })
     const map = new CockpitMap({ ctx, texture: {} })
     const game = {
-        map: { textureUrl: 'day', worldToMap: p => ({ x: p.x / 192 + 0.5, y: p.z / 192 + 0.5 }) },
-        physicalVehicle: { position: { x: 12, z: -8 } }, terrain: { size: 192 },
+        map: { manifest: { bounds: { width: 192, depth: 192 } }, textureUrl: 'day', worldToMap: p => ({ x: p.x / 192 + 0.5, y: p.z / 192 + 0.5 }) },
+        physicalVehicle: { position: { x: 12, z: -8 } },
         ticker: { elapsed: 1 }, i18n: { language: 'en' }, respawns: { items: new Map() }
     }
     map.update(game, 0)
@@ -206,4 +206,11 @@ test('Dashboard uses world coordinates, throttles draws, and refreshes stationar
     game.physicalVehicle.position.x++
     map.update(game, 0)
     assert.equal(draws[2][1], -1090)
+
+    game.map.manifest.bounds = { width: 400, depth: 200 }
+    game.map.worldToMap = () => ({ x: 0.25, y: 0.75 })
+    game.ticker.elapsed = 5
+    game.physicalVehicle.position.x++
+    map.update(game, 0)
+    assert.deepEqual(draws[3].slice(1), [-1000, -1500, 4000, 2000])
 })

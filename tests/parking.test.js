@@ -1,3 +1,5 @@
+import { dryEnvironment } from '../sources/world/map/MapEnvironment.ts'
+import { classicEnvironment } from '../sources/maps/classic/environment.ts'
 import { GameEngine } from '../sources/engine/core/GameEngine.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,7 +29,7 @@ function fixture(t, model)
     const ticker = { events: new Events(), elapsed: 0 }
     const player = { steering: 0, braking: 0, boosting: 0, accelerating: 0, suspensions: Array(4).fill('low') }
     const game = {
-        RAPIER, ticker, player, debug: { active: false }, world: {}, water: { surfaceElevation: -1 },
+        RAPIER, ticker, player, debug: { active: false }, environment: classicEnvironment(() => undefined),
         objects: { add: (_, desc) => ({ physical: game.physics.getPhysical(desc) }) }
     }
     const engine = new GameEngine(ticker)
@@ -162,4 +164,42 @@ test('Coasting to a stop remains stable when time slows down and resumes', t =>
             assert.ok(Math.abs(car.yRotation - heading) < 0.0001)
         }
     }
+})
+
+test('Rapier wheels sample live ice and recover normal grip on dry ground', t =>
+{
+    const { car, tick, game } = fixture(t, vehicles[0])
+    const ground = car.controller.wheelGroundObject(0)
+    assert.ok(ground)
+    const surface = { ice: { physical: { body: ground.parent() } }, iceRatio: { value: 0.5 } }
+    game.environment = classicEnvironment(() => surface)
+    const normal = car.wheels.settings.frictionSlip
+    const check = expected =>
+    {
+        tick()
+        for(let i = 0; i < 4; i++)
+            assert.ok(Math.abs(car.controller.wheelFrictionSlip(i) - expected) < 1e-6)
+    }
+    check((normal + 0.04) / 2)
+    surface.iceRatio.value = 1
+    check(0.04)
+    surface.ice.physical.body = car.chassis.physical.body
+    check(normal)
+    game.environment = dryEnvironment()
+    check(normal)
+})
+
+test('a dry map below sea level does not apply water damping', t =>
+{
+    const { game, car } = fixture(t, vehicles[0])
+    const body = car.chassis.physical.body
+    body.setTranslation({ x: 0, y: -20, z: 0 }, true)
+    game.physics.stepWorld()
+    assert.equal(body.linearDamping(), 1)
+    game.environment = dryEnvironment({ groundHeight: () => -21 })
+    game.physics.stepWorld()
+    assert.ok(Math.abs(body.linearDamping() - car.chassis.physical.linearDamping) < 1e-6)
+    assert.ok(Math.abs(body.angularDamping() - car.chassis.physical.angularDamping) < 1e-6)
+    assert.equal(game.environment.groundHeight(body.translation()), -21)
+    assert.equal(game.environment.water, null)
 })

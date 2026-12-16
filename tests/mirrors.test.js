@@ -25,7 +25,7 @@ function fixture()
     const game = {
         scene: {}, ticker: { elapsed: 0 }, quality: { level: 0 }, rendering: { renderer },
         physicalVehicle: { renderPose: { position: new Vector3(4, 1, 8) } },
-        world: { visualVehicle: { parts: { chassis } } }
+        visualVehicle: { parts: { chassis } }
     }
     function render()
     {
@@ -82,7 +82,7 @@ test('A failed mirror render restores the cockpit, exterior and active framebuff
     assert.throws(render, /render failed/)
     assert.equal(renderer.target, 'main')
     assert.equal(driving.cockpit.root.visible, true)
-    assert.equal(game.world.visualVehicle.parts.chassis.visible, false)
+    assert.equal(game.visualVehicle.parts.chassis.visible, false)
 })
 
 test('The cabin mirror stays in frame on portrait and landscape screens', () =>

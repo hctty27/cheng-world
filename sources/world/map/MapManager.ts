@@ -1,3 +1,4 @@
+import type { MapEnvironment } from './MapEnvironment.ts'
 import { createMapProjection, type MapBounds } from './MapProjection.ts'
 
 export interface MapManifest {
@@ -23,7 +24,8 @@ interface Resources {
     world: readonly Resource[]
 }
 
-export interface MapAdapter<World, Vehicle> {
+export interface MapAdapter<World, Vehicle, Game = unknown> {
+    createEnvironment?(game: Game): MapEnvironment
     readonly manifest: MapManifest
     resources(compressed: boolean): Resources
     mount(world: World, vehicle: Vehicle): void

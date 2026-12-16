@@ -28,7 +28,7 @@ function fixture(t, saved)
             load: async () => ({ vehicle: { scene } })
         },
         physicalVehicle: { fitVehicle: fit => calls.push(fit) },
-        world: { visualVehicle: { replace: model => calls.push(model) } }
+        visualVehicle: { replace: model => calls.push(model) }
     }
     return { game, calls, scene, storage, manager: new VehicleManager(game, true) }
 }
