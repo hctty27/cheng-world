@@ -86,8 +86,7 @@ export class Game
         this.i18n = new I18n()
         this.scene = new THREE.Scene()
         this.debug = new Debug()
-        this.resourcesLoader = new ResourcesLoader()
-        this.quality = new Quality()
+        this.quality = new Quality(this)
         this.server = new Server()
         this.ticker = new Ticker()
         this.engine = new GameEngine(this.ticker)
@@ -98,12 +97,18 @@ export class Game
         this.audio = new Audio()
         this.notifications = new Notifications()
         this.rayCursor = new RayCursor()
-        this.viewport = new Viewport(this.domElement)
+        this.viewport = new Viewport(this.domElement, this.quality)
         this.modals = new Modals()
         // Mount navigation and settings before Menu and Tabs discover their elements.
         this.options = this.engine.mount('ui', context => new Options(this, context))
         this.menu = new Menu()
         this.rendering = this.engine.mount('rendering', context => new Rendering(this, context))
+        this.resourcesLoader = this.engine.mount('resources', ({ onDispose }) =>
+        {
+            const loader = new ResourcesLoader(this)
+            onDispose(() => loader.dispose())
+            return loader
+        })
         await this.rendering.setRenderer()
         await this.engine.loop.start(this.rendering.renderer)
 
@@ -211,4 +216,3 @@ export class Game
         })
     }
 }
-

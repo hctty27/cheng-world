@@ -2,13 +2,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import * as THREE from 'three/webgpu'
-import { Game } from './Game.js'
+import { releaseAssets } from '../engine/resources/releaseAssets.js'
 
 export class ResourcesLoader
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
+        this.pending = new Map()
+        this.disposed = false
         this.loaders = new Map()
         this.cache = new Map()
     }
@@ -52,73 +54,53 @@ export class ResourcesLoader
         return loader
     }
 
-    load(_files, _progressCallback = null)
+    async getResource([, url, type, configure])
     {
-        return new Promise((resolve, reject) =>
+        if(this.disposed) throw new Error('Resource loader disposed')
+        if(this.cache.has(url)) return this.cache.get(url)
+        if(this.pending.has(url)) return this.pending.get(url)
+
+        const loader = this.getLoader(type)
+        if(!loader) throw new Error('Unknown resource type ' + type)
+        const request = loader.loadAsync(url).then(resource =>
         {
-            let toLoad = _files.length
-            const loadedResources = {}
-
-            // Progress
-            const progress = () =>
+            try
             {
-                toLoad--
-
-                if(typeof _progressCallback === 'function')
-                    _progressCallback(toLoad, _files.length)
-                
-                if(toLoad === 0)
-                    resolve(loadedResources)
+                if(this.disposed) throw new Error('Resource loader disposed')
+                configure?.(resource)
+                this.cache.set(url, resource)
+                return resource
             }
-
-            // Save
-            const save = (_file, _resource) =>
+            catch(error)
             {
-                // Apply modifier
-                if(typeof _file[3] !== 'undefined')
-                    _file[3](_resource)
-                    
-                // Save in resources object
-                loadedResources[_file[0]] = _resource
-
-                // Save in cache
-                this.cache.set(_file[1], _resource)
+                releaseAssets([resource])
+                throw error
             }
+        }).finally(() => this.pending.delete(url))
+        this.pending.set(url, request)
+        return request
+    }
 
-            // Error
-            const error = (_file) =>
-            {
-                console.log(`Resources > Couldn't load file ${_file[1]}`)
-                reject(_file[1])
-            }
+    async load(files, progress = null)
+    {
+        let remaining = files.length
+        const entries = await Promise.all(files.map(async file =>
+        {
+            const resource = await this.getResource(file)
+            remaining--
+            progress?.(remaining, files.length)
+            return [file[0], resource]
+        }))
+        return Object.fromEntries(entries)
+    }
 
-            // Each file
-            for(const _file of _files)
-            {
-                // In cache
-                if(this.cache.has(_file[1]))
-                {
-                    // Save cached file directly in resources object
-                    loadedResources[_file[0]] = this.cache.get(_file[1])
-
-                    progress()
-                }
-
-                // Not in cache
-                else
-                {
-                    const loader = this.getLoader(_file[2])
-                    loader.load(
-                        _file[1],
-                        resource => {
-                            save(_file, resource)
-                            progress()
-                        },
-                        undefined,
-                        error
-                    )
-                }
-            }
-        })
+    dispose()
+    {
+        if(this.disposed) return
+        this.disposed = true
+        releaseAssets(this.cache.values())
+        this.cache.clear()
+        for(const loader of this.loaders.values()) loader?.dispose?.()
+        this.loaders.clear()
     }
 }

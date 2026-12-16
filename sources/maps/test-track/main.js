@@ -1,3 +1,4 @@
+import { mobileDevice, monitor, pixelLimit } from '../../engine/core/Performance.ts'
 import { createApp } from 'vue'
 import { createPinia, disposePinia } from 'pinia'
 import { useTelemetry } from '../../ui/store.ts'
@@ -124,14 +125,17 @@ async function start() {
     engine.mount('track', ({loop,onDispose}) => {
         onDispose(() => controller.abort())
         onDispose(bindStatic(game, road))
-        onDispose(() => stream.dispose())
         const model = buildScene(scene,road)
         onDispose(model.dispose)
+        onDispose(() => stream.dispose())
+        const stats = monitor(renderer, () => stream.count + ' tiles · ' + game.physics.world.bodies.len() + ' bodies')
+        onDispose(() => stats?.dispose())
         manager.mount(scene,vehicle)
+        const mobile = mobileDevice(navigator.userAgent, navigator.maxTouchPoints)
         const resize = () => {
             camera.aspect = innerWidth / innerHeight
             camera.updateProjectionMatrix()
-            renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+            renderer.setPixelRatio(Math.min(devicePixelRatio, pixelLimit(mobile, mobile), 1.6))
             renderer.setSize(innerWidth,innerHeight,false)
         }
         resize()
@@ -161,6 +165,7 @@ async function start() {
             target.copy(pose.position).addScaledVector(forward,5)
             camera.lookAt(target)
             renderer.render(scene,camera)
+            stats?.update()
             if (ticker.elapsed >= next) {
                 next = ticker.elapsed + 0.09
                 input.hud.$patch({

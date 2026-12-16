@@ -1,3 +1,4 @@
+import { releaseAssets } from '../../engine/resources/releaseAssets.js'
 import * as T from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { ChunkStream } from '../../world/chunks/ChunkStream.ts'
@@ -27,23 +28,22 @@ function instances(parent, shape, material, transforms) {
 const paint = color => new T.MeshStandardMaterial({ color, roughness: 0.8 })
 const box = () => new T.BoxGeometry()
 
-function release(root) {
-    const resources = new Set()
-    root.traverse(obj => {
-        if (obj.isInstancedMesh) obj.dispose()
-        if (obj.geometry) resources.add(obj.geometry)
-        if (obj.material) resources.add(obj.material)
-    })
-    resources.forEach(item => item.dispose())
+function release(root, shared) {
+    releaseAssets([root], shared)
     root.removeFromParent()
 }
 
 export function makeStream(game, scene) {
-    return new ChunkStream(tileSize, (i, j, detail) => {
+    // The stream owns the common meshes' resources, each tile owns only its
+    // terrain buffer and instance transforms.
+    const ground = paint(0x99b983), canopy = paint(0x287363), bark = paint(0x775a42)
+    const close = new T.ConeGeometry(1,1,8), distant = new T.ConeGeometry(1,1,4), trunk = box()
+    const shared = new Set([ground, canopy, bark, close, distant, trunk])
+    const stream = new ChunkStream(tileSize, (i, j, detail) => {
         const near = detail === 'near'
         const grid = terrainTile(i,j,detail)
         const group = new T.Group()
-        group.add(meshOf(grid, paint(0x99b983)))
+        group.add(meshOf(grid, ground))
         const trees = [], trunks = []
         // Fixed seed per tile keeps trees stationary during detail changes.
         let seed = (i * 73856093 ^ j * 19349663) >>> 0
@@ -59,12 +59,27 @@ export function makeStream(game, scene) {
             trees.push([x,y+h*0.53,z,h*0.24,h,h*0.24])
             if (near) trunks.push([x,y+h*0.12,z,0.4,h*0.24,0.4])
         }
-        if (trees.length) instances(group, new T.ConeGeometry(1,1,near ? 8 : 4),paint(0x287363),trees)
-        if (trunks.length) instances(group, box(),paint(0x775a42),trunks)
-        const remove = near ? bindStatic(game, grid) : null
-        scene.add(group)
-        return { grid, dispose() { remove?.(); release(group) } }
+        if (trees.length) instances(group, near ? close : distant,canopy,trees)
+        if (trunks.length) instances(group, trunk,bark,trunks)
+        try {
+            const remove = near ? bindStatic(game, grid) : null
+            scene.add(group)
+            return { grid, dispose() { remove?.(); release(group,shared) } }
+        } catch (error) {
+            release(group,shared)
+            throw error
+        }
     })
+    return {
+        get count() { return stream.count },
+        update: stream.update.bind(stream),
+        at: stream.at.bind(stream),
+        dispose() {
+            stream.dispose()
+            shared.forEach(resource => resource.dispose())
+            shared.clear()
+        }
+    }
 }
 
 export function buildScene(scene, road) {
