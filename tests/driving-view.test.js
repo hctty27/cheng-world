@@ -249,25 +249,65 @@ test('saved SU7 driver warms before start, other views skip warmup', async t =>
     assert.equal(warm.mock.callCount(), 1)
 })
 
-test('entry keeps the car visible until the fade and cancels on preference change', t =>
+test('SU7 entry orbits from the actual camera to the seat without jumping through the glass', t =>
 {
-    const { driving, update, chassis } = fixture(t)
-    let removed = 0
-    const veil = { style: {}, remove() { removed++ } }
+    const { driving, game, view, update, chassis } = fixture(t)
+    game.view = view
+    let time = 0
+    t.mock.method(performance, 'now', () => time)
+    const camera = view.camera
+    camera.position.set(12, 14, 12)
+    camera.lookAt(game.physicalVehicle.renderPose.position)
+    const start = camera.position.clone()
+    const direction = camera.quaternion.clone()
+    const root = new Group()
     driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
-        root: new Group(), inset: {}, update() {}, rearViewMirror: { render() {} }
+        root, inset: {}, update() {}, rearViewMirror: { render() {} }
     })
     driving.set('driver')
-    driving.entry = { start: performance.now(), veil }
+    driving.beginEntry()
     update()
-    assert.ok(chassis.visible && !driving.cockpit.root.visible)
-    driving.entry.start -= 550
+    assert.ok(camera.position.distanceTo(start) < 1e-6)
+    assert.ok(camera.quaternion.angleTo(direction) < 1e-6)
+    assert.ok(chassis.visible && !root.visible)
+    let last = Infinity
+    let crossed = false
+    for(time = 10; time < 1550; time += 10)
+    {
+        const previous = camera.position.clone()
+        const fov = camera.fov
+        update()
+        const entry = driving.entry
+        assert.ok(entry.radius < last)
+        last = entry.radius
+        assert.ok(Math.abs(camera.fov - fov) < 1)
+        if(crossed)
+        {
+            assert.ok(root.visible && !chassis.visible)
+            assert.ok(camera.position.distanceTo(previous) < 0.2)
+        }
+        if(entry.radius < 1.85) crossed = entry.inside = true
+    }
+    assert.ok(crossed)
     update()
-    assert.ok(!chassis.visible && driving.cockpit.root.visible)
+    assert.equal(driving.entry, null)
+    const seat = camera.position.clone()
+    update()
+    assert.ok(camera.position.distanceTo(seat) < 1e-6)
+})
+
+test('entry cancellation removes the glass overlay and respects reduced motion', t =>
+{
+    const { driving, game, view, update, chassis } = fixture(t)
+    game.view = view
+    driving.cockpit = { root: { visible: false } }
+    driving.set('driver')
+    driving.beginEntry()
+    let removed = false
+    driving.entry.layer = { remove() { removed = true } }
     driving.set('overhead')
     update()
-    assert.equal(removed, 1)
-    assert.ok(chassis.visible)
+    assert.ok(removed && chassis.visible)
     driving.set('driver')
     driving.reducedMotion = { matches: true }
     driving.beginEntry()
