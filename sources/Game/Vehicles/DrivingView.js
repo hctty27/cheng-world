@@ -183,7 +183,8 @@ export class DrivingView
 
     beginEntry()
     {
-        if(!this.wantsCabin() || !this.cockpit || this.reducedMotion?.matches) return
+        const chase = this.mode === 'chase'
+        if(this.reducedMotion?.matches || (!chase && (!this.wantsCabin() || !this.cockpit))) return
         const { camera } = this.game.view
         const { position, forward } = this.game.physicalVehicle.renderPose
         const distance = camera.position.distanceTo(position)
@@ -192,7 +193,7 @@ export class DrivingView
         const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
         const angle = rotation.y - Math.atan2(-forward.x, -forward.z)
         this.entry = {
-            distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
+            chase, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
             turn: Math.atan2(Math.sin(angle), Math.cos(angle)),
             elapsed: 0, last: performance.now(), eye: new THREE.Vector3()
         }
@@ -206,13 +207,15 @@ export class DrivingView
         // Keep a slow first frame from skipping the entire approach.
         entry.elapsed += clamp(now - entry.last, 0, 80)
         entry.last = now
-        const p = entry.elapsed / 1550
-        if(!active || !this.wantsCabin() || p >= 1 || this.reducedMotion?.matches)
+        const p = entry.elapsed / (entry.chase ? 1250 : 1550)
+        const valid = entry.chase ? this.mode === 'chase' : this.wantsCabin()
+        if(!active || !valid || p >= 1 || this.reducedMotion?.matches)
         {
             entry.layer?.remove()
             this.entry = null
             return 1
         }
+        if(entry.chase) return p
         entry.radius = entry.distance * (1 - THREE.MathUtils.smoothstep(p, 0, 1)) ** 1.55
         if(entry.layer)
         {
@@ -233,7 +236,7 @@ export class DrivingView
     captureEntry()
     {
         const e = this.entry
-        if(!e || e.inside || e.radius > 1.85 || !e.radius) return
+        if(!e || e.chase || e.inside || e.radius > 1.85 || !e.radius) return
         e.inside = true
         const canvas = this.game.canvasElement
         const layer = document.createElement('canvas')
@@ -270,7 +273,7 @@ export class DrivingView
         return this.mode === 'driver' && this.game.vehicles.current === su7
     }
 
-    follow(camera, body, dt, entering)
+    follow(camera, body, dt, entering, progress)
     {
         const { RAPIER, physics } = this.game
         this.anchor.copy(camera.position)
@@ -278,7 +281,25 @@ export class DrivingView
         const distance = 5.6 + Math.max(0, 1 - camera.aspect) * 2
         this.direction.copy(this.forward).multiplyScalar(-distance)
         this.direction.y = 2.55
-        const length = this.direction.length()
+        let length = this.direction.length()
+        let framing = 1
+        if(this.entry?.chase)
+        {
+            const e = this.entry
+            const align = THREE.MathUtils.smoothstep(progress, 0, 0.92)
+            framing = THREE.MathUtils.smoothstep(progress, 0, 1)
+            this.anchor.lerp(e.focus, 1 - THREE.MathUtils.smoothstep(progress, 0, 0.56))
+            this.orbitYaw = this.yaw + e.turn * (1 - align)
+            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing)
+            this.direction.setFromSphericalCoords(1, Math.PI / 2 - elevation, this.orbitYaw)
+
+            // Interpolate the visible span at the target, compensating for the
+            // widening lens so the car grows steadily even on portrait screens.
+            const tangent = fov => Math.tan(THREE.MathUtils.degToRad(fov / 2))
+            const start = e.distance * tangent(e.fov)
+            const end = length * tangent(this.chaseFov)
+            length = start * (end / start) ** framing / tangent(camera.fov)
+        }
         const ray = new RAPIER.Ray(this.anchor, this.direction.normalize())
         const hit = physics.world.castRay(ray, length, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
             undefined, undefined, body.chassis.physical.body)
@@ -287,7 +308,8 @@ export class DrivingView
         this.distance = entering ? limit : Math.min(limit, damp(this.distance, length, 5, dt))
         camera.position.copy(this.anchor).addScaledVector(this.direction, this.distance)
         camera.position.y += Math.max(0, 3.5 - this.distance) * 0.8
-        return Math.atan2(this.anchor.y - camera.position.y, this.distance * distance / length) + 0.105
+        const horizontal = Math.hypot(this.direction.x, this.direction.z) * this.distance
+        return Math.atan2(this.anchor.y - camera.position.y, horizontal) + 0.105 * framing
     }
 
     updateInertia(speed, dt, reset)
@@ -346,7 +368,10 @@ export class DrivingView
 
         const baseFov = driver ? 64 : 56
         const fov = active ? baseFov + clamp((1.35 - camera.aspect) * 20, 0, 22) : view.defaultCamera.fov
-        const lens = this.entry ? THREE.MathUtils.lerp(this.entry.fov, fov, THREE.MathUtils.smoothstep(progress, 0.32, 1)) : fov
+        const chaseEntry = this.entry?.chase
+        if(chaseEntry) this.chaseFov = fov
+        const lens = this.entry ? THREE.MathUtils.lerp(this.entry.fov, fov,
+            THREE.MathUtils.smoothstep(progress, chaseEntry ? 0 : 0.32, 1)) : fov
         if(camera.fov !== lens || active !== this.active)
         {
             camera.fov = lens
@@ -387,7 +412,7 @@ export class DrivingView
         }
         else
         {
-            pitch = this.follow(camera, body, dt, entering)
+            pitch = this.follow(camera, body, dt, entering, progress)
         }
 
         const { pointer, gamepad, filters } = game.inputs
@@ -401,7 +426,13 @@ export class DrivingView
         }
 
         camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
-        if(this.entry)
+        if(chaseEntry)
+        {
+            const blend = THREE.MathUtils.smoothstep(progress, 0, 1)
+            camera.rotation.set(pitch + this.inertia * 0.026 * blend,
+                this.orbitYaw + this.look * blend, this.entry.roll * (1 - blend), 'YXZ')
+        }
+        else if(this.entry)
         {
             this.approachSeat(camera, progress)
             if(progress > 0.32 && !this.entry.refreshed)
