@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Group, PerspectiveCamera, Vector3 } from 'three/webgpu'
 import { DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
-import { guidePoint, reverseEngaged, parkingVisible, ReverseView } from '../sources/Game/Vehicles/ReverseView.js'
+import { reverseEngaged, parkingVisible, ReverseView } from '../sources/Game/Vehicles/ReverseView.js'
 import { Cockpit } from '../sources/Game/Vehicles/Cockpit.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
 import { su7, classic } from '../sources/data/vehicles.js'
@@ -175,16 +175,6 @@ test('Parking holds through brief stops and slow manoeuvres only', () =>
     assert.equal(parkingVisible(true, false, 0, 3), false)
     assert.equal(parkingVisible(true, false, 2, 9), true)
     assert.equal(parkingVisible(true, false, 10 / 3.6, 0), false)
-})
-
-test('Parking guides converge in perspective and bend with steering', () =>
-{
-    const point = (z, side, curvature = 0) => guidePoint(z, side, curvature, 0.63, 310)
-    const left = point(1, -1), right = point(1, 1), far = point(3.8, 1)
-    assert.equal(left[0], -right[0])
-    assert.ok(far[0] < right[0] && far[1] < right[1])
-    assert.ok(point(3, 0, -0.2)[0] < 0)
-    assert.ok(point(3, 0, 0.2)[0] > 0)
 })
 
 test('Longitudinal camera motion is bounded, resettable, and respects reduced motion', t =>

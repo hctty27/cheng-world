@@ -1,6 +1,5 @@
 import { renderOutput, texture } from 'three/tsl'
 import * as THREE from 'three/webgpu'
-import { clearances, warningBand } from './ParkingRadar.js'
 
 // Holding reverse while still moving forward applies the brakes first.
 // Keep the camera on during a backwards coast, without triggering it on a collision.
@@ -19,20 +18,6 @@ export function parkingVisible(previous, reverse, speed, idleSeconds)
 const pitch = 0.48
 const height = 0.88
 
-// Bicycle-model guide projected onto level ground. X is positive on the car's right.
-// The rear image is mirrored, so a right turn curves to the right on the display.
-export function guidePoint(distance, side, curvature, halfWidth, focalLength)
-{
-    const angle = curvature * distance
-    const x = Math.abs(curvature) < 0.0001 ? 0 : (1 - Math.cos(angle)) / curvature
-    const z = Math.abs(curvature) < 0.0001 ? distance : Math.sin(angle) / curvature
-    const lateral = x + side * halfWidth * Math.cos(angle)
-    const depth = z - side * halfWidth * Math.sin(angle)
-    const scale = focalLength / (depth * Math.cos(pitch) + height * Math.sin(pitch))
-    return [ lateral * scale, (height * Math.cos(pitch) - depth * Math.sin(pitch)) * scale ]
-}
-
-const colors = ['#526072', '#55faba', '#ffce54', '#ff585e']
 const fov = 76
 
 // Keep a single readback in flight per camera. Both widths align to WebGPU's
@@ -64,11 +49,13 @@ class Feed
         this.context.putImageData(new ImageData(pixels, width, height), 0, 0)
     }
 
-    draw(ctx, x, y, flipY, mirror = false)
+    draw(ctx, x, y, flipY, mirror = false, scale = 1)
     {
         const { width, height } = this.canvas
         ctx.save()
-        ctx.translate(x + (mirror ? width : 0), y + (flipY ? height : 0))
+        ctx.translate(x, y)
+        ctx.scale(scale, scale)
+        ctx.translate(mirror ? width : 0, flipY ? height : 0)
         ctx.scale(mirror ? -1 : 1, flipY ? -1 : 1)
         ctx.drawImage(this.canvas, 0, 0)
         ctx.restore()
@@ -111,8 +98,7 @@ export class ReverseView
     {
         this.visible = visible
         this.generation++
-        this.nextFrame = this.nextTone = 0
-        this.band = 0
+        this.nextFrame = 0
         this.failed = false
         this.ready = false
         this.zoom(false)
@@ -121,7 +107,7 @@ export class ReverseView
     update(driving)
     {
         const { game } = this
-        const { ticker, world, vehicles, physicalVehicle, viewport, inputs } = game
+        const { ticker, vehicles, physicalVehicle, viewport, inputs } = game
         const playing = inputs.filters.has('wandering') || inputs.filters.has('racing')
         if(!playing || ticker.elapsed < this.nextFrame) return
         const low = game.quality.level === 1
@@ -133,16 +119,6 @@ export class ReverseView
             this.floating = floating
             this.zoom(this.expanded)
         }
-        const distances = clearances(game, driving.forward, driving.right)
-        const nearest = Math.min(...distances)
-        const band = warningBand(nearest)
-        if(band && (band !== this.band || ticker.elapsed >= this.nextTone))
-        {
-            game.audio.parkingTone(band === 3)
-            this.nextTone = ticker.elapsed + [0, 0.82, 0.4, 0.2][band]
-        }
-        this.band = band
-
         const { fit } = vehicles.current
         const pose = physicalVehicle.renderPose
         const rear = this.rear.camera
@@ -169,7 +145,7 @@ export class ReverseView
             this.ready = false
             this.generation++
         }
-        this.draw({ distances, nearest, band, fit, cockpit, low, steering: world.visualVehicle.wheels.steering })
+        this.draw(cockpit, low)
         if(this.failed || this.pending) return
         this.pending = true
         const generation = this.generation
@@ -179,7 +155,7 @@ export class ReverseView
         }).catch(error =>
         {
             if(generation !== this.generation) return
-            console.warn('Parking video unavailable, keeping radar', error)
+            console.warn('Parking video unavailable', error)
             this.failed = true
             this.ready = false
             this.nextFrame = 0
@@ -215,54 +191,64 @@ export class ReverseView
         await Promise.all(jobs)
     }
 
-    draw({ distances, nearest, band, fit, cockpit, low, steering })
+    draw(cockpit, low)
     {
         const { ctx, game } = this
+        const flip = !game.rendering.renderer.backend.isWebGPUBackend
+        const left = low ? 0 : 320
         const kmh = Math.round(game.physicalVehicle.xzSpeed * 3.6)
         const gear = game.view.driving.reversing ? 'R' : kmh > 0 || game.player.accelerating > 0 ? 'D' : 'N'
-        const flip = !game.rendering.renderer.backend.isWebGPUBackend
-        const surround = this.ready && !low
         ctx.fillStyle = '#101923'
         ctx.fillRect(0, 0, 960, 540)
-        if(surround) this.top.draw(ctx, 0, 0, flip)
-        else this.schematic(fit)
-        this.arcs(distances, fit)
+        ctx.textAlign = 'center'
+        ctx.font = 'bold 30px sans-serif'
         if(this.ready)
         {
-            this.rear.draw(ctx, 320, 90, flip, true)
-            this.guides(fit, steering)
+            if(!low)
+            {
+                this.top.draw(ctx, 0, 0, flip)
+                ctx.fillStyle = '#08121eee'
+                ctx.beginPath()
+                ctx.roundRect(86, 18, 148, 49, 24)
+                ctx.fill()
+                ctx.fillStyle = '#f1f6ff'
+                ctx.fillText(game.i18n.t('view.surround'), 160, 53)
+            }
+            // Fill the entire display with the rear camera on lower-end devices.
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(left, 0, 960 - left, 540)
+            ctx.clip()
+            this.rear.draw(ctx, left / 2, 0, flip, true, 1.5)
+            ctx.restore()
         }
-        ctx.fillStyle = '#08121eee'
+        else
+        {
+            ctx.fillStyle = '#eef5fc'
+            ctx.fillText(this.failed ? game.i18n.t('view.cameraUnavailable') : '…', 480, 270)
+        }
+
+        ctx.fillStyle = '#08121ee0'
         ctx.beginPath()
-        ctx.roundRect(86, 18, 148, 49, 24)
+        ctx.roundRect(left + 18, 18, 310, 52, 26)
+        ctx.roundRect(730, 18, 210, 52, 26)
         ctx.fill()
-        ctx.textAlign = 'center'
-        ctx.font = 'bold 28px sans-serif'
-        ctx.fillStyle = '#f1f6ff'
-        ctx.fillText(game.i18n.t(surround ? 'view.surround' : 'view.radar'), 160, 53)
         ctx.fillStyle = '#71f7dc'
-        ctx.font = 'bold 44px sans-serif'
-        ctx.fillText(gear, 373, 60)
+        ctx.fillText(gear, left + 54, 55)
         ctx.textAlign = 'left'
-        ctx.font = 'bold 32px sans-serif'
-        ctx.fillStyle = '#fff'
-        ctx.fillText(game.i18n.t(this.ready ? 'view.rear' : 'view.sensors'), 421, 57)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillText(game.i18n.t('view.rear'), left + 90, 55, 221)
         ctx.textAlign = 'right'
-        ctx.fillText(kmh + ' km/h', 921, 57)
-        ctx.fillStyle = band ? colors[band] : '#c3d4e3'
-        ctx.textAlign = 'left'
-        ctx.fillText(game.i18n.t('view.sensors'), 354, 507)
-        ctx.textAlign = 'right'
-        ctx.fillText(band ? nearest.toFixed(1) + ' m' : '—', 831, 507)
+        ctx.fillText(kmh + ' km/h', 870, 55)
         ctx.strokeStyle = '#e9f3ff'
-        ctx.lineWidth = 5
+        ctx.lineWidth = 4
         for(const x of [-1, 1])
             for(const y of [-1, 1])
             {
                 ctx.beginPath()
-                ctx.moveTo(902 + x * 6, 495 + y * 19)
-                ctx.lineTo(902 + x * 19, 495 + y * 19)
-                ctx.lineTo(902 + x * 19, 495 + y * 6)
+                ctx.moveTo(905 + x * 4, 44 + y * 13)
+                ctx.lineTo(905 + x * 13, 44 + y * 13)
+                ctx.lineTo(905 + x * 13, 44 + y * 4)
                 ctx.stroke()
             }
         if(cockpit)
@@ -270,82 +256,5 @@ export class ReverseView
             cockpit.console.ctx.drawImage(this.canvas, 0, 0, 640, 384)
             cockpit.console.texture.needsUpdate = true
         }
-    }
-
-    schematic(fit)
-    {
-        const [length, , width] = fit.colliders[2]
-        const ctx = this.ctx
-        ctx.fillStyle = '#233341'
-        ctx.fillRect(0, 0, 320, 540)
-        ctx.fillStyle = '#c6c7c6'
-        ctx.beginPath()
-        ctx.roundRect(160 - width * 80, 270 - length * 80, width * 160, length * 160, 35)
-        ctx.fill()
-        ctx.fillStyle = '#13202e'
-        ctx.beginPath()
-        ctx.roundRect(160 - width * 67, 190, width * 134, 155, 25)
-        ctx.fill()
-        ctx.fillStyle = '#ff625d'
-        ctx.fillRect(128, 270 + length * 80 - 12, 64, 5)
-    }
-
-    arcs(distances, fit)
-    {
-        const ctx = this.ctx
-        const [length, , width] = fit.colliders[2]
-        ctx.save()
-        ctx.translate(160, 270)
-        ctx.lineCap = 'round'
-        for(let i = 0; i < 8; i++)
-        {
-            const angle = i * Math.PI / 4 - Math.PI / 2
-            const band = warningBand(distances[i])
-            if(!band) continue
-            for(let n = 0; n <= 3 - band; n++)
-            {
-                ctx.beginPath()
-                ctx.ellipse(0, 0, width * 80 + 25 + n * 15, length * 80 + 30 + n * 15, 0, angle - 0.32, angle + 0.32)
-                ctx.lineWidth = 13
-                ctx.strokeStyle = '#0008'
-                ctx.stroke()
-                ctx.lineWidth = 8
-                ctx.strokeStyle = colors[band]
-                ctx.stroke()
-            }
-        }
-        ctx.restore()
-    }
-
-    guides(fit, steering)
-    {
-        const ctx = this.ctx
-        const focal = 180 / Math.tan(THREE.MathUtils.degToRad(fov / 2))
-        const curvature = -Math.tan(steering) / (2 * fit.x)
-        const point = (d, side) => guidePoint(d, side, curvature, fit.colliders[0][2], focal)
-        ctx.save()
-        ctx.beginPath()
-        ctx.rect(320, 90, 640, 360)
-        ctx.clip()
-        ctx.translate(640, 270)
-        ctx.lineJoin = ctx.lineCap = 'round'
-        for(const [from, to, color] of [[0.4, 1, colors[3]], [1, 2, colors[2]], [2, 4, colors[1]]])
-        {
-            ctx.beginPath()
-            for(const side of [-1, 1])
-            {
-                ctx.moveTo(...point(from, side))
-                for(let i = 1; i <= 16; i++)
-                    ctx.lineTo(...point(from + (to - from) * i / 16, side))
-                ctx.lineTo(...point(to, side * 0.68))
-            }
-            ctx.lineWidth = 10
-            ctx.strokeStyle = '#0008'
-            ctx.stroke()
-            ctx.lineWidth = 6
-            ctx.strokeStyle = color
-            ctx.stroke()
-        }
-        ctx.restore()
     }
 }
