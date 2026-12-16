@@ -117,13 +117,6 @@ export class Menu
             if(tabsElement)
                 item.tabs = new Tabs(tabsElement)
 
-            item.navigationElement.addEventListener('click', (event) =>
-            {
-                event.preventDefault()
-
-                this.open(item.name)
-            })
-
             this.items.set(item.name, item)
 
             if(this.default === null)
@@ -201,7 +194,7 @@ export class Menu
         // Leaving item
         if(this.current)
         {
-            this.current.navigationElement.classList.remove('is-active')
+
             this.current.previewElement.classList.remove('is-visible')
             this.current.contentElement.classList.remove('is-visible')
             
@@ -209,7 +202,7 @@ export class Menu
         }
 
         // Entering item
-        item.navigationElement.classList.add('is-active')
+
         item.previewElement.classList.add('is-visible')
         item.contentElement.classList.add('is-visible')
         

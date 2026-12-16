@@ -1,3 +1,6 @@
+import { dryEnvironment } from '../sources/world/map/MapEnvironment.ts'
+import { classicEnvironment } from '../sources/maps/classic/environment.ts'
+import { GameEngine } from '../sources/engine/core/GameEngine.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -26,11 +29,12 @@ function fixture(t, model)
     const ticker = { events: new Events(), elapsed: 0 }
     const player = { steering: 0, braking: 0, boosting: 0, accelerating: 0, suspensions: Array(4).fill('low') }
     const game = {
-        RAPIER, ticker, player, debug: { active: false }, world: {}, water: { surfaceElevation: -1 },
+        RAPIER, ticker, player, debug: { active: false }, environment: classicEnvironment(() => undefined),
         objects: { add: (_, desc) => ({ physical: game.physics.getPhysical(desc) }) }
     }
-    const physics = game.physics = new Physics(game)
-    t.after(() => { physics.eventQueue.free(); physics.world.free() })
+    const engine = new GameEngine(ticker)
+    t.after(() => engine.dispose())
+    const physics = game.physics = engine.mount('physics', context => new Physics(game, context))
     physics.getPhysical({
         type: 'fixed', position: { x: 0, y: -0.5, z: 0 },
         colliders: [{ shape: 'cuboid', parameters: [100, 0.5, 100], category: 'floor' }]
@@ -159,5 +163,80 @@ test('Coasting to a stop remains stable when time slows down and resumes', t =>
             assert.ok(car.renderPose.position.distanceTo(position) < 0.0001)
             assert.ok(Math.abs(car.yRotation - heading) < 0.0001)
         }
+    }
+})
+
+test('Rapier wheels sample live ice and recover normal grip on dry ground', t =>
+{
+    const { car, tick, game } = fixture(t, vehicles[0])
+    const ground = car.controller.wheelGroundObject(0)
+    assert.ok(ground)
+    const surface = { ice: { physical: { body: ground.parent() } }, iceRatio: { value: 0.5 } }
+    game.environment = classicEnvironment(() => surface)
+    const normal = car.wheels.settings.frictionSlip
+    const check = expected =>
+    {
+        tick()
+        for(let i = 0; i < 4; i++)
+            assert.ok(Math.abs(car.controller.wheelFrictionSlip(i) - expected) < 1e-6)
+    }
+    check((normal + 0.04) / 2)
+    surface.iceRatio.value = 1
+    check(0.04)
+    surface.ice.physical.body = car.chassis.physical.body
+    check(normal)
+    game.environment = dryEnvironment()
+    check(normal)
+})
+
+test('a dry map below sea level does not apply water damping', t =>
+{
+    const { game, car } = fixture(t, vehicles[0])
+    const body = car.chassis.physical.body
+    body.setTranslation({ x: 0, y: -20, z: 0 }, true)
+    game.physics.stepWorld()
+    assert.equal(body.linearDamping(), 1)
+    game.environment = dryEnvironment({ groundHeight: () => -21 })
+    game.physics.stepWorld()
+    assert.ok(Math.abs(body.linearDamping() - car.chassis.physical.linearDamping) < 1e-6)
+    assert.ok(Math.abs(body.angularDamping() - car.chassis.physical.angularDamping) < 1e-6)
+    assert.equal(game.environment.groundHeight(body.translation()), -21)
+    assert.equal(game.environment.water, null)
+})
+
+test('both track levels remain driveable across chunk boundaries at speed', async t => {
+    const { bindStatic, buildRoad, checkpoints, spawn, terrainTile, tileSize } = await import('../sources/maps/test-track/layout.js')
+    const { ChunkStream } = await import('../sources/world/chunks/ChunkStream.ts')
+    const road = buildRoad()
+    for (const [index, axis, end] of [[0,'x',92],[2,'z',48]]) {
+        const { game, car, player, tick } = fixture(t, vehicles[0])
+        // Remove the fixture floor so only generated geometry supports the vehicle.
+        const floor = game.physics.physicals.find(p => p.type === 'fixed')
+        game.physics.world.removeRigidBody(floor.body)
+        bindStatic(game, road)
+        const stream = new ChunkStream(tileSize,(x,z,detail) => {
+            const grid = terrainTile(x,z,detail)
+            return {grid, dispose: detail === 'near' ? bindStatic(game,grid) : () => {}}
+        })
+        const { position,yaw } = spawn(road,checkpoints[index])
+        car.moveTo(position,yaw)
+        stream.update(position.x,position.z)
+        tick(60,60)
+        player.accelerating = player.boosting = 1
+        let peak = 0, speed = 0
+        for (let i=0; i<650 && car.position[axis] < end; i++) {
+            const {x,z} = car.position
+            stream.update(x,z,car.forward.x * car.xzSpeed,car.forward.z * car.xzSpeed)
+            tick()
+            assert.ok(car.position.y > 0.25)
+            assert.ok(game.physics.world.bodies.len() <= 17)
+            peak = Math.max(peak,car.position.y)
+            speed = Math.max(speed,car.xzSpeed)
+        }
+        assert.ok(car.position[axis] >= end, 'crossing completed')
+        assert.ok(speed > 18)
+        assert.ok(index === 0 ? peak > 8 : peak < 3)
+        stream.dispose()
+        assert.equal(game.physics.world.bodies.len(),2)
     }
 })

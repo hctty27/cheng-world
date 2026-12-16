@@ -91,11 +91,11 @@ export class RearViewMirror
 
     render(game, driving)
     {
-        const { scene, ticker, quality, physicalVehicle, world } = game
+        const { scene, ticker, quality, physicalVehicle, visualVehicle } = game
         if(ticker.elapsed < this.next) return
         const { renderer } = game.rendering
         const cabin = driving.cockpit.root
-        const chassis = world.visualVehicle.parts.chassis
+        const chassis = visualVehicle.parts.chassis
         const { position } = physicalVehicle.renderPose
         const low = quality.level === 1
         // Preserve the centre mirror's refresh budget without rendering side views.

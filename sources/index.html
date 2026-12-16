@@ -37,6 +37,7 @@
     <link rel="preload" href="/palette.ktx" as="fetch" crossorigin>
 </head>
 <body>
+    <div id="game-panel" hidden></div>
 
     <div class="js-fonts-loader fonts-loader">
         <div class="font nunito" data-font="400 20px Nunito"> </div>
@@ -109,71 +110,7 @@
                     </div>
                 </button>
 
-                <div class="js-navigation navigation">
-
-                    <!-- Intro -->
-                    <button class="js-navigation-item item" data-i18n-label="home.title" data-name="home">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/home.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Intro -->
-                    <button class="js-navigation-item item" data-i18n-label="settings.title" data-name="options">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/gear.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Controls -->
-                    <button class="js-navigation-item item" data-i18n-label="point.controls" data-name="controls">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/controls/gamepad.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Achievements -->
-                    <button class="js-navigation-item item" data-i18n-label="map.achievements" data-name="achievements">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/medal.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Circuit -->
-                    <button class="js-navigation-item item" data-i18n-label="map.circuit" data-name="circuit">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/wheel.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Whispers -->
-                    <button class="js-navigation-item item" data-i18n-label="whispers.title" data-name="whispers">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/whispers/whisper-fill.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Behind the scene -->
-                    <button class="js-navigation-item item" data-i18n-label="map.behindTheScene" data-name="behindTheScene">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/question.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
-                </div>
+                <div class="js-navigation navigation"></div>
 
                 <div class="container">
 
@@ -244,109 +181,11 @@
                                     <div class="js-tabs-content tabs-content">
                                         <div class="js-tabs-content-item tabs-content-item general" data-tabs-default>
                                             <table class="options js-tabs-content-inner">
-                                                <tbody>
-                                                    <tr>
-                                                        <td><label for="language" data-i18n="settings.language">语言 / Language</label></td>
-                                                        <td>
-                                                            <select id="language" class="js-language button is-small">
-                                                                <option lang="zh-CN" value="zh-CN">简体中文</option>
-                                                                <option lang="zh-TW" value="zh-TW">繁體中文</option>
-                                                                <option lang="en" value="en">English</option>
-                                                            </select>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td><label for="driving-view" data-i18n="view.label"></label></td>
-                                                        <td>
-                                                            <select id="driving-view" class="js-driving-view button is-small">
-                                                                <option value="overhead" data-i18n="view.overhead"></option>
-                                                                <option value="chase" data-i18n="view.chase"></option>
-                                                                <option value="driver" data-i18n="view.driver"></option>
-                                                            </select>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td data-i18n="settings.sound">
-                                                            Audio
-                                                        </td>
-                                                        <td>
-                                                            <button data-i18n-label="settings.toggle" class="js-audio-toggle audio-toggle button is-small has-tooltip">
-                                                                <div class="tooltip" data-i18n="settings.toggle">Toggles sound</div>
-                                                                <img class="icon icon-audio audio-on" src="ui/audio/audioOn.svg" loading="lazy">
-                                                                <img class="icon icon-audio audio-off" src="ui/audio/audioOff.svg" loading="lazy">
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td data-i18n="settings.quality">
-                                                            Quality
-                                                        </td>
-                                                        <td>
-                                                            <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
-                                                                <div class="tooltip" data-i18n="settings.effects">Toggles some effects</div>
-                                                                <span>Low</span>
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td data-i18n="settings.stuck">
-                                                            I'm stuck!
-                                                        </td>
-                                                        <td>
-                                                            <button class="js-respawn button is-small has-tooltip" data-i18n="settings.respawn">
-                                                                <div class="tooltip" data-i18n="settings.nearest">Teleports you to the closest respawn</div>
-                                                                Respawn
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td data-i18n="settings.reset">
-                                                            Reset
-                                                        </td>
-                                                        <td>
-                                                            <button class="js-reset button is-small has-tooltip" data-i18n="settings.resetAction">
-                                                                <div class="tooltip" data-i18n="settings.restore">Resets every object</div>
-                                                                Reset
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td data-i18n="settings.renderer">
-                                                            Renderer
-                                                        </td>
-                                                        <td>
-                                                            <button class="js-renderer button is-small is-disabled is-success has-tooltip">
-                                                                <div class="js-tooltip tooltip" data-i18n="settings.performance">Best for performance</div>
-                                                                <span>WebGPU</span>
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td data-i18n="settings.server">
-                                                            Server
-                                                        </td>
-                                                        <td>
-                                                            <button class="js-server button is-small is-disabled has-tooltip">
-                                                                <div class="js-tooltip tooltip"></div>
-                                                                <span>Pending</span>
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                </tbody>
+                                                <tbody id="settings-rows"></tbody>
                                             </table>
                                         </div>
                                         <div class="js-tabs-content-item tabs-content-item garage">
-                                            <div class="js-tabs-content-inner garage-inner">
-                                                <div class="garage-heading">
-                                                    <button class="garage-prev" data-i18n-label="garage.prev">‹</button>
-                                                    <span class="garage-index"></span>
-                                                    <button class="garage-next" data-i18n-label="garage.next">›</button>
-                                                </div>
-                                                <div class="garage-list"></div>
-                                                <button class="garage-use button" aria-live="polite"></button>
-                                                <div class="garage-status" role="status"></div>
-                                                <small class="garage-credit"><a href="https://sketchfab.com/3d-models/su7-7296a91633d74c6eb113010e2ed75eda" target="_blank" rel="noopener noreferrer">SU7 · s1657270997</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="./vehicle/SU7-CREDITS.txt" target="_blank" rel="noopener noreferrer" data-i18n="garage.changes"></a></small>
-                                            </div>
+                                            <div class="js-tabs-content-inner garage-inner"></div>
                                         </div>
                                     </div>
                                 </div>

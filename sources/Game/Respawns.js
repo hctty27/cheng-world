@@ -1,21 +1,19 @@
 import * as THREE from 'three/webgpu'
-import { Game } from './Game.js'
 
 export class Respawns
 {
-    constructor(defaultName = 'landing')
+    constructor(markers, defaultName, spawnHeight)
     {
-        this.game = Game.getInstance()
         this.defaultName = defaultName
 
-        this.setItems()
+        this.setItems(markers, spawnHeight)
     }
 
-    setItems()
+    setItems(markers, spawnHeight)
     {
         this.items = new Map()
 
-        for(const child of this.game.resources.respawnsReferencesModel.scene.children)
+        for(const child of markers)
         {
             child.rotation.reorder('YXZ')
 
@@ -23,11 +21,14 @@ export class Respawns
 
             name = name.charAt(0).toLowerCase() + name.slice(1)
 
+            if(this.items.has(name))
+                throw new Error('Duplicate spawn point ' + name)
+
             const item = {
                 name: name,
                 position: new THREE.Vector3(
                     child.position.x,
-                    4,
+                    spawnHeight ?? child.position.y,
                     child.position.z
                 ),
                 rotation: child.rotation.y

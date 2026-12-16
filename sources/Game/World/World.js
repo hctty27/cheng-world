@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { Game } from '../Game.js'
 import { Floor } from './Floor.js'
 import { Grid } from './Grid.js'
 import { Grass } from './Grass.js'
@@ -11,7 +10,6 @@ import { Leaves } from './Leaves.js'
 import { Lightnings } from './Lightnings.js'
 import { Snow } from './Snow.js'
 import { Whispers } from './Whispers.js'
-import { VisualVehicle } from './VisualVehicle.js'
 import { VisualTornado } from './VisualTornado.js'
 import { Flowers } from './Flowers.js'
 import { Bricks } from './Bricks.js'
@@ -31,9 +29,9 @@ import { Scenery } from './Scenery.js'
 
 export class World
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
         this.step(0)
 
@@ -44,7 +42,7 @@ export class World
         // this.setTestShadow()
     }
 
-    step(step, vehicle)
+    step(step)
     {
         if(step === 0)
         {
@@ -53,9 +51,10 @@ export class World
         }
         else if(step === 1)
         {
-            this.visualVehicle = new VisualVehicle(vehicle.clone(), this.game.vehicles.current)
+            // Legacy area scripts still read the shared vehicle through the world.
+            this.visualVehicle = this.game.visualVehicle
             this.floor = new Floor()
-            this.waterSurface = new WaterSurface()
+            if(this.game.water) this.waterSurface = new WaterSurface(this.game)
             this.grass = new Grass()
             this.windLines = new WindLines()
             this.confetti = new Confetti()

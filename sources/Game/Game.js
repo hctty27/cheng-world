@@ -1,3 +1,5 @@
+import { sharedResources } from './sharedResources.js'
+import { GameEngine } from '../engine/core/GameEngine.ts'
 import * as THREE from 'three/webgpu'
 
 import { Debug } from './Debug.js'
@@ -10,7 +12,7 @@ import { Time } from './Time.js'
 import { Player } from './Player.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
-import { World } from './World/World.js'
+import { createMapManager } from '../maps/index.js'
 import { Tracks } from './Tracks.js'
 // import { Monitoring } from './Monitoring.js'
 import { Lighting } from './Ligthing.js'
@@ -21,7 +23,6 @@ import { DayCycles } from './Cycles/DayCycles.js'
 import { Weather } from './Weather.js'
 import { Noises } from './Noises.js'
 import { Wind } from './Wind.js'
-import { Terrain } from './Terrain.js'
 import { Explosions } from './Explosions.js'
 import { YearCycles } from './Cycles/YearCycles.js'
 import { Server } from './Server.js'
@@ -32,10 +33,11 @@ import { Zones } from './Zones.js'
 import { Overlay } from './Overlay.js'
 import { Tornado } from './Tornado.js'
 import { InteractivePoints } from './InteractivePoints.js'
-import { Respawns } from './Respawns.js'
 import { Audio } from './Audio.js'
 import { ClosingManager } from './ClosingManager.js'
 import { RayCursor } from './RayCursor.js'
+import { VisualVehicle } from './World/VisualVehicle.js'
+import { dryEnvironment } from '../world/map/MapEnvironment.ts'
 import { Water } from './Water.js'
 import { Reveal } from './Reveal.js'
 import { KonamiCode } from './KonamiCode.js'
@@ -66,7 +68,11 @@ export class Game
 
         Game.instance = this
 
-        this.init()
+        this.ready = this.init().catch(async error =>
+        {
+            await this.engine?.dispose()
+            throw error
+        })
     }
 
     async init()
@@ -80,10 +86,10 @@ export class Game
         this.i18n = new I18n()
         this.scene = new THREE.Scene()
         this.debug = new Debug()
-        this.resourcesLoader = new ResourcesLoader()
-        this.quality = new Quality()
+        this.quality = new Quality(this)
         this.server = new Server()
         this.ticker = new Ticker()
+        this.engine = new GameEngine(this.ticker)
         this.time = new Time()
         this.dayCycles = new DayCycles()
         this.yearCycles = new YearCycles()
@@ -91,111 +97,87 @@ export class Game
         this.audio = new Audio()
         this.notifications = new Notifications()
         this.rayCursor = new RayCursor()
-        this.viewport = new Viewport(this.domElement)
+        this.viewport = new Viewport(this.domElement, this.quality)
         this.modals = new Modals()
+        // Mount navigation and settings before Menu and Tabs discover their elements.
+        this.options = this.engine.mount('ui', context => new Options(this, context))
         this.menu = new Menu()
-        this.rendering = new Rendering()
+        this.rendering = this.engine.mount('rendering', context => new Rendering(this, context))
+        this.resourcesLoader = this.engine.mount('resources', ({ onDispose }) =>
+        {
+            const loader = new ResourcesLoader(this)
+            onDispose(() => loader.dispose())
+            return loader
+        })
         await this.rendering.setRenderer()
+        await this.engine.loop.start(this.rendering.renderer)
 
         const compressed = !!import.meta.env.VITE_COMPRESSED
-        const compressedModelSuffix = compressed ? '-compressed' : ''
-        const compressedTextureFormat = compressed ? 'textureKtx' : 'texture'
-        const compressedTextureExtension = compressed ? 'ktx' : 'png'
-
-        const cb = '?cb=1'
-        this.resources = await this.resourcesLoader.load([
-            [ 'respawnsReferencesModel',    `respawns/respawnsReferences${compressedModelSuffix}.glb${cb}`, 'gltf' ],
-            [ 'behindTheSceneStarsTexture', `behindTheScene/stars.${compressedTextureExtension}${cb}`,      compressedTextureFormat, (resource) => { resource.colorSpace = THREE.SRGBColorSpace; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; } ],
-            [ 'soundTexture',               `intro/sound.${compressedTextureExtension}${cb}`,               compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; resource.repeat.x = 0.5; } ],
-            [ 'paletteTexture',             `palette.${compressedTextureExtension}${cb}`,                   compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.colorSpace = THREE.SRGBColorSpace; } ],
-
-        ])
+        this.mapManager = createMapManager()
+        const map = this.mapManager.select(import.meta.env.VITE_MAP_ID || undefined)
+        this.environment = map.createEnvironment?.(this) ?? dryEnvironment()
+        const assets = this.mapManager.resources(sharedResources(compressed), compressed)
+        this.resources = await this.resourcesLoader.load(assets.intro)
         this.vehicles = new VehicleManager(this, compressed)
-        this.options = new Options()
-        this.respawns = new Respawns(import.meta.env.VITE_PLAYER_SPAWN || 'landing')
-        this.view = new View()
+        this.respawns = map.createRespawns(this.resources, import.meta.env.VITE_PLAYER_SPAWN || map.manifest.defaultSpawn)
+        this.mapManager.validateSpawns(this.respawns)
+        this.view = new View(this)
+        this.options.connect()
         this.rendering.setPostprocessing()
         this.rendering.start()
         this.reveal = new Reveal()
         this.noises = new Noises()
-        this.weather = new Weather()
-        this.wind = new Wind()
+        this.weather = new Weather(this)
+        this.wind = new Wind(this)
         this.tracks = new Tracks()
-        this.lighting = new Lighting()
-        this.fog = new Fog()
-        this.water = new Water()
+        this.lighting = new Lighting(this)
+        this.fog = new Fog(this)
+        this.water = this.environment.water ? new Water(this, this.environment.water) : null
         this.materials = new Materials()
         this.objects = new Objects()
         this.explosions = new Explosions()
-        this.world = new World()
+        this.world = map.createWorld(this)
 
         // Load and init RAPIER
         const rapierPromise = import('@dimforge/rapier3d')
 
         // Load rest of resources
-        const resourcesPromise = this.resourcesLoader.load(
-            [
-                [ 'foliageTexture',                        `foliage/foliageSDF.${compressedTextureExtension}${cb}`,                              compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; } ],
-                [ 'bushesReferences',                      `bushes/bushesReferences${compressedModelSuffix}.glb${cb}`,                           'gltf' ],
-                [ 'playgroundVisual',                      `playground/playgroundVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
-                [ 'playgroundPhysical',                    `playground/playgroundPhysical${compressedModelSuffix}.glb${cb}`,                     'gltf' ],
-                [ 'flowersReferencesModel',                `flowers/flowersReferences${compressedModelSuffix}.glb${cb}`,                         'gltf' ],
-                [ 'bricksModel',                           `bricks/bricks${compressedModelSuffix}.glb${cb}`,                                     'gltf' ],
-                [ 'fencesModel',                           `fences/fences${compressedModelSuffix}.glb${cb}`,                                     'gltf' ],
-                [ 'benchesModel',                          `benches/benches${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
-                [ 'explosiveCratesModel',                  `explosiveCrates/explosiveCrates${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
-                [ 'lanternsModel',                         `lanterns/lanterns${compressedModelSuffix}.glb${cb}`,                                 'gltf' ],
-                [ 'terrainTexture',                        `terrain/terrain.${compressedTextureExtension}${cb}`,                                 compressedTextureFormat, (resource) => { resource.flipY = false; } ],
-                [ 'terrainModel',                          `terrain/terrain${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
-                [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}`,                                     compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
-                [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
-                [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
-                [ 'oakTreesVisualModel',                   `oakTrees/oakTreesVisual${compressedModelSuffix}.glb${cb}`,                           'gltf' ],
-                [ 'oakTreesReferencesModel',               `oakTrees/oakTreesReferences${compressedModelSuffix}.glb${cb}`,                                               'gltf' ],
-                [ 'cherryTreesVisualModel',                `cherryTrees/cherryTreesVisual${compressedModelSuffix}.glb${cb}`,                     'gltf' ],
-                [ 'cherryTreesReferencesModel',            `cherryTrees/cherryTreesReferences${compressedModelSuffix}.glb${cb}`,                 'gltf' ],
-                [ 'sceneryModel',                          `scenery/scenery${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
-                [ 'areasModel',                            `areas/areas${compressedModelSuffix}.glb${cb}`,                                       'gltf' ],
-                [ 'poleLightsModel',                       `poleLights/poleLights${compressedModelSuffix}.glb${cb}`,                             'gltf' ],
-                [ 'whisperFlameTexture',                   `whispers/whisperFlame.${compressedTextureExtension}${cb}`,                           compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
-                [ 'satanStarTexture',                      `areas/satanStar.${compressedTextureExtension}${cb}`,                                 compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
-                [ 'tornadoPathReferencesModel',            `tornado/tornadoPathReferences${compressedModelSuffix}.glb${cb}`,                     'gltf' ],
-                [ 'overlayPatternTexture',                 `overlay/overlayPattern.${compressedTextureExtension}${cb}`,                          compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.magFilter = THREE.NearestFilter; resource.minFilter = THREE.NearestFilter; resource.generateMipmaps = false } ],
-                [ 'interactivePointsKeyIconCrossTexture',  `interactivePoints/interactivePointsKeyIconCross.${compressedTextureExtension}${cb}`, compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false } ],
-                [ 'interactivePointsKeyIconEnterTexture',  `interactivePoints/interactivePointsKeyIconEnter.${compressedTextureExtension}${cb}`, compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false } ],
-                [ 'interactivePointsKeyIconATexture',      `interactivePoints/interactivePointsKeyIconA.${compressedTextureExtension}${cb}`,     compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false } ],
-                [ 'jukeboxMusicNotes',                     `jukebox/jukeboxMusicNotes.${compressedTextureExtension}${cb}`,                       compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
-                [ 'achievementsGlyphsTexture',             `achievements/glyphs.${compressedTextureExtension}${cb}`,                             compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; resource.wrapS = THREE.RepeatWrapping; } ],
-                [ 'timeMachineScreenMGSTexture',           `timeMachine/timeMachineScreenMGS.${compressedTextureExtension}${cb}`,                compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
-                [ 'timeMachineScreenFolioTexture',         `timeMachine/timeMachineScreenFolio.${compressedTextureExtension}${cb}`,              compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
-            ],
-            (toLoad, total) =>
-            {
-                this.world.intro.updateProgress(1 - toLoad / total)
-            }
-        )
+        const resourcesPromise = this.resourcesLoader.load(assets.world, (toLoad, total) =>
+        {
+            this.world.intro.updateProgress(1 - toLoad / total)
+        })
 
         const [ newResources, RAPIER, vehicle ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial() ])
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources }
 
-        this.terrain = new Terrain()
-        this.physics = new Physics(this)
+        this.terrain = map.createTerrain(this)
+        this.physics = this.engine.mount('physics', context => new Physics(this, context))
         this.wireframe = new PhysicsWireframe()
         this.physicalVehicle = new PhysicsVehicle(this)
         this.zones = new Zones()
-        this.player = new Player()
+        this.player = new Player(this)
         this.closingManager = new ClosingManager()
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()
         this.achievements = new Achievements()
         this.tornado = new Tornado()
-        this.map = new Map()
+        this.engine.mount('teleport', ({ events, onDispose }) =>
+        {
+            onDispose(events.on('teleport', name =>
+            {
+                this.player.respawn(name, () => { this.view.focusPoint.isTracking = true })
+                this.modals.close()
+            }))
+        })
+        this.map = this.engine.mount('map', context => new Map(this, context, map.manifest))
         this.title = new Title()
         // this.monitoring = new Monitoring()
         this.physicalVehicle.fitVehicle(this.vehicles.current.fit)
-        this.world.step(1, vehicle)
+        this.visualVehicle = new VisualVehicle(this, vehicle.clone(), this.vehicles.current)
+        this.mapManager.mount(this.world, vehicle)
         this.overlay = new Overlay()
+        this.options.ui.ready = true
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)
@@ -224,44 +206,7 @@ export class Game
             // Objects reset
             this.objects.resetAll()
 
-            // Explosive crates
-            if(this.world.explosiveCrates)
-                this.world.explosiveCrates.reset()
-
-            // Bowling
-            if(this.world.areas.bowling)
-                this.world.areas.bowling.restart()
-
-            // Cookie
-            if(this.world.areas.cookie)
-                this.world.areas.cookie.cookies.instancedGroup.needsUpdate = true
-
-            // Toilet
-            if(this.world.areas.toilet)
-                this.world.areas.toilet.cabin.down = false
-
-            // Social
-            if(this.world.areas.social)
-            {
-                this.world.areas.social.statue.down = false
-                this.world.areas.social.fans.instancedGroup.needsUpdate = true
-            }
-            
-            // Benches
-            if(this.world.benches)
-                this.world.benches.instancedGroup.needsUpdate = true
-            
-            // Fences
-            if(this.world.fences)
-                this.world.fences.instancedGroup.needsUpdate = true
-            
-            // Bricks
-            if(this.world.bricks)
-                this.world.bricks.instancedGroup.needsUpdate = true
-            
-            // Lanterns
-            if(this.world.lanterns)
-                this.world.lanterns.instancedGroup.needsUpdate = true
+            this.mapManager.reset()
 
             // Achievement
             gsap.delayedCall(2, () =>
@@ -271,4 +216,3 @@ export class Game
         })
     }
 }
-

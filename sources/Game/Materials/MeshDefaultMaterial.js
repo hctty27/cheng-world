@@ -89,7 +89,7 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
             }
 
             // Water
-            if(this.hasWater)
+            if(this.hasWater && this.game.water)
             {
                 const nearWaterSurface = positionWorld.y.sub(this.game.water.surfaceElevationUniform).abs().greaterThan(this.game.water.surfaceThicknessUniform)
                 outputColor.assign(nearWaterSurface.select(outputColor, color('#ffffff')))

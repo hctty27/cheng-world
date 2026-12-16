@@ -1,15 +1,17 @@
+import { monitor } from '../engine/core/Performance.ts'
 import * as THREE from 'three/webgpu'
 import { pass, mrt, output, emissive, renderOutput, vec4 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { Game } from './Game.js'
+import { tickOrder } from '../engine/core/GameLoop.ts'
 import { cheapDOF } from './Passes/cheapDOF.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
 
 export class Rendering
 {
-    constructor()
+    constructor(game, context)
     {
-        this.game = Game.getInstance()
+        this.game = game
+        this.context = context
 
         if(this.game.debug.active)
         {
@@ -22,17 +24,17 @@ export class Rendering
 
     start()
     {
-        this.setStats()
-
-        this.game.ticker.events.on('tick', () =>
-        {
-            this.render()
-        }, 998)
-
-        this.game.viewport.events.on('change', () =>
-        {
-            this.resize()
+        this.stats = monitor(this.renderer, () => {
+            const { cache, pending } = this.game.resourcesLoader
+            return cache.size + ' cached · ' + pending.size + ' pending'
         })
+        this.context.onDispose(() => this.stats?.dispose())
+
+        const { loop, onDispose } = this.context
+        onDispose(loop.onTick(tickOrder.render, () => this.render()))
+        const resize = () => this.resize()
+        this.game.viewport.events.on('change', resize)
+        onDispose(() => this.game.viewport.events.off('change', resize))
     }
 
     async setRenderer()
@@ -64,11 +66,8 @@ export class Rendering
             this.renderer.inspector = new Inspector()
         }
 
-        // Make the renderer control the ticker
-        this.renderer.setAnimationLoop((elapsedTime) => { this.game.ticker.update(elapsedTime) })
-
-        return this.renderer
-            .init()
+        await this.renderer.init()
+        this.context.onDispose(() => this.renderer.dispose())
     }
 
     setPostprocessing()
@@ -102,6 +101,7 @@ export class Rendering
         }
         qualityChange(this.game.quality.level)
         this.game.quality.events.on('change', qualityChange)
+        this.context.onDispose(() => this.game.quality.events.off('change', qualityChange))
 
         // Debug
         if(this.game.debug.active)
@@ -127,38 +127,6 @@ export class Rendering
             // blurPanel.addBinding(this.cheapDOFPass.separation, 'value', { label: 'separation', min: 0, max: 5, step: 0.001 })
             blurPanel.addBinding(this.cheapDOFPass.repeats, 'value', { label: 'repeats', min: 1, max: 100, step: 1 })
             blurPanel.addBinding(this.cheapDOFPass.amount, 'value', { label: 'amount', min: 0, max: 0.02, step: 0.0001 })
-        }
-    }
-
-    setStats()
-    {
-        if(!location.hash.match(/stats/i))
-            return
-            
-        this.stats = {}
-        this.stats.feed = {}
-        this.stats.update = () =>
-        {
-            this.stats.feed.drawCalls = this.renderer.info.render.drawCalls.toLocaleString()
-            this.stats.feed.triangles = this.renderer.info.render.triangles.toLocaleString()
-            this.stats.feed.geometries = this.renderer.info.memory.geometries.toLocaleString()
-            this.stats.feed.textures = this.renderer.info.memory.textures.toLocaleString()
-        }
-
-        this.stats.update()
-
-        // Debug
-        if(this.game.debug.active)
-        {
-             const debugPanel = this.debugPanel.addFolder({
-                title: 'Stats',
-                expanded: true,
-            })
-
-            for(const feedName in this.stats.feed)
-            {
-                debugPanel.addBinding(this.stats.feed, feedName, { readonly: true })
-            }
         }
     }
 

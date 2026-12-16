@@ -1,15 +1,22 @@
+import { pixelLimit } from '../engine/core/Performance.ts'
 import { Events } from './Events.js'
 
 export class Viewport
 {
-    constructor(domElement)
+    constructor(domElement, quality)
     {
         this.domElement = domElement
 
         this.events = new Events()
         
+        this.quality = quality
         this.measure()
         this.setResize()
+        quality.events.on('change', () =>
+        {
+            this.measure()
+            this.events.trigger('change')
+        })
     }
 
     measure()
@@ -21,7 +28,7 @@ export class Viewport
         this.ratio = this.width / this.height
 
         this.pixelRatioPure = window.devicePixelRatio
-        this.pixelRatioMax = 2
+        this.pixelRatioMax = pixelLimit(this.quality.mobile, this.quality.level === 1)
         this.pixelRatio = Math.min(this.pixelRatioPure, this.pixelRatioMax)
     }
 

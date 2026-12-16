@@ -1,16 +1,16 @@
 import * as THREE from 'three/webgpu'
-import { Game } from './Game.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
 import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
 
 export class Terrain
 {
-    constructor()
+    constructor(game, size, subdivisions)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
-        this.subdivision = 128
-        this.size = 192
+        this.subdivision = subdivisions
+        this.size = size
+        this.cellSize = size / subdivisions
 
         if(this.game.debug.active)
         {
@@ -87,7 +87,7 @@ export class Terrain
 
         const worldPositionToUvNode = Fn(([position]) =>
         {
-            return position.div(this.subdivision).div(1.5).add(0.5)
+            return position.div(this.subdivision).div(this.cellSize).add(0.5)
         })
 
         this.terrainNode = Fn(([position]) =>

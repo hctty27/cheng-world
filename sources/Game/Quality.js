@@ -1,16 +1,16 @@
 import { Events } from './Events.js'
-import { Game } from './Game.js'
+import { mobileDevice } from '../engine/core/Performance.ts'
 
 export class Quality
 {
-    constructor()
+    constructor(game)
     {
-        this.game = Game.getInstance()
+        this.game = game
 
         this.events = new Events()
 
-        const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-        this.level = isMobile ? 1 : 0 // 0 = highest quality
+        this.mobile = mobileDevice(navigator.userAgent, navigator.maxTouchPoints)
+        this.level = this.mobile ? 1 : 0 // 0 = highest quality
 
         // Debug
         if(this.game.debug.active)

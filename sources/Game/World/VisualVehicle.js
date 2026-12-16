@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { Game } from '../Game.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
@@ -9,9 +8,9 @@ import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export class VisualVehicle
 {
-    constructor(model, vehicle)
+    constructor(game, model, vehicle)
     {
-        this.game = Game.getInstance()
+        this.game = game
         
         this.vehicle = vehicle
         this.model = model

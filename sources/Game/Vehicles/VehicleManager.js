@@ -72,7 +72,7 @@ export class VehicleManager
 
         if(vehicle !== this.current)
         {
-            this.game.world.visualVehicle.replace(template.clone(), vehicle)
+            this.game.visualVehicle.replace(template.clone(), vehicle)
             this.game.physicalVehicle.fitVehicle(vehicle.fit)
             this.current = vehicle
         }

@@ -342,8 +342,9 @@ export class Objects
 
             if(_object.physical)
             {
-                // Felt in the floor => reset
-                if(position.y < this.game.water.depthElevation)
+                // Map-specific fall limit, independent of water rendering.
+                const limit = this.game.environment.resetBelow
+                if(limit !== null && position.y < limit)
                 {
                     this.resetObject(_object)
                 }

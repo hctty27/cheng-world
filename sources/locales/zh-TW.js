@@ -1,6 +1,22 @@
 import { profileMessages } from '../data/profile.js'
 
 export default {
+    "track.title": "山谷試車場",
+    "track.loading": "正在載入試車場…",
+    "track.failed": "載入失敗",
+    "track.route": "傳送至測試點",
+    "track.ramp": "上坡直道",
+    "track.bridge": "跨線橋",
+    "track.underpass": "橋下通道",
+    "track.bend": "高速彎道",
+    "track.speed": "車速",
+    "track.surface": "地面",
+    "track.chunks": "區塊",
+    "track.keys": "WASD 駕駛　空格 煞車　Shift 加速　R 重置",
+    "track.reset": "重置",
+    "track.reverse": "倒車",
+    "track.brake": "煞車",
+    "track.forward": "前進",
     ...profileMessages('zh-TW'),
     "controls.interact": "互動",
     "controls.unstuck": "脫困",

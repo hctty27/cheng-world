@@ -1,82 +1,40 @@
-import path from 'path'
-import { fileURLToPath } from 'url'
-import { spawn } from 'node:child_process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import { glob } from 'glob'
 import sharp from 'sharp'
+import { checkAsset } from './asset-format.js'
 
-/**
- * Models
- */
-{
-    // Get the current directory of the script.
-    const directory = path.join(path.dirname(path.join(fileURLToPath(import.meta.url), '..')), process.argv[2])
-    const files = await glob(
-        `${directory}/**/*.glb`,
-        {
-            ignore:
-            {
-                ignored: (p) =>
-                {
-                    return /-(draco|ktx|compressed).glb$/.test(p.name)
-                }
-            }
-        }
-    )
+const root = path.resolve(process.argv[2] || 'static')
+const out = process.argv.indexOf('--out')
+if (out !== -1 && !process.argv[out + 1]) throw new Error('Missing output directory')
+const destination = out === -1 ? root : path.resolve(process.argv[out + 1])
+const cli = fileURLToPath(new URL('../node_modules/@gltf-transform/cli/bin/cli.js', import.meta.url))
 
-    for(const inputFile of files)
-    {
-        const ktx2File = inputFile.replace('.glb', '-compressed.glb')
-        const dracoFile = inputFile.replace('.glb', '-compressed.glb')
-        
-        const command = spawn(
-            'gltf-transform',
-            [
-                'etc1s',
-                inputFile,
-                ktx2File,
-                '--quality', '255',
-                '--verbose'
-            ]
-        )
-
-        command.stdout.on('data', data => { console.log(`stdout: ${data}`) })
-        command.stderr.on('data', data => { console.error(`stderr: ${data}`) })
-        command.on('close', code =>
-        {
-            const dracoCommand = spawn(
-                'gltf-transform',
-                [
-                    'draco',
-                    ktx2File,
-                    dracoFile,
-                    '--method', 'edgebreaker',
-                    '--quantization-volume', 'mesh',
-                    '--quantize-position', 12,
-                    '--quantize-normal', 6,
-                    '--quantize-texcoord', 6,
-                    '--quantize-color', 2,
-                    '--quantize-generic', 2
-                ]
-            )
-            dracoCommand.stdout.on('data', data => { console.log(`stdout: ${data}`) })
-            dracoCommand.stderr.on('data', data => { console.error(`stderr: ${data}`) })
-        })
-    }
+function run(command, ...args) {
+    const result = spawnSync(command, args, { stdio: 'inherit' })
+    if (result.error) throw result.error
+    if (result.status !== 0) throw new Error(command + ' failed: ' + (result.signal || result.status))
 }
 
-/**
- * Textures
- */
-{
-    // Get the current directory of the script.
-    const directory = path.join(path.dirname(path.join(fileURLToPath(import.meta.url), '..')), process.argv[2])
-    const files = await glob(
-        `${directory}/**/*.{png,jpg}`,
-        {
-            ignore: '**/{ui,favicons,social}/**'
-        }
-    )
+async function model(input, output, dir) {
+    await checkAsset(input)
+    const data = await readFile(input)
+    const json = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+    let source = input
+    if (json.images?.length) {
+        source = path.join(dir, 'textures.glb')
+        run(process.execPath, cli, 'etc1s', input, source, '--quality', '255')
+        await checkAsset(source)
+    }
+    if (!json.meshes?.length) return copyFile(source, output)
+    run(process.execPath, cli, 'draco', source, output, '--method', 'edgebreaker',
+        '--quantization-volume', 'mesh', '--quantize-position', '12', '--quantize-normal', '6',
+        '--quantize-texcoord', '6', '--quantize-color', '2', '--quantize-generic', '2')
+}
 
+function texturePreset(file) {
     const defaultPreset = '--nowarn --2d --t2 --encode etc1s --qlevel 255 --assign_oetf srgb --target_type RGB'
     const presets = [
         [ /test.png$/,                            '--nowarn --2d --t2 --encode etc1s --qlevel 255 --assign_oetf linear --target_type R --swizzle r001' ],
@@ -95,52 +53,41 @@ import sharp from 'sharp'
         [ /career\/.+png$/,                       '--nowarn --2d --t2 --encode uastc --assign_oetf srgb --target_type RG' ],
         [ /whispers\/whisperFlame.png$/,          '--nowarn --2d --t2 --encode etc1s --qlevel 255 --assign_oetf linear --target_type R' ],
     ]
-
-    for(const inputFile of files)
-    {
-        const ktx2File = inputFile.replace(/\.(png|jpg)$/, '.ktx')
-
-        let preset = presets.find(preset => preset[0].test(inputFile))
-
-        if(preset)
-            preset = preset[1]
-        else
-            preset = defaultPreset
-
-        const command = spawn(
-            'toktx',
-            [
-                ...preset.split(' '),
-                ktx2File,
-                inputFile,
-            ]
-        )
-
-        command.stdout.on('data', data => { console.log(inputFile); console.log(`stdout: ${data}`) })
-        command.stderr.on('data', data => { console.log(inputFile); console.error(`stderr: ${data}`) })
-        command.on('close', code =>
-        {
-            // console.log('finished:', ktx2File);
-        })
-    }
+    return (presets.find(([pattern]) => pattern.test(file))?.[1] ?? defaultPreset).split(' ')
 }
 
-/**
- * UI images
- */
-{
-    // Get the current directory of the script.
-    const directory = path.join(path.dirname(path.join(fileURLToPath(import.meta.url), '..')), process.argv[2])
-    const files = await glob(
-        `${directory}/ui/**/*.{png,jpg}`
-    )
+const files = await glob('**/*.{glb,png,jpg}', {
+    cwd: root, nodir: true, ignore: ['**/*-{draco,ktx,compressed}.glb', '**/{favicons,social}/**']
+})
+if (!files.length) throw new Error('No assets in ' + root)
+const outputs = new Set()
+const jobs = files.sort().map(file => {
+    const input = path.join(root, file)
+    const name = file.split(path.sep).join('/')
+    const suffix = name.endsWith('.glb') ? '-compressed.glb' : name.startsWith('ui/') ? '.webp' : '.ktx'
+    const target = path.join(destination, file.replace(/\.[^.]+$/, suffix))
+    if (outputs.has(target)) throw new Error('Duplicate output ' + target)
+    outputs.add(target)
+    return { input, target, name }
+})
 
-    for(const inputFile of files)
-    {
-        const webpFile = inputFile.replace(/\.(png|jpg)$/, '.webp')
-
-        await sharp(inputFile)
-            .webp({ quality: 80 })
-            .toFile(webpFile)
+for (const { input, target, name } of jobs) {
+    console.log(name, '->', target)
+    if (process.argv.includes('--dry-run')) continue
+    const parent = path.dirname(target)
+    await mkdir(parent, { recursive: true })
+    const dir = await mkdtemp(path.join(parent, '.compress-'))
+    try {
+        const output = path.join(dir, 'result' + path.extname(target))
+        if (target.endsWith('.glb')) await model(input, output, dir)
+        else if (target.endsWith('.webp')) await sharp(input).webp({ quality: 80 }).toFile(output)
+        else {
+            run('toktx', ...texturePreset(name), output + '2', input)
+            await rename(output + '2', output)
+        }
+        await checkAsset(output)
+        await rename(output, target)
+    } finally {
+        await rm(dir, { recursive: true, force: true })
     }
 }

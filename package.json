@@ -5,10 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode development",
-    "prebuild": "node --test",
+    "prebuild": "npm run typecheck && npm run map:validate && npm test",
     "build": "vite build --mode production",
     "preview": "vite preview",
-    "compress": "node scripts/compress.js static/"
+    "map:validate": "node scripts/validate-maps.js",
+    "map:optimize": "node scripts/compress.js static --out .map-build",
+    "compress": "node scripts/compress.js static/",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test"
   },
   "author": "",
   "license": "ISC",
@@ -30,6 +34,7 @@
     "howler": "^2.2.4",
     "msgpack-lite": "^0.2.2",
     "normalize-wheel": "^1.0.1",
+    "pinia": "^3.0.4",
     "seedrandom": "^3.0.5",
     "sharp": "^0.34.5",
     "stats-gl": "^4.2.3",
@@ -40,11 +45,17 @@
     "vite": "^8.3.5",
     "vite-plugin-node-polyfills": "^0.28.0",
     "vite-plugin-restart": "^2.0.0",
-    "vite-plugin-wasm": "^3.6.0"
+    "vite-plugin-wasm": "^3.6.0",
+    "vue": "^3.5.47"
   },
   "overrides": {
     "vite-plugin-restart": {
       "vite": "$vite"
     }
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "typescript": "5.9.3",
+    "vue-tsc": "^3.4.2"
   }
 }
