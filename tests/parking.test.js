@@ -1,3 +1,4 @@
+import { GameEngine } from '../sources/engine/core/GameEngine.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -29,8 +30,9 @@ function fixture(t, model)
         RAPIER, ticker, player, debug: { active: false }, world: {}, water: { surfaceElevation: -1 },
         objects: { add: (_, desc) => ({ physical: game.physics.getPhysical(desc) }) }
     }
-    const physics = game.physics = new Physics(game)
-    t.after(() => { physics.eventQueue.free(); physics.world.free() })
+    const engine = new GameEngine(ticker)
+    t.after(() => engine.dispose())
+    const physics = game.physics = engine.mount('physics', context => new Physics(game, context))
     physics.getPhysical({
         type: 'fixed', position: { x: 0, y: -0.5, z: 0 },
         colliders: [{ shape: 'cuboid', parameters: [100, 0.5, 100], category: 'floor' }]
