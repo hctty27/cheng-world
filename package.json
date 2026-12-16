@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode development",
-    "prebuild": "node --test",
+    "prebuild": "npm run typecheck && npm test",
     "build": "vite build --mode production",
     "preview": "vite preview",
-    "compress": "node scripts/compress.js static/"
+    "compress": "node scripts/compress.js static/",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test"
   },
   "author": "",
   "license": "ISC",
@@ -46,5 +48,8 @@
     "vite-plugin-restart": {
       "vite": "$vite"
     }
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   }
 }

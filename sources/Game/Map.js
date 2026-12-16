@@ -1,4 +1,4 @@
-import { clamp } from 'three/src/math/MathUtils.js'
+import { createMapProjection } from '../world/map/MapProjection.ts'
 import { Game } from './Game.js'
 
 export class Map
@@ -7,6 +7,8 @@ export class Map
     {
         this.game = Game.getInstance()
 
+        const size = this.game.terrain.size
+        this.worldToMap = createMapProjection({ centerX: 0, centerZ: 0, width: size, depth: size })
         this.initiated = false
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
@@ -155,23 +157,6 @@ export class Map
                     this.game.modals.close()
             }
         })
-    }
-
-    worldToMap(coordinates)
-    {
-        let x = coordinates.x
-        let y = typeof coordinates.z !== 'undefined' ? coordinates.z : coordinates.y
-
-        x /= this.game.terrain.size
-        y /= this.game.terrain.size
-
-        x += 0.5
-        y += 0.5
-
-        x = clamp(x, 0, 1)
-        y = clamp(y, 0, 1)
-
-        return { x, y }
     }
 
     update()
