@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { ReverseView, reverseEngaged, parkingVisible } from './ReverseView.js'
 import { Cockpit } from './Cockpit.js'
 import { su7 } from '../../data/vehicles.js'
 
@@ -7,6 +6,14 @@ const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
 const path = 'vehicle/su7-cockpit.glb?cb=1'
 const { clamp, damp } = THREE.MathUtils
+
+// Holding reverse while still moving forward applies the brakes first.
+// Keep R selected during a backwards coast, without triggering it on a collision.
+export function reverseEngaged(previous, throttle, speed)
+{
+    if(throttle < 0) return speed <= (previous ? 1 : 0.5)
+    return previous && speed < -0.2
+}
 
 export class DrivingView
 {
@@ -17,8 +24,6 @@ export class DrivingView
         this.active = false
         this.inertia = 0
         this.reversing = false
-        this.parking = false
-        this.lastManoeuvre = -Infinity
         this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
         this.forward = new THREE.Vector3()
         this.right = new THREE.Vector3()
@@ -151,13 +156,6 @@ export class DrivingView
         const changeDirection = this.reversing !== reverse
         this.reversing = reverse
         const cabin = driver && this.wantsCabin()
-        const parking = driver && parkingVisible(this.parking && sameCar,
-            reverse, speed, game.ticker.elapsed - this.lastManoeuvre)
-        if(parking && (reverse || Math.abs(speed) > 0.1)) this.lastManoeuvre = game.ticker.elapsed
-        if(parking) this.rear ??= new ReverseView(game)
-        if(this.parking !== parking)
-            this.rear?.show(parking)
-        this.parking = parking
         if(car?.antenna)
             car.antenna.head.visible = !driver
         if(cabin && !this.cockpit && !this.loading)
@@ -233,6 +231,6 @@ export class DrivingView
 
         camera.rotation.set(pitch + this.inertia * 0.026, this.yaw + this.look, 0, 'YXZ')
         if(cabin && this.cockpit)
-            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse, parking)
+            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse)
     }
 }

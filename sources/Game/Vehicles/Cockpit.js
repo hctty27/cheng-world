@@ -93,20 +93,14 @@ export class Cockpit
         }
     }
 
-    update(game, camera, heading, steering, speed, inertia, reverse, parking)
+    update(game, camera, heading, steering, speed, inertia, reverse)
     {
         this.root.position.copy(camera.position)
         this.root.rotation.y = heading
         this.root.translateZ(-0.032 * inertia)
         this.rearViewMirror.layout(camera, inertia)
         this.wheel.quaternion.setFromAxisAngle(axis, steering * 2.1)
-        this.inset.hidden = parking
-        if(parking)
-        {
-            this.map.dirty = true
-            this.map.nextDraw = 0
-        }
-        else this.map.update(game, heading)
+        this.map.update(game, heading)
         const night = THREE.MathUtils.clamp(game.dayCycles.properties.electricField.value, 0, 1)
         this.light.opacity = night
         this.halo.opacity = night * 0.25

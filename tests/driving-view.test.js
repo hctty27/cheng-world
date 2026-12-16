@@ -2,8 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Group, PerspectiveCamera, Vector3 } from 'three/webgpu'
-import { DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
-import { reverseEngaged, parkingVisible, ReverseView } from '../sources/Game/Vehicles/ReverseView.js'
+import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { Cockpit } from '../sources/Game/Vehicles/Cockpit.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
 import { su7, classic } from '../sources/data/vehicles.js'
@@ -119,7 +118,7 @@ test('Only the SU7 driver requests a cockpit, once, and failure permits retry', 
     assert.equal(driving.mode, 'overhead')
 })
 
-test('Braking from speed and rolling backwards without reverse input do not engage the camera', () =>
+test('Braking from speed and rolling backwards without reverse input do not select R', () =>
 {
     assert.equal(reverseEngaged(false, -1, 8), false)
     assert.equal(reverseEngaged(false, -1, 0.3), true)
@@ -130,21 +129,20 @@ test('Braking from speed and rolling backwards without reverse input do not enga
     assert.equal(reverseEngaged(true, 1, -0.1), false)
 })
 
-test('Parking keeps the cockpit and forward camera and clears on exit', t =>
+test('Reverse keeps the forward cockpit and map visible and clears R on exit', t =>
 {
     const { game, driving, update, view, chassis, prefs } = fixture(t)
     game.ticker.elapsed = 1
     game.player = { accelerating: 0 }
-    const visible = []
-    driving.rear = { show: state => visible.push(state) }
-    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), { root: new Group(), inset: {}, update() {} })
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), { root: Object.assign(new Group(), { visible: false }), inset: { hidden: true }, update() {} })
     driving.set('driver')
     update()
     const position = view.camera.position.clone()
     const rotation = view.camera.quaternion.clone()
     game.player.accelerating = -1
     update()
-    assert.ok(driving.reversing && driving.parking)
+    assert.ok(driving.reversing)
+    assert.equal(driving.cockpit.inset.hidden, false)
     assert.ok(driving.cockpit.root.visible && !chassis.visible)
     assert.deepEqual(view.camera.position, position)
     assert.ok(view.camera.quaternion.equals(rotation))
@@ -153,28 +151,15 @@ test('Parking keeps the cockpit and forward camera and clears on exit', t =>
     game.player.accelerating = 1
     game.physicalVehicle.forwardSpeed = 1
     update()
-    assert.ok(!driving.reversing && driving.parking)
-    game.physicalVehicle.forwardSpeed = 3
-    update()
-    assert.ok(!driving.parking)
+    assert.ok(!driving.reversing)
     game.physicalVehicle.forwardSpeed = 0
     game.player.accelerating = -1
     update()
     driving.set('overhead')
     update()
-    assert.deepEqual(visible, [true, false, true, false])
+    assert.ok(!driving.reversing)
     assert.equal(view.camera.fov, 25)
     assert.ok(chassis.visible)
-})
-
-test('Parking holds through brief stops and slow manoeuvres only', () =>
-{
-    assert.equal(parkingVisible(false, false, -1, 0), false)
-    assert.equal(parkingVisible(false, true, 0, Infinity), true)
-    assert.equal(parkingVisible(true, false, 0, 2.9), true)
-    assert.equal(parkingVisible(true, false, 0, 3), false)
-    assert.equal(parkingVisible(true, false, 2, 9), true)
-    assert.equal(parkingVisible(true, false, 10 / 3.6, 0), false)
 })
 
 test('Longitudinal camera motion is bounded, resettable, and respects reduced motion', t =>
@@ -221,30 +206,4 @@ test('Dashboard uses world coordinates, throttles draws, and refreshes stationar
     game.physicalVehicle.position.x++
     map.update(game, 0)
     assert.equal(draws[2][1], -1090)
-})
-
-test('Auxiliary cameras restore the main render target and cockpit even on a GPU error', async () =>
-{
-    const cockpit = { root: { visible: true } }
-    const chassis = { visible: false }
-    let target = 'main'
-    const renderer = { getRenderTarget: () => target, setRenderTarget: value => { target = value } }
-    const view = Object.assign(Object.create(ReverseView.prototype), {
-        game: { rendering: { renderer }, world: { visualVehicle: { parts: { chassis } } } },
-        rear: { capture() {
-            target = 'rear'
-            assert.equal(cockpit.root.visible, false)
-            assert.equal(chassis.visible, false)
-        } },
-        top: { capture() {
-            assert.equal(chassis.visible, true)
-            throw Error('GPU failure')
-        } }
-    })
-    await assert.rejects(view.capture({ cockpit, low: false }), /GPU failure/)
-    assert.equal(target, 'main')
-    assert.equal(cockpit.root.visible, true)
-    assert.equal(chassis.visible, false)
-    await view.capture({ cockpit, low: true })
-    assert.equal(target, 'main')
 })

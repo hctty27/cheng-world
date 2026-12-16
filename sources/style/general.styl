@@ -52,44 +52,6 @@ body
             box-shadow 0 4px 12px #0005
             pointer-events none
 
-.parking
-    display none
-    position absolute
-    z-index 5
-    border-radius 13px
-    overflow hidden
-    box-shadow 0 5px 24px #0006
-    border 2px solid #788799
-    touch-action manipulation
-    left 12px
-    top unquote('max(14px, env(safe-area-inset-top))')
-    width unquote('min(39vw, 47vh, 355px)')
-    cursor zoom-in
-
-    canvas
-        display block
-        width 100%
-
-    html.input-filter-wandering &:not([hidden]),
-    html.input-filter-racing &:not([hidden])
-        display block
-
-    &[aria-expanded="true"]
-        width unquote('min(76vw, 93vh, 800px)')
-        top auto
-        bottom 4vh
-        left 50%
-        transform translateX(-50%)
-        cursor zoom-out
-
-    @media (max-aspect-ratio: 1/1)
-        width unquote('min(69vw, 410px)')
-
-        &[aria-expanded="true"]
-            top 20vh
-            bottom auto
-            width 95vw
-
 .experience
     touch-action none
 
