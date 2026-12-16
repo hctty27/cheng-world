@@ -621,7 +621,7 @@ export class Player
         this.position2 = new THREE.Vector2(this.position.x, this.position.z)
         
         // View > Focus point
-        this.game.view.focusPoint.trackedPosition.copy(this.position)
+        this.game.view.focusPoint.trackedPosition.copy(this.game.physicalVehicle.renderPose.position)
 
         // View > Speed lines
         if(this.boosting && this.accelerating && this.game.physicalVehicle.speed > 15)
@@ -672,7 +672,7 @@ export class Player
         //     this.game.achievements.setProgress('speed', speedKmPerHour)
 
         // Distance driven
-        this.distanceDriven.value += this.game.physicalVehicle.xzSpeed * this.game.ticker.deltaScaled
+        this.distanceDriven.value += this.game.physicalVehicle.frameDistance
         const flooredDistanceDriven = Math.floor(this.distanceDriven.value)
 
         if(flooredDistanceDriven !== this.distanceDriven.floored)

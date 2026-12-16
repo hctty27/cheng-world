@@ -189,20 +189,21 @@ export class DrivingView
 
         view.focusPoint.isTracking = true
         const dt = game.ticker.delta
-        const heading = Math.atan2(-body.forward.x, -body.forward.z)
+        const pose = body.renderPose
+        const heading = Math.atan2(-pose.forward.x, -pose.forward.z)
         const delta = heading - this.yaw
         if(entering || driver) this.yaw = heading
         else this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-10 * dt))
 
         // Follow the horizontal heading, filtering suspension motion and ignoring roll.
-        const height = body.position.y
+        const height = pose.position.y
         const reset = entering || Math.abs(height - this.height) > 1 || this.vehicle !== car.vehicle
         this.vehicle = car.vehicle
         this.updateInertia(speed, game.ticker.deltaScaled ?? dt, reset || changeDirection || reverse)
         this.height = reset ? height : damp(this.height, height, 14, dt)
         this.forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
         this.right.set(-this.forward.z, 0, this.forward.x)
-        camera.position.copy(body.position)
+        camera.position.copy(pose.position)
         camera.position.y = this.height
         if(reverse)
         {

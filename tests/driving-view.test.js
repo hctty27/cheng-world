@@ -35,7 +35,7 @@ function fixture(t)
         ticker: { delta: 1 / 60 }, reveal: { step: 1 },
         world: { visualVehicle: { parts: { chassis }, wheels: { steering: 0 } } },
         physicalVehicle: {
-            forward: new Vector3(1, 0, 0), position: new Vector3(0, 1, 0),
+            renderPose: { forward: new Vector3(1, 0, 0), position: new Vector3(0, 1, 0) },
             chassis: { physical: { body: {} } }
         },
         RAPIER: { Ray: class {}, QueryFilterFlags: { EXCLUDE_SENSORS: 8 } },
