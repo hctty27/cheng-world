@@ -1,4 +1,4 @@
-import { Mirrors } from './Mirrors.js'
+import { RearViewMirror } from './RearViewMirror.js'
 import { CockpitMap } from './CockpitMap.js'
 import * as THREE from 'three/webgpu'
 
@@ -27,8 +27,8 @@ export class Cockpit
         this.root = new THREE.Group()
         this.root.scale.setScalar(0.653)
         this.root.add(model)
-        this.mirrors = new Mirrors(model)
-        this.root.add(this.mirrors.root)
+        this.rearViewMirror = new RearViewMirror(model)
+        this.root.add(this.rearViewMirror.root)
         model.position.set(0.398, -1.165, 0.005)
 
         // Cover the low-resolution baked screens with readable instruments.
@@ -98,7 +98,7 @@ export class Cockpit
         this.root.position.copy(camera.position)
         this.root.rotation.y = heading
         this.root.translateZ(-0.032 * inertia)
-        this.mirrors.layout(camera, inertia)
+        this.rearViewMirror.layout(camera, inertia)
         this.wheel.quaternion.setFromAxisAngle(axis, steering * 2.1)
         this.inset.hidden = parking
         if(parking)
