@@ -352,7 +352,7 @@ test('chase entry keeps the car framed and joins normal follow at aspect ' + asp
     assert.ok(endRotation.angleTo(camera.quaternion) < 1e-6)
 })
 
-test('chase entry checks obstacles and cancels when switching to overhead', t =>
+test('chase orbit ignores passing props, retains follow collision and cancels on switch', t =>
 {
     const { driving, game, view, update } = fixture(t)
     game.view = view
@@ -361,13 +361,36 @@ test('chase entry checks obstacles and cancels when switching to overhead', t =>
     driving.set('chase')
     driving.beginEntry()
     update()
+    const startDistance = driving.distance
     game.physics.world.castRay = () => ({ timeOfImpact: 3 })
     update()
-    assert.equal(driving.distance, 2.75)
+    assert.ok(Math.abs(driving.distance - startDistance) < 0.01)
+    assert.equal(driving.followDistance, 2.75)
     driving.set('overhead')
     update()
     assert.equal(driving.entry, null)
     assert.equal(view.camera.fov, view.defaultCamera.fov)
     driving.beginEntry()
     assert.equal(driving.entry, null)
+})
+
+test('a stalled frame cannot skip the windshield transition or trigger extra mirror renders', t =>
+{
+    const { driving, game, view, update } = fixture(t)
+    game.view = view
+    game.ticker.elapsed = 10
+    view.camera.position.set(13, 15, 13)
+    view.camera.lookAt(game.physicalVehicle.renderPose.position)
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
+        root: new Group(), inset: {}, update() {},
+        rearViewMirror: { render() { assert.fail('unexpected extra render') } }
+    })
+    driving.set('driver')
+    driving.beginEntry()
+    for(let i = 0; i < 20; i++)
+    {
+        game.ticker.elapsed += 0.09
+        update()
+    }
+    assert.ok(Math.abs(driving.entry.elapsed - 20000 / 30) < 0.001)
 })

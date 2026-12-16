@@ -128,6 +128,8 @@ export class DrivingView
                 return
             }
             this.warmCabin()
+            if(!this.reducedMotion?.matches && this.game.canvasElement)
+                this.prepareGlass()
         }
         catch(error)
         {
@@ -195,23 +197,30 @@ export class DrivingView
         this.entry = {
             chase, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
             turn: Math.atan2(Math.sin(angle), Math.cos(angle)),
-            elapsed: 0, last: performance.now(), eye: new THREE.Vector3()
+            elapsed: 0, last: this.frameTime(), eye: new THREE.Vector3()
         }
+    }
+
+    frameTime()
+    {
+        const seconds = this.game.ticker.elapsed
+        return Number.isFinite(seconds) ? seconds * 1000 : performance.now()
     }
 
     entryProgress(active)
     {
         const entry = this.entry
         if(!entry) return 1
-        const now = performance.now()
+        const now = this.frameTime()
         // Keep a slow first frame from skipping the entire approach.
-        entry.elapsed += clamp(now - entry.last, 0, 80)
+        entry.elapsed += clamp(now - entry.last, 0, 1000 / 30)
         entry.last = now
         const p = entry.elapsed / (entry.chase ? 1250 : 1550)
         const valid = entry.chase ? this.mode === 'chase' : this.wantsCabin()
         if(!active || !valid || p >= 1 || this.reducedMotion?.matches)
         {
             entry.layer?.remove()
+            this.glass = null
             this.entry = null
             return 1
         }
@@ -231,22 +240,31 @@ export class DrivingView
         return p
     }
 
-    // Capture only the last approach to the glass, after rendering and before
-    // the browser clears the drawing buffer. No pixel readback or second scene pass.
+    prepareGlass()
+    {
+        const canvas = this.game.canvasElement
+        const layer = document.createElement('canvas')
+        const scale = Math.min(1, 800 / Math.max(canvas.width, canvas.height))
+        layer.width = Math.max(1, Math.round(canvas.width * scale))
+        layer.height = Math.max(1, Math.round(canvas.height * scale))
+        const context = layer.getContext('2d', { alpha: false })
+        if(!context) return
+        layer.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;will-change:transform,opacity'
+        layer.setAttribute('aria-hidden', 'true')
+        context.fillRect(0, 0, layer.width, layer.height)
+        this.glass = context
+    }
+
     captureEntry()
     {
         const e = this.entry
         if(!e || e.chase || e.inside || e.radius > 1.85 || !e.radius) return
         e.inside = true
-        const canvas = this.game.canvasElement
-        const layer = document.createElement('canvas')
-        layer.width = Math.min(960, canvas.width)
-        layer.height = Math.round(layer.width * canvas.height / canvas.width)
-        const context = layer.getContext('2d')
+        const context = this.glass
         if(!context) return
-        context.drawImage(canvas, 0, 0, layer.width, layer.height)
-        layer.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999'
-        layer.setAttribute('aria-hidden', 'true')
+        this.glass = null
+        const layer = context.canvas
+        context.drawImage(this.game.canvasElement, 0, 0, layer.width, layer.height)
         this.game.domElement.append(layer)
         e.layer = layer
         e.captureRadius = e.radius
@@ -281,7 +299,15 @@ export class DrivingView
         const distance = 5.6 + Math.max(0, 1 - camera.aspect) * 2
         this.direction.copy(this.forward).multiplyScalar(-distance)
         this.direction.y = 2.55
-        let length = this.direction.length()
+        const followLength = this.direction.length()
+        // Query the actual driving position, not every prop swept by the intro.
+        const ray = new RAPIER.Ray(this.anchor, this.direction.normalize())
+        const hit = physics.world.castRay(ray, followLength, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+            undefined, undefined, body.chassis.physical.body)
+        const limit = hit ? Math.max(0.75, hit.timeOfImpact - 0.25) : followLength
+        const previous = this.followDistance ?? this.distance
+        this.followDistance = entering ? limit : Math.min(limit, damp(previous, followLength, 5, dt))
+        this.distance = this.followDistance
         let framing = 1
         if(this.entry?.chase)
         {
@@ -290,24 +316,18 @@ export class DrivingView
             framing = THREE.MathUtils.smoothstep(progress, 0, 1)
             this.anchor.lerp(e.focus, 1 - THREE.MathUtils.smoothstep(progress, 0, 0.56))
             this.orbitYaw = this.yaw + e.turn * (1 - align)
-            // Clear low lamps beside the spawn before descending behind the car.
-            const lift = Math.sin(Math.PI * framing) ** 2
-            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing) + 0.37 * lift
+            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing)
             this.direction.setFromSphericalCoords(1, Math.PI / 2 - elevation, this.orbitYaw)
 
             // Interpolate the visible span at the target, compensating for the
             // widening lens so the car grows steadily even on portrait screens.
             const tangent = fov => Math.tan(THREE.MathUtils.degToRad(fov / 2))
             const start = e.distance * tangent(e.fov)
-            const end = length * tangent(this.chaseFov)
-            length = start * (end / start) ** framing / tangent(camera.fov)
+            const end = followLength * tangent(this.chaseFov)
+            const orbit = start * (end / start) ** framing / tangent(camera.fov)
+            const correction = (this.followDistance - followLength) * THREE.MathUtils.smoothstep(progress, 0.65, 1)
+            this.distance = orbit + correction
         }
-        const ray = new RAPIER.Ray(this.anchor, this.direction.normalize())
-        const hit = physics.world.castRay(ray, length, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-            undefined, undefined, body.chassis.physical.body)
-        const limit = hit ? Math.max(0.75, hit.timeOfImpact - 0.25) : length
-        // Pull in immediately when blocked and ease back once clear.
-        this.distance = entering ? limit : Math.min(limit, damp(this.distance, length, 5, dt))
         camera.position.copy(this.anchor).addScaledVector(this.direction, this.distance)
         camera.position.y += Math.max(0, 3.5 - this.distance) * 0.8
         const horizontal = Math.hypot(this.direction.x, this.direction.z) * this.distance
@@ -340,11 +360,6 @@ export class DrivingView
         // Keep the exterior visible while loading or approaching the car.
         const driver = requested && (!this.wantsCabin() || !!this.cockpit)
         const interior = driver && (!this.entry || this.entry.inside)
-        if(this.entry && interior && !this.entry.delayed)
-        {
-            this.entry.delayed = true
-            this.cockpit.rearViewMirror.next = game.ticker.elapsed + 0.09
-        }
         const body = game.physicalVehicle
         const speed = Number.isFinite(body?.forwardSpeed) ? body.forwardSpeed : 0
         const sameCar = this.vehicle === car?.vehicle
@@ -437,11 +452,6 @@ export class DrivingView
         else if(this.entry)
         {
             this.approachSeat(camera, progress)
-            if(progress > 0.32 && !this.entry.refreshed)
-            {
-                this.entry.refreshed = true
-                this.cockpit.rearViewMirror.render(game, this)
-            }
         }
         if(cabin && this.cockpit)
         {
