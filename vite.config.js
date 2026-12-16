@@ -25,6 +25,7 @@ export default {
         rolldownOptions: {
             input: {
                 main: resolve(import.meta.dirname, 'sources/index.html'),
+                cape: resolve(import.meta.dirname, 'sources/cape.html'),
                 track: resolve(import.meta.dirname, 'sources/test-track.html')
             }
         },

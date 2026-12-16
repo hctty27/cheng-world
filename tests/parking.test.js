@@ -240,3 +240,138 @@ test('both track levels remain driveable across chunk boundaries at speed', asyn
         assert.equal(game.physics.world.bodies.len(),2)
     }
 })
+
+test('SU7 completes a Cape Bay lap on the generated deck with no terrain floor', async (t) => {
+    const { buildRoad, stations, nearest } = await import('../sources/maps/cape/layout.ts')
+    const { bindRoad } = await import('../sources/maps/cape/physics.js')
+    const road = buildRoad()
+    const { game, player, car, tick } = fixture(t, vehicles[0])
+    game.physics.world.removeRigidBody(game.physics.physicals[0].body)
+    const remove = bindRoad(game, road)
+    const point = stations(road)[0]
+    game.environment = dryEnvironment({ groundHeight: (p) => road.heightAt(p) ?? 0 })
+    car.moveTo(point.position, point.yaw)
+    tick(60, 90)
+    let distance = 0,
+        last = 0,
+        max = 0,
+        air = 0
+    // Follow a point about ten units ahead, lifting off above 14 units/s.
+    for (let i = 0; i < 5200; i++) {
+        const { d, index } = nearest(road, car.position.x, car.position.z)
+        const n = road.centers.length
+        const dest = road.centers[(index + 6) % n],
+            dx = dest.x - car.position.x,
+            dz = dest.z - car.position.z
+        const err = Math.atan2(dx * car.forward.z - dz * car.forward.x, dx * car.forward.x + dz * car.forward.z)
+        player.steering = Math.max(-1, Math.min(1, err * 0.88))
+        player.accelerating = car.xzSpeed < 14 ? 1 : 0
+        if (!car.wheels.inContactCount) air++
+        max = Math.max(max, d)
+        distance += ((index - last + n * 1.5) % n) - n * 0.5
+        last = index
+
+        tick()
+        if (distance >= n) break
+    }
+    assert.equal(air, 0)
+    assert.ok(max < 3)
+    remove()
+    assert.equal(game.physics.world.bodies.len(), 1)
+    assert.ok(distance >= road.centers.length)
+})
+
+test('SU7 drives a continuous circuit through both Cape Bay intersections and around the clock tower', async (t) => {
+    const { buildRoad } = await import('../sources/maps/cape/layout.ts')
+    const { bindRoad } = await import('../sources/maps/cape/physics.js')
+    const { district, townY } = await import('../sources/maps/cape/town.ts')
+    const road = buildRoad()
+    const { game, player, car, tick } = fixture(t, vehicles[0])
+    game.physics.world.removeRigidBody(game.physics.physicals[0].body)
+    const remove = bindRoad(game, road)
+    game.environment = dryEnvironment({ groundHeight: (p) => district(p.x,p.z) ? townY : road.heightAt(p) ?? 0 })
+    car.moveTo({ x: -112, y: 5.45, z: 85 }, Math.PI / 2)
+    tick(60, 90)
+    for (const [x, z] of [[-112, 48], [-69, 48], [-69, 134], [-114, 134], [-114, 85]]) {
+        for (let i = 0; i < 1100; i++) {
+            const dx = x - car.position.x, dz = z - car.position.z
+            if (Math.hypot(dx, dz) < 5) break
+            const err = Math.atan2(dx * car.forward.z - dz * car.forward.x, dx * car.forward.x + dz * car.forward.z)
+            player.steering = Math.max(-1, Math.min(1, err * 0.95))
+            player.accelerating = car.xzSpeed < 6 ? 1 : 0
+            tick()
+            assert.ok(car.wheels.inContactCount > 0)
+            assert.ok(car.position.y > 4.3 && car.position.y < 6)
+        }
+        assert.ok(Math.hypot(x - car.position.x, z - car.position.z) < 5, 'missed ' + [x, z] + ' at ' + car.position.toArray())
+    }
+    remove()
+})
+
+test('SU7 takes all five Cape Bay branches in both directions from ring to ring', async (t) => {
+    const { buildRoad } = await import('../sources/maps/cape/layout.ts')
+    const { bindRoad } = await import('../sources/maps/cape/physics.js')
+    const { groundHeight } = await import('../sources/maps/cape/routes.ts')
+    const road = buildRoad()
+    const { game, player, car, tick } = fixture(t, vehicles[0])
+    game.physics.world.removeRigidBody(game.physics.physicals[0].body)
+    const remove = bindRoad(game, road)
+    game.environment = dryEnvironment({ groundHeight: (p) => groundHeight(road, p) })
+    for (const branch of road.routes) for (const dir of [1, -1]) {
+        const [start, end] = dir === 1 ? [branch.from, branch.to] : [branch.to, branch.from]
+        const n = road.normals[start.index]
+        const path = [
+            ...road.centers.slice(start.index - 11, start.index + 1),
+            ...(dir === 1 ? branch.centers : branch.centers.slice().reverse()),
+            ...road.centers.slice(end.index, end.index + 11)
+        ]
+        player.steering = player.accelerating = 0
+        player.braking = 1
+        car.moveTo(path[0].clone().setY(path[0].y + 1.45), Math.atan2(n.x, n.z))
+        tick(60, 90)
+        player.braking = 0
+        let i = 0
+        for (let frame = 0; frame < 2600 && i < path.length; frame++) {
+            const { x, z } = car.position
+            while (i < path.length && Math.hypot(path[i].x - x, path[i].z - z) < 6) i++
+            if (i === path.length) break
+            const dx = path[i].x - x, dz = path[i].z - z
+            const err = Math.atan2(dx * car.forward.z - dz * car.forward.x, dx * car.forward.x + dz * car.forward.z)
+            player.steering = Math.max(-1, Math.min(1, err * 1.14))
+            player.accelerating = car.xzSpeed < 6 ? 1 : 0
+            tick()
+            assert.ok(car.wheels.inContactCount > 0, branch.id + ' airborne ' + [dir, i, x, z])
+        }
+        assert.equal(i, path.length, branch.id + ' missed ' + [dir, i, car.position.x, car.position.z])
+    }
+    remove()
+})
+
+test('SU7 drives into every lookout and garage bay forward and in reverse', async (t) => {
+    const { buildRoad } = await import('../sources/maps/cape/layout.ts')
+    const { bindRoad } = await import('../sources/maps/cape/physics.js')
+    const { bays, inBay, groundHeight } = await import('../sources/maps/cape/routes.ts')
+    const { game, player, car, tick } = fixture(t, vehicles[0])
+    game.physics.world.removeRigidBody(game.physics.physicals[0].body)
+    const road = buildRoad()
+    const remove = bindRoad(game, road)
+    game.environment = dryEnvironment({ groundHeight: (p) => groundHeight(road, p) })
+    for (const dir of [-1, 1]) for (const { x, y, z, name } of bays) {
+        const side = Math.sign(x)
+        player.accelerating = 0
+        player.braking = 1
+        car.moveTo({ x: x - side * 9, y: y + 1.45, z }, dir === side ? 0 : Math.PI)
+        tick(60, 90)
+        player.braking = 0
+        for (let i = 0; i < 600 && (x - car.position.x) * side > 0.25; i++) {
+            player.accelerating = car.xzSpeed < 2.2 ? dir : 0
+            tick()
+        }
+        player.accelerating = 0
+        player.braking = 1
+        tick(60, 90)
+        assert.equal(inBay(car.position.x, car.position.z, car.xzSpeed, car.forward.x), name)
+        assert.equal(car.wheels.inContactCount, 4)
+    }
+    remove()
+})
