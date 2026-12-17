@@ -301,7 +301,7 @@ test('SU7 can land at every eastern stop and jump to either island year round', 
     const {classicSpawns}=await import('../sources/maps/classic/spawns.js')
     const {jumps}=await import('../sources/maps/classic/leaps.js')
     game.physics.getPhysical({type:'fixed',friction:.2,colliders:buildRidge().colliders})
-    for(const {sign,z} of jumps){
+    for(const boost of [0,1])for(const {sign,z} of jumps){
         const spawns=game.respawns=classicSpawns([],'landing')
         const start={x:sign*67,y:3,z}
         spawns.items.set('landing',{name:'landing',position:start,rotation:sign<0?Math.PI:0})
@@ -309,7 +309,8 @@ test('SU7 can land at every eastern stop and jump to either island year round', 
         player.accelerating=player.boosting=0
         tick(60,100)
         let airborne=false,peak=0
-        player.accelerating=player.boosting=1
+        player.accelerating=1
+        player.boosting=boost
         const goal=sign<0?'ridge':'town'
         for(let i=0;i<140&&!spawns.canVisit(goal);i++){
             tick()
@@ -317,6 +318,6 @@ test('SU7 can land at every eastern stop and jump to either island year round', 
             peak=Math.max(peak,car.position.y)
             if(Math.abs(car.position.x)>90)player.accelerating=player.boosting=0
         }
-        assert.ok(airborne && spawns.canVisit(goal),JSON.stringify({goal,peak,pos:car.position,velocity:car.velocity}))
+        assert.ok(airborne && spawns.canVisit(goal),JSON.stringify({goal,boost,peak,pos:car.position,velocity:car.velocity}))
     }
 })

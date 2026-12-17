@@ -147,7 +147,7 @@ export default {
     "whispers.preview": "在这里留言",
     "map.altar": "祭坛",
     "map.bowling": "保龄球馆",
-    "map.locked": "首次登陆后可传送",
+    "map.locked": "首次登岛后可传送",
     "map.discovered.west": "发现西湾岛 · 已解锁传送",
     "map.discovered.east": "发现东岸岛 · 已解锁传送",
     "map.town": "时光广场",

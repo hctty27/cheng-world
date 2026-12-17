@@ -61,7 +61,9 @@ export const classic = {
             const note=document.createElement('div')
             note.setAttribute('role','status')
             note.className='island-discovery'
-            note.textContent=world.game.i18n.t('map.discovered.'+side)
+            note.textContent=side==='west'
+                ? world.game.i18n.t('map.discovered.west')
+                : world.game.i18n.t('map.discovered.east')
             document.body.append(note)
             setTimeout(()=>note.remove(),4200)
         }
