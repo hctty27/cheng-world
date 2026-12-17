@@ -1,3 +1,4 @@
+import { classicSpawns } from '../sources/maps/classic/spawns.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -19,18 +20,26 @@ function fixture(manifest = classicManifest) {
     return { manager, adapter }
 }
 
-test('classic GLB resolves every minimap pin and preserves unlisted spawns', async () => {
+test('classic map resolves every minimap pin and preserves unlisted spawns', async () => {
     const { manager } = fixture()
     assert.equal(manager.select().manifest.id, 'classic')
     const url = new URL('../static/respawns/respawnsReferences.glb', import.meta.url)
     const bytes = await readFile(url)
     const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
-    const spawns = new Respawns(scene.children, classicManifest.defaultSpawn, classicManifest.spawnHeight)
+    const spawns = classicSpawns(scene.children, classicManifest.defaultSpawn)
     manager.validateSpawns(spawns)
     assert.equal(spawns.getDefault().position.y, 4)
+    assert.equal(spawns.getDefault().name, "landing")
+    assert.equal(spawns.getByName('westBridge'), undefined)
+    assert.equal(classicSpawns(scene.children, 'ridge').getDefault().name, 'ridge')
+    assert.equal(spawns.canVisit('landing'), true)
+    for(const name of ['ridge', 'town']) {
+        assert.equal(spawns.canVisit(name), false)
+        assert.ok(Math.abs(spawns.getClosest(spawns.getByName(name).position).position.x) < 96)
+    }
     assert.ok(spawns.getByName('bridge'))
     assert.equal(classicManifest.locations.some(pin => pin.respawnName === 'bridge'), false)
-    assert.throws(() => manager.validateSpawns(new Respawns(scene.children, 'missing')), /override/)
+    assert.throws(() => manager.validateSpawns(classicSpawns(scene.children, 'missing')), /override/)
     assert.throws(() => manager.mount({}, {}), /Validate/)
 })
 

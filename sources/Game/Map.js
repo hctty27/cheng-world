@@ -18,6 +18,20 @@ export class Map
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
 
+        const { width, depth } = manifest.bounds
+        if(width !== depth) {
+            this.modal.element.style.width = 'min(96vw, 1200px, '+(86*width/depth)+'vh)'
+            this.modal.element.style.maxWidth = 'none'
+            this.modal.element.style.height = 'auto'
+            this.modal.element.style.aspectRatio = width + ' / ' + depth
+        }
+        if(width >= 2*depth && this.element.parentNode) {
+            const pane = this.pane = document.createElement('div')
+            pane.classList.add('island-viewport')
+            this.element.before(pane)
+            pane.append(this.element)
+            this.context.onDispose(() => pane.replaceWith(this.element))
+        }
         this.setTrigger()
         this.setInputs()
 
@@ -26,7 +40,12 @@ export class Map
             if(!this.initiated)
                 this.init()
 
+            for(const refresh of this.locations.refresh) refresh()
             this.texture.update()
+            if(this.pane) requestAnimationFrame(() => {
+                const { x } = this.worldToMap(this.game.physicalVehicle.position)
+                this.pane.scrollLeft = x*this.pane.scrollWidth - this.pane.clientWidth/2
+            })
         })
     }
 
@@ -49,7 +68,7 @@ export class Map
 
     setLocations()
     {
-        this.locations = {}
+        this.locations = {refresh:[]}
         this.locations.items = this.manifest.locations
 
         for(const item of this.locations.items)
@@ -73,10 +92,17 @@ export class Map
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
             element.style.zIndex = Math.round(mapPosition.y * 1000)
             
+            if(this.game.respawns.canVisit) this.locations.refresh.push(() => {
+                const locked = !this.game.respawns.canVisit(item.respawnName)
+                element.classList.toggle('is-locked',locked)
+                element.setAttribute('aria-disabled',String(locked))
+                element.title=locked ? this.game.i18n.t('map.locked') : ''
+            })
             this.element.append(element)
 
             element.addEventListener('click', () =>
             {
+                if(this.game.respawns.canVisit?.(item.respawnName) === false) return
                 this.context.events.emit('teleport', item.respawnName)
             }, { signal: this.signal })
             this.context.onDispose(() => element.remove())
@@ -100,10 +126,16 @@ export class Map
         this.texture = {}
         this.texture.element = this.element.querySelector('.js-texture')
         this.texture.previousUrl = null
+        this.context.onDispose(() => this.texture.canvas?.remove())
 
         this.texture.element.addEventListener('load', () =>
         {
-            this.texture.element.classList.add('is-visible')
+            const image = this.texture.element
+            if(!this.artwork) return image.classList.add('is-visible')
+            this.texture.canvas?.remove()
+            const canvas = this.texture.canvas = this.artwork(image)
+            canvas.classList.add('texture','is-visible')
+            image.after(canvas)
         }, { signal: this.signal })
         
         this.texture.update = () =>

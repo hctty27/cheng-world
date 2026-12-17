@@ -253,6 +253,7 @@ export class Physics
             vehicle.updatePrePhysics(step)
             this.stepWorld()
             vehicle.updatePostPhysics(step)
+            this.game.respawns?.afterStep?.(vehicle, this.game.player)
         }
         vehicle.interpolate(this.accumulator / step)
     }

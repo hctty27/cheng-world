@@ -409,7 +409,7 @@ export class WaterSurface
             enabled: false,
             colliders:
             [
-                { shape: 'cuboid', parameters: [ 256, this.ice.halfThickness, 256 ] },
+                { shape: 'cuboid', parameters: [ 300, this.ice.halfThickness, 256 ] },
             ]
         })
     }

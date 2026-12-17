@@ -1,7 +1,17 @@
+import { grove, eastHeight } from './festival/layout.js'
+import { mountFestival } from './festival/visit.js'
+import { dressVerge } from './roadside.js'
+import { addMill } from './windmill.js'
+import { classicArtwork } from './artwork.js'
+import { buildRidge } from './ridgeMesh.js'
+import { woodland } from './ridge.js'
+import { DoubleSide, Mesh, Object3D } from 'three/webgpu'
+import { attribute } from 'three/tsl'
+import { MeshDefaultMaterial } from '../../Game/Materials/MeshDefaultMaterial.js'
 import { classicEnvironment } from './environment.ts'
 import { World } from '../../Game/World/World.js'
 import { Terrain } from '../../Game/Terrain.js'
-import { Respawns } from '../../Game/Respawns.js'
+import { classicSpawns } from './spawns.js'
 import { classicManifest } from './manifest.ts'
 import { classicResources } from './resources.js'
 
@@ -16,7 +26,9 @@ export const classic = {
 
     createRespawns(resources, defaultName)
     {
-        return new Respawns(resources.respawnsReferencesModel.scene.children, defaultName, classicManifest.spawnHeight)
+        let storage
+        try { storage=window.localStorage } catch { /* Session only. */ }
+        return classicSpawns(resources.respawnsReferencesModel.scene.children, defaultName, storage)
     },
 
     createWorld(game)
@@ -26,12 +38,55 @@ export const classic = {
 
     createTerrain(game)
     {
-        return new Terrain(game, classicManifest.bounds.width, classicManifest.subdivisions)
+        return new Terrain(game, classicManifest.terrainSize, classicManifest.subdivisions)
     },
 
     mount(world)
     {
+        // Extend the existing instanced foliage before World creates its tree batches.
+        const trees = woodland()
+        const eastTrees = grove.map(([x,z,species,scale]) => ({
+            x,z,species,scale,y:eastHeight(x,z)-.14,angle:z
+        }))
+        dressVerge(world.game.resources)
+        for(const {x,y,z,species,scale,angle} of [...trees,...eastTrees]) {
+            const marker = new Object3D()
+            marker.position.set(x,y,z)
+            marker.rotation.y = angle
+            marker.scale.setScalar(scale)
+            world.game.resources[species+'TreesReferencesModel'].scene.add(marker)
+            marker.updateMatrixWorld()
+        }
+        world.game.respawns.onDiscovery = side => {
+            const note=document.createElement('div')
+            note.setAttribute('role','status')
+            note.className='island-discovery'
+            note.textContent=side==='west'
+                ? world.game.i18n.t('map.discovered.west')
+                : world.game.i18n.t('map.discovered.east')
+            document.body.append(note)
+            setTimeout(()=>note.remove(),4200)
+        }
         world.step(1)
+        const ridge = buildRidge()
+        const material = new MeshDefaultMaterial({
+            colorNode: attribute('ridgeTint','vec3'), side: DoubleSide, hasLightBounce: false
+        })
+        const lanterns = new Mesh(ridge.lamps,new MeshDefaultMaterial({
+            colorNode: attribute('ridgeTint','vec3'), unlitMix:.96, hasLightBounce:false
+        }))
+        lanterns.name = 'West Bay lanterns'
+        world.game.scene.add(lanterns)
+        addMill(world.game,material)
+        for(const key of ['land','crests','road','trim']) {
+            const piece = new Mesh(ridge[key],key==='road' ? world.scenery.road.material : material)
+            piece.name = 'Ridge ' + key
+            piece.castShadow = piece.receiveShadow = true
+            world.game.scene.add(piece)
+        }
+        world.game.physics.getPhysical({type:'fixed',friction:.2,colliders:ridge.colliders})
+        const winter = mountFestival(world.game, material, lanterns.material)
+        world.game.map.artwork = classicArtwork(ridge.land, trees, winter)
     },
 
     reset(world)
