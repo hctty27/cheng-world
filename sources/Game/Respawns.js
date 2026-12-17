@@ -48,13 +48,14 @@ export class Respawns
         return this.items.get(this.defaultName)
     }
 
-    getClosest(position)
+    getClosest(position, accept = null)
     {
         let closestItem = null
         let closestDistance = Infinity
 
         this.items.forEach((item) =>
         {
+            if(accept && !accept(item)) return
             const distance = Math.hypot(item.position.x - position.x, item.position.z - position.z)
 
             if(distance < closestDistance)

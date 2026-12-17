@@ -241,20 +241,11 @@ test('both track levels remain driveable across chunk boundaries at speed', asyn
     }
 })
 
-test('SU7 crosses West Bay Bridge and circles the mountain in both directions', async t => {
-    const { route, stops, bridge } = await import('../sources/maps/classic/ridge.js')
+test('SU7 circles the mountain in both directions', async t => {
+    const { route, stops } = await import('../sources/maps/classic/ridge.js')
     const { buildRidge } = await import('../sources/maps/classic/ridgeMesh.js')
     const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
-    // Start from the original race straight, with the original ground under the wheels.
     game.physics.world.removeRigidBody(game.physics.physicals.find(p => p.type === 'fixed').body)
-    const { readFile } = await import('node:fs/promises')
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
-    const bytes = await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
-    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
-    const { attributes, index } = scene.children[0].geometry
-    game.physics.getPhysical({type:'fixed',colliders:[{
-        shape:'trimesh', category:'floor', parameters:[attributes.position.array,new Uint32Array(index.array)]
-    }]})
     const { colliders } = buildRidge()
     game.physics.getPhysical({ type:'fixed', friction:.2, colliders })
     for(const {p,yaw} of Object.values(stops)) {
@@ -263,14 +254,10 @@ test('SU7 crosses West Bay Bridge and circles the mountain in both directions', 
         assert.equal(car.wheels.inContactCount,4)
         assert.ok(Math.abs(car.position.y-p.y-1.1)<.25)
     }
-    const approach = Array.from({length:7},(_,i)=>({
-        p:bridge[0].p.clone().set(-36-i,0,-7),yaw:Math.PI
-    }))
-    const link = [...approach,...bridge.filter((_,i)=>i%2===0)]
     for(const ring of [route,route.slice().reverse()]) {
-        const path = [...link,...ring,...link.slice().reverse()]
+        const path = ring
         const {p,yaw} = path[1]
-        car.moveTo({x:p.x,y:p.y+2,z:p.z},yaw)
+        car.moveTo({x:p.x,y:p.y+2,z:p.z},yaw+(ring===route?0:Math.PI))
         player.accelerating = player.steering = 0
         tick(60,80)
         let i=1, peak=0
@@ -286,12 +273,11 @@ test('SU7 crosses West Bay Bridge and circles the mountain in both directions', 
             peak=Math.max(peak,pos.y)
             assert.ok(pos.distanceTo(path[i].p)<4, 'off route at '+i+' '+pos.toArray())
         }
-        assert.ok(car.position.x > -43)
         assert.ok(peak>16 && i>=path.length-6, 'stopped at '+i)
     }
 })
 
-test('SU7 drives directly into the village over the eastern shore and can land at every eastern stop', async t => {
+test('SU7 can land at every eastern stop and jump to either island year round', async t => {
     const { buildTown } = await import('../sources/maps/classic/festival/town.js')
     const { destinations } = await import('../sources/maps/classic/festival/layout.js')
     const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
@@ -311,12 +297,26 @@ test('SU7 drives directly into the village over the eastern shore and can land a
         assert.equal(car.wheels.inContactCount,4)
         assert.ok(Math.abs(car.position.y-1.6)<.25)
     }
-    car.moveTo({x:75,y:2,z:6},0)
-    tick(60,100)
-    for(let i=0;i<1100 && car.position.x<destinations.town.x;i++){
-        player.accelerating = car.xzSpeed<7 ? .4 : 0
-        tick()
-        assert.ok(car.position.y>.6 && Math.abs(car.position.z-6)<3,car.position.toArray().join())
+    const {buildRidge}=await import('../sources/maps/classic/ridgeMesh.js')
+    const {classicSpawns}=await import('../sources/maps/classic/spawns.js')
+    const {jumps}=await import('../sources/maps/classic/leaps.js')
+    game.physics.getPhysical({type:'fixed',friction:.2,colliders:buildRidge().colliders})
+    for(const {sign,z} of jumps){
+        const spawns=game.respawns=classicSpawns([],'landing')
+        const start={x:sign*67,y:3,z}
+        spawns.items.set('landing',{name:'landing',position:start,rotation:sign<0?Math.PI:0})
+        car.moveTo(start,sign<0?Math.PI:0)
+        player.accelerating=player.boosting=0
+        tick(60,100)
+        let airborne=false,peak=0
+        player.accelerating=player.boosting=1
+        const goal=sign<0?'ridge':'town'
+        for(let i=0;i<140&&!spawns.canVisit(goal);i++){
+            tick()
+            if(Math.abs(car.position.x)>89 && Math.abs(car.position.x)<98 && !car.wheels.inContactCount)airborne=true
+            peak=Math.max(peak,car.position.y)
+            if(Math.abs(car.position.x)>90)player.accelerating=player.boosting=0
+        }
+        assert.ok(airborne && spawns.canVisit(goal),JSON.stringify({goal,peak,pos:car.position,velocity:car.velocity}))
     }
-    assert.ok(car.position.x>=destinations.town.x,car.position.toArray().join())
 })

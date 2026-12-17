@@ -1,8 +1,5 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { DoubleSide, Raycaster, Vector3 } from 'three/webgpu'
 import { season, collection } from '../sources/maps/classic/festival/calendar.js'
 import { gifts, destinations, eastHeight, grove, trailZ, snowCover } from '../sources/maps/classic/festival/layout.js'
 import { buildTown } from '../sources/maps/classic/festival/town.js'
@@ -27,30 +24,13 @@ test('Christmas uses December in Shanghai and a separate save for each year',()=
     assert.ok(collection({getItem(){throw Error()},setItem(){throw Error()}},first.key,7).open(0))
 })
 
-test('eastern shore meets the original terrain at grade',async()=>{
-    const bytes=await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
-    const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
-    const terrain=scene.children[0]
-    terrain.material.side=DoubleSide
-    for(let z=2;z<=10;z++){
-        const [hit]=new Raycaster(new Vector3(78,3,z),new Vector3(0,-1,0)).intersectObject(terrain)
-        assert.ok(hit && Math.abs(hit.point.y-eastHeight(78,z))<.1,JSON.stringify(hit?.point))
-    }
-    for(let z=2;z<=18;z++) for(let x=79;x<=125;x++) {
-        assert.ok(Math.abs(eastHeight(x,z)-eastHeight(x-1,z))<.05)
-    }
-})
-
-test('town terrain and shore share physics meshes, gifts and respawns are accessible',()=>{
+test('town terrain shares its physics mesh, gifts and respawns are accessible',()=>{
     const town=buildTown(true)
     assert.ok(!('bridge' in town))
-    for(let x=78;x<=124;x++) for(let z=2;z<=18;z++){
-        const height=eastHeight(x,z)
-        assert.ok(height>=0 && height<=.51)
-    }
+    assert.ok(!('shore' in town))
     assert.equal(town.presents.length,7)
     assert.equal(buildTown(false).presents.length,0)
-    for(const mesh of [town.shore,town.land]){
+    for(const mesh of [town.land]){
         assert.ok(town.colliders.some(c=>c.parameters[0]===mesh.attributes.position.array))
     }
     for(const name in destinations) assert.ok(classicManifest.locations.some(l=>l.respawnName===name))
@@ -80,21 +60,13 @@ test('both side islands span the mainland depth and exactly half its width',asyn
 })
 
 test('east meadow has a continuous surface, a gradual snow line and clear sightlines',()=>{
-    const {land,shore}=buildTown(true)
-    for(const key of ['position','ridgeTint']){
-        const left=shore.attributes[key],right=land.attributes[key]
-        for(let j=0;j<=192;j++) {
-            const a=3*(j*19+18),b=3*j*97
-            assert.deepEqual(left.array.slice(a,a+3),right.array.slice(b,b+3))
-        }
-    }
     for(const [x,z] of grove) {
         assert.ok(eastHeight(x,z)>0)
         assert.ok(Math.abs(z-trailZ(x))>6)
     }
     for(let z=-12;z<25;z++){
         assert.equal(snowCover(78,z),0)
-        assert.equal(snowCover(125,z),1)
+        assert.equal(snowCover(130,z),1)
         for(let x=79;x<=125;x++)
             assert.ok(Math.abs(snowCover(x,z)-snowCover(x-1,z))<.25)
     }

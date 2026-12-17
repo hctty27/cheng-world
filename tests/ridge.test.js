@@ -6,7 +6,7 @@ import { DoubleSide, Raycaster, Vector3 } from 'three/webgpu'
 import { createMapProjection } from '../sources/world/map/MapProjection.ts'
 import { classicManifest } from '../sources/maps/classic/manifest.ts'
 import { classicSpawns } from '../sources/maps/classic/spawns.js'
-import { bridge, route, woodland, nearestRoad, ridgeGround, stops } from '../sources/maps/classic/ridge.js'
+import { route, woodland, nearestRoad, ridgeGround, stops } from '../sources/maps/classic/ridge.js'
 import { buildRidge } from '../sources/maps/classic/ridgeMesh.js'
 
 test('western island extends the map without stretching the original terrain', () => {
@@ -39,31 +39,21 @@ test('road has no inverted triangles and forest stays clear of both lanes', () =
     for(const tree of trees) assert.ok(nearestRoad(tree.x,tree.z).margin>1.5)
 })
 
-test('the flared mainland entrance meets existing terrain at wheel height', async () => {
+test('both takeoffs start on the mainland and end before open water',async()=>{
     const bytes = await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
     const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
     const terrain = scene.children[0]
-    terrain.material.side = DoubleSide
-    for(const {p,side} of [bridge[0]]) {
-        for(const offset of [-9,-6,-3,0,3,6,9]) {
-            const origin = p.clone().addScaledVector(side,offset).setY(3)
-            const [hit] = new Raycaster(origin,new Vector3(0,-1,0)).intersectObject(terrain)
-            assert.ok(hit && Math.abs(p.y-hit.point.y)<.08, JSON.stringify(hit?.point))
+    terrain.material.side=DoubleSide
+    const {crests}=buildRidge()
+    const {jumps}=await import('../sources/maps/classic/leaps.js')
+    for(const {sign,z} of jumps){
+        for(const dz of [-2,0,2]){
+            const [hit]=new Raycaster(new Vector3(sign*73,5,z+dz),new Vector3(0,-1,0)).intersectObject(terrain)
+            assert.ok(hit && Math.abs(hit.point.y)<.12,JSON.stringify(hit?.point))
         }
     }
-})
-
-test('West Bay Bridge has two flush, open junctions and no obstructing guardrails', () => {
-    const {colliders} = buildRidge()
-    const landing = bridge.at(-1)
-    assert.ok(Math.abs(landing.p.x - (route[0].p.x + route[0].width)) < .001)
-    assert.ok(Math.abs(landing.p.y-route[0].p.y)<.001)
-    assert.ok(route[0].p.distanceTo(route.at(-1).p)<.001)
-    for(const row of [bridge[0],landing]) {
-        assert.ok(row.width>8)
-        assert.ok(!colliders.some(c=>c.shape==='cuboid' && Math.abs(c.position.x-row.p.x)<1 && Math.abs(c.position.z-row.p.z)<8))
-    }
-    for(const {p} of bridge) assert.ok(Math.abs(ridgeGround(p)-p.y)<.001)
+    assert.ok( crests.attributes.position.array.every((v,i)=>i%3!==0 || Math.abs(v)<=84) )
+    assert.equal(classicManifest.locations.some(l=>l.respawnName==='westBridge'),false)
 })
 
 test('retired pier is absent and the main spawn stays at landing', () => {
@@ -72,21 +62,10 @@ test('retired pier is absent and the main spawn stays at landing', () => {
     assert.equal(classicSpawns([],'pier').getDefault(),undefined)
 })
 
-test('western approaches share the island edge and keep the central channel open',()=>{
-    const {land,banks,colliders}=buildRidge()
-    const bank=banks.attributes.position
-    assert.ok(colliders.some(c=>c.parameters[0]===bank.array))
-    for(let j=0;j<=52;j++){
-        const i=j*54
-        const islandEdge=(bank.getZ(i)+96)*97+96
-        assert.equal(bank.getY(i),land.attributes.position.getY(islandEdge))
-        assert.ok(bank.getY(i+20)<-.3)
-    }
-    for(const {p,side,width} of bridge) {
-        for(const sign of [-1,0,1]){
-            const edge=p.clone().addScaledVector(side,width*sign)
-            const i=(Math.round(edge.z)+28)*54+Math.round(edge.x)+96
-            if(edge.x>=-96 && edge.x<=-43)assert.ok(bank.getY(i)<edge.y)
-        }
+test('both outer shores have clear water on the inner edge',async()=>{
+    const {buildTown}=await import('../sources/maps/classic/festival/town.js')
+    for(const [mesh,x] of [[buildRidge().land,-96],[buildTown(true).land,96]]){
+        const pos=mesh.attributes.position
+        for(let i=0;i<pos.count;i++)if(pos.getX(i)===x)assert.ok(pos.getY(i)<-.3)
     }
 })

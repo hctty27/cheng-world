@@ -26,7 +26,9 @@ export const classic = {
 
     createRespawns(resources, defaultName)
     {
-        return classicSpawns(resources.respawnsReferencesModel.scene.children, defaultName)
+        let storage
+        try { storage=window.localStorage } catch { /* Session only. */ }
+        return classicSpawns(resources.respawnsReferencesModel.scene.children, defaultName, storage)
     },
 
     createWorld(game)
@@ -55,6 +57,14 @@ export const classic = {
             world.game.resources[species+'TreesReferencesModel'].scene.add(marker)
             marker.updateMatrixWorld()
         }
+        world.game.respawns.onDiscovery = side => {
+            const note=document.createElement('div')
+            note.setAttribute('role','status')
+            note.className='island-discovery'
+            note.textContent=world.game.i18n.t('map.discovered.'+side)
+            document.body.append(note)
+            setTimeout(()=>note.remove(),4200)
+        }
         world.step(1)
         const ridge = buildRidge()
         const material = new MeshDefaultMaterial({
@@ -66,7 +76,7 @@ export const classic = {
         lanterns.name = 'West Bay lanterns'
         world.game.scene.add(lanterns)
         addMill(world.game,material)
-        for(const key of ['land','banks','road','trim']) {
+        for(const key of ['land','crests','road','trim']) {
             const piece = new Mesh(ridge[key],key==='road' ? world.scenery.road.material : material)
             piece.name = 'Ridge ' + key
             piece.castShadow = piece.receiveShadow = true

@@ -16,7 +16,7 @@ export function onRoad(x,z) {
     }))
 }
 export function buildTown(winter) {
-    const land=batch(), b=batch(), gold=batch(), light=batch(), shore=batch()
+    const land=batch(), b=batch(), gold=batch(), light=batch()
     const colliders=[], presents=[]
     function solid(x,y,z,w,h,d) {
         colliders.push({shape:'cuboid',position:new Vector3(x,y,z),parameters:[w/2,h/2,d/2]})
@@ -35,7 +35,6 @@ export function buildTown(winter) {
         }
     }
     ground(land,96,-half,width,depth)
-    ground(shore,78,-half,18,depth)
     const paving=winter?0xa09397:0xc88b5b
     // Continuous contrasting borders, with round corners at the side streets.
     for(const [r,y,tint] of [[3.85,.504,0xe6c79e],[3.42,.514,paving]]) {
@@ -86,7 +85,7 @@ export function buildTown(winter) {
     // Groups of small stones, grass and snowdrifts define the verge without
     // blocking the driving line. Bake them into the village mesh.
     for(let i=0;i<54;i++){
-        const x=83+(i*13.73)%34, sign=i%2?1:-1
+        const x=103+(i*13.73)%15, sign=i%2?1:-1
         const z=trailZ(x)+sign*(5.8+3.2*(1+Math.sin(i*6.9)))
         const y=eastHeight(x,z)
         if(y<0 || trees.some(([u,v])=>Math.hypot(u-x,v-z)<1.2))continue
@@ -163,6 +162,6 @@ export function buildTown(winter) {
         colliders.push({shape:'trimesh',category:'floor',parameters:[g.attributes.position.array,new Uint32Array(g.index.array)]})
         return g
     }
-    return {land:drivable(land),shore:drivable(shore),houses:b.finish(),lights:light.finish(),
+    return {land:drivable(land),houses:b.finish(),lights:light.finish(),
         ornaments:winter?gold.finish():null,presents,colliders}
 }

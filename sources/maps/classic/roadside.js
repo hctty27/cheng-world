@@ -1,37 +1,15 @@
-import {eastHeight,trailZ} from './festival/layout.js'
 import { DodecahedronGeometry, Object3D, Vector3 } from 'three/webgpu'
 import { islandHeight, nearestRoad, route } from './ridge.js'
 
-// Move old shoreline plants out of the new junction before building the foliage batches.
+// Keep the natural take-offs free of trunks and tall grass.
 export function dressVerge(resources) {
     for(const key of ['birchTreesReferencesModel','cherryTreesReferencesModel','oakTreesReferencesModel',
         'bushesReferences','flowersReferencesModel']) {
         for(const marker of resources[key].scene.children) {
-            const {x,z} = marker.position
-            if(x>=76 && Math.abs(z-trailZ(x))<6.5) {
-                marker.position.z = trailZ(x)+(z<trailZ(x)?-1:1)*(6.6+.7*Math.cos(x+z))
-                marker.updateMatrixWorld()
-            }
-            if(x>-42 || x < -90 || Math.abs(z)>20 || nearestRoad(x,z).margin>1.6) continue
-            // Scatter displaced plants instead of lining them up along the kerb.
-            const t=.5+.5*Math.sin(3*x+z)
-            marker.position.x = -48-5*t
-            marker.position.z = z < -7 ? -15.8-2*t : 1.6+2*t
+            const {x,z}=marker.position, lane=x<0?17:6
+            if(Math.abs(x)<65 || Math.abs(z-lane)>6.5)continue
+            marker.position.z=lane+(z<lane?-7:7)
             marker.updateMatrixWorld()
-        }
-    }
-
-    // Repeat native flower groups on the bends, stopping before the snow.
-    for(const [x,z] of [[-103,7],[-98,-7],[-101,10],[-105,-9],[84,15],[88,0],[91,17],[98,1],[101,18]]) {
-        for(let j=0;j<4;j++) {
-            const u=x+1.5*Math.sin(4*j+x),v=z+Math.cos(j*3.7+z)
-            const y=x<0?islandHeight(u,v):eastHeight(u,v)
-            if(y<0 || (x<0?nearestRoad(u,v).margin<1.25:Math.abs(v-trailZ(u))<5.4))continue
-            const marker=new Object3D()
-            marker.position.set(u,y+(j===0 ? .68 : .37),v)
-            marker.scale.setScalar(.75+.22*Math.sin(u))
-            marker.updateMatrixWorld()
-            resources[j===0?'bushesReferences':'flowersReferencesModel'].scene.add(marker)
         }
     }
 
@@ -62,6 +40,7 @@ export function dressSlopes(trim,block,colliders) {
         const anchor = p.clone().addScaledVector(side,sign*(width+3.9+1.6*Math.sin(i)))
         const {x,z} = anchor
         const y = islandHeight(x,z)
+        if(x>-125 && Math.abs(z-17)<10)continue
         if(y<.5 || nearestRoad(x,z).margin<2.1 || Math.abs(y-p.y)<.45 && i%12) continue
         const radius = Math.min(1.7,.5+Math.abs(y-p.y)*.57)
         const points = []
@@ -73,23 +52,6 @@ export function dressSlopes(trim,block,colliders) {
         if(radius>1) colliders.push({shape:'ball',position:new Vector3(x,y,z),parameters:[radius*.78]})
     }
     stone.dispose()
-
-    // Two-way arrow at the junction opposite the bridge, outside the traffic lanes.
-    const axisZ = new Vector3(0,0,1)
-    const at = (z,y,x=0) => new Vector3(-118.3+x,1.4+y,z)
-    for(const z of [-1.08,1.08]) {
-        block(at(z,.75),axisZ,.17,2.1,.17,0x583e33)
-        colliders.push({shape:'cylinder',position:at(z,.75),parameters:[1,.1]})
-    }
-    block(at(0,1.62),axisZ,3.18,1.24,.17,0x493435)
-    block(at(0,1.62,.1),axisZ,3.04,1.09,.06,0xffc246)
-    block(at(0,1.62,.15),axisZ,2.36,.16,.03,0x332d38)
-    for(const sign of [-1,1]) {
-        for(const dy of [-.39,.39]) {
-            trim.quad(at(.68*sign,1.62+dy,.17),at(1.02*sign,1.62+dy,.17),
-                at(1.02*sign,1.62,.17),at(1.36*sign,1.62,.17),0x332d38)
-        }
-    }
 
     // A chevron on the outside of each tight bend faces the incoming lane.
     for(let i=8;i<route.length-8;i+=6) {

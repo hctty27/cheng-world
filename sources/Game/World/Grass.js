@@ -122,11 +122,9 @@ export class Grass
         const hiddenThreshold = 0.1
         // const terrainUv = this.game.terrain.worldPositionToUvNode(bladePosition)
         const terrainData = this.game.terrain.terrainNode(bladePosition)
-        const landing = bladePosition.x.greaterThan(-65).and(bladePosition.x.lessThan(-42)).and(
-            bladePosition.y.add(7).abs().lessThan(max(4.6,bladePosition.x.add(52))))
-        const trail = bladePosition.x.greaterThan(77).and(bladePosition.x.lessThan(96))
-            .and(bladePosition.y.sub(7).abs().lessThan(5.3))
-        const terrainDataGrass = landing.or(trail).select(0,terrainData.g)
+        const west = bladePosition.x.lessThan(-72).and(bladePosition.y.sub(17).abs().lessThan(6))
+        const east = bladePosition.x.greaterThan(72).and(bladePosition.y.sub(6).abs().lessThan(6))
+        const terrainDataGrass = west.or(east).select(0,terrainData.g)
         const hidden = step(terrainData.g.sub(0.4), hiddenThreshold)
 
         // Instance

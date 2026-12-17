@@ -77,7 +77,7 @@ function celebrations(game,group,town,material,glow,calendar) {
     return (pos,dt)=>{
         time+=dt
         const {x,z}=pos
-        const active=x>99 && x<limit && Math.abs(z)<half
+        const active=game.respawns.canVisit('town') && x>99 && x<limit && Math.abs(z)<half
         hud.hidden=!active || !!game.modals.current || !document.documentElement.classList.contains('is-started')
         snow.visible=active
         sparks.visible=active && time-launch<6
@@ -141,7 +141,7 @@ export function mountFestival(game,material,glow) {
         if(!group.visible && !ready)return
         if(!ready) {
             const town=buildTown(calendar.winter)
-            for(const key of ['land','shore','houses','lights']){
+            for(const key of ['land','houses','lights']){
                 const mesh=new Mesh(town[key],key==='lights'?glow:material)
                 mesh.castShadow=key==='houses'
                 mesh.receiveShadow=true

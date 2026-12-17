@@ -1,3 +1,4 @@
+import { crestHeight } from './leaps.js'
 import { eastHeight } from './festival/layout.js'
 import { ridgeGround } from './ridge.js'
 import type { MapEnvironment } from '../../world/map/MapEnvironment.ts'
@@ -13,7 +14,7 @@ export function classicEnvironment(surface: () => ClassicSurface | undefined): M
     return {
         water,
         resetBelow: water.depthElevation,
-        groundHeight: p => p.x >= 78 ? eastHeight(p.x,p.z) : ridgeGround(p),
+        groundHeight: p => crestHeight(p) || (p.x >= 96 ? eastHeight(p.x,p.z) : ridgeGround(p)),
         // Keep the original damping threshold independent of the rendered waterline.
         isSubmerged: position => position.y < 0 || water.surfaceElevation > 0,
         wheelSlip(ground, normal) {

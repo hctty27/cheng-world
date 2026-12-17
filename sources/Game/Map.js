@@ -40,6 +40,7 @@ export class Map
             if(!this.initiated)
                 this.init()
 
+            for(const refresh of this.locations.refresh) refresh()
             this.texture.update()
             if(this.pane) requestAnimationFrame(() => {
                 const { x } = this.worldToMap(this.game.physicalVehicle.position)
@@ -67,7 +68,7 @@ export class Map
 
     setLocations()
     {
-        this.locations = {}
+        this.locations = {refresh:[]}
         this.locations.items = this.manifest.locations
 
         for(const item of this.locations.items)
@@ -91,10 +92,17 @@ export class Map
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
             element.style.zIndex = Math.round(mapPosition.y * 1000)
             
+            if(this.game.respawns.canVisit) this.locations.refresh.push(() => {
+                const locked = !this.game.respawns.canVisit(item.respawnName)
+                element.classList.toggle('is-locked',locked)
+                element.setAttribute('aria-disabled',String(locked))
+                element.title=locked ? this.game.i18n.t('map.locked') : ''
+            })
             this.element.append(element)
 
             element.addEventListener('click', () =>
             {
+                if(this.game.respawns.canVisit?.(item.respawnName) === false) return
                 this.context.events.emit('teleport', item.respawnName)
             }, { signal: this.signal })
             this.context.onDispose(() => element.remove())

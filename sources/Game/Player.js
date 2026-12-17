@@ -483,6 +483,7 @@ export class Player
 
     respawn(respawnName = null, callback = null)
     {
+        if(respawnName && this.game.respawns.canVisit?.(respawnName) === false) return
         this.game.overlay.show(() =>
         {
             if(typeof callback === 'function')

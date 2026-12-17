@@ -1,7 +1,7 @@
 import {limit,half,width,depth} from './islands.js'
 import { mouth, trees as firs, grove, pond, cottages, eastHeight, trailZ, snowCover, meadowTint, plaza } from './festival/layout.js'
 import { routes, onRoad } from './festival/town.js'
-import { route, bridge, bankHeight } from './ridge.js'
+import { route } from './ridge.js'
 import { classicManifest } from './manifest.ts'
 
 // Both maps use the same north-up canvas. Cache the two lighting variants per world.
@@ -33,7 +33,7 @@ export function classicArtwork(land,trees,winter) {
         const pos = land.attributes.position
         // Blend the relief samples on their own layer, leaving roads and roofs crisp.
         const relief=document.createElement('canvas')
-        relief.width=(width+53)*5
+        relief.width=width*5
         relief.height=depth*5
         const base=relief.getContext('2d')
         function startIsland(x){
@@ -54,12 +54,6 @@ export function classicArtwork(land,trees,winter) {
         pool.addColorStop(1,night?'#296071':'#58b8b3')
         disc(-145,32,24,pool)
         startIsland(-limit)
-        for(let x=-96;x<=-43;x++) for(let z=-28;z<=24;z++){
-            const y=bankHeight(x,z)
-            if(y< -1.2||x>-62)continue
-            base.fillStyle=y<-.3?'#39919b':y<.75?'#e9af68':'#95a445'
-            base.fillRect(x-.6,z-.6,1.2,1.2)
-        }
         for(let i=0; i<pos.count; i++) {
             const y = pos.getY(i)
             if(y < -1.4) continue
@@ -68,7 +62,7 @@ export function classicArtwork(land,trees,winter) {
             base.arc(pos.getX(i),pos.getZ(i),.86,0,Math.PI*2)
             base.fill()
         }
-        finishIsland(-limit,width+53)
+        finishIsland(-limit)
         function canopy(x,z,r,leaf){
             disc(x+.65,z+.8,r*1.13,'#26153440')
             disc(x,z,r,'#333422')
@@ -89,7 +83,7 @@ export function classicArtwork(land,trees,winter) {
             path([{x:-163.4,z:-27.09},{x:-163.4+3.5*Math.cos(a),z:-27.09+3.5*Math.sin(a)}],.92,'#fff6d1')
         }
         if(night) {
-            shade(-limit,-96,-65)
+            shade(-limit,-100,-96)
         }
         function shade(edge,full,end) {
             const gradient=ctx.createLinearGradient(full,0,end,0)
@@ -109,54 +103,27 @@ export function classicArtwork(land,trees,winter) {
         const road = route.map(row=>row.p)
         path(road,8.2,night ? '#ba925e' : '#ffdb94')
         path(road,7.4,night ? '#252331' : '#514049')
-        const link = bridge.map(row=>row.p)
-        path(link,8.2,night ? '#ba925e' : '#ffdb94')
-        const asphalt = night ? '#252331' : '#514049'
-        ctx.beginPath()
-        for(const direction of [1,-1]) {
-            for(const {p,side,width} of direction>0 ? bridge : bridge.slice().reverse())
-                ctx.lineTo(p.x+direction*width*side.x,p.z+direction*width*side.z)
-        }
-        ctx.closePath()
-        const approach=ctx.createLinearGradient(-68,0,-43,0)
-        approach.addColorStop(0,asphalt)
-        approach.addColorStop(1,night?'#252331':'#655842')
-        ctx.fillStyle = approach
-        ctx.fill()
-        ctx.fillStyle=asphalt
-        ctx.fillRect(-110,-12.5,1.1,25)
-        // Tiny lamp markers make the crossing easy to spot on the night map.
-        for(let i=36;i<bridge.length-27;i+=30) {
-            const {p,side} = bridge[i]
-            for(const sign of [-1,1]) {
-                ctx.beginPath()
-                ctx.fillStyle = night ? '#ffcc6c' : '#b54f2e'
-                ctx.arc(p.x+side.x*sign*4,p.z+side.z*sign*4,.77,0,Math.PI*2)
-                ctx.fill()
-            }
-        }
         function disc(x,z,r,color) {
             ctx.beginPath()
             ctx.arc(x,z,r,0,Math.PI*2)
             ctx.fillStyle=color
             ctx.fill()
         }
-        relief.width=(width+18)*5
-        startIsland(78)
-        for(let x=78;x<=limit;x++) for(let z=-half;z<=half;z++) {
+        relief.width=width*5
+        startIsland(96)
+        for(let x=96;x<=limit;x++) for(let z=-half;z<=half;z++) {
             const y=eastHeight(x,z)
             if(y< -1.4) continue
             base.fillStyle=y<-.3?'#39919b':'#'+meadowTint(x,z,y,winter,true).toString(16).padStart(6,'0')
-            base.globalAlpha=Math.min(1,(x-78)/6)
             base.fillRect(x-.6,z-.6,1.2,1.2)
         }
-        finishIsland(78,width+18)
+        finishIsland(96)
         ctx.save()
-        const earth=ctx.createLinearGradient(78,0,124,0)
+        const earth=ctx.createLinearGradient(104,0,124,0)
         earth.addColorStop(0,'#d3965600')
         earth.addColorStop(.27,'#e9b16c99')
         earth.addColorStop(.85,'#c6997d')
-        const track=Array.from({length:48},(_,i)=>({x:i+78,z:trailZ(i+78)}))
+        const track=Array.from({length:22},(_,i)=>({x:i+104,z:trailZ(i+104)}))
         path(track,5.9,earth)
         ctx.restore()
         for(const [x,z,species,scale] of grove)
@@ -211,12 +178,11 @@ export function classicArtwork(land,trees,winter) {
         canopy(plaza.x,plaza.z,5.5,'#225b44')
 
         if(night) {
-            shade(limit,98,78)
+            shade(limit,100,96)
         }
         disc(plaza.x,plaza.z,2,'#ffe376')
         ctx.setLineDash([2.5,3.5])
-        path(road.slice(12,-12),.45,'#ffd076')
-        path(link.slice(9,-9),.45,'#ffd076')
+        path(road,.45,'#ffd076')
         cache.set(image.src,canvas)
         return canvas
     }

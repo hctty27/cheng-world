@@ -367,3 +367,35 @@
 
         .location
             touch-action pan-x
+
+.map .location.is-locked
+    cursor not-allowed
+    .pin
+        background #352d44
+        border-color #f4d499
+        &::after
+            content '?'
+            display grid
+            place-items center
+            position absolute
+            inset -5px
+            transform rotate(-45deg)
+            color #fff0ce
+            font 700 13px system-ui
+    .name::before
+        content '🔒 '
+
+.island-discovery
+    position fixed
+    left 50%
+    top 22%
+    transform translateX(-50%)
+    background #241d35ed
+    color #ffe3a1
+    border 1px solid #e5be79
+    border-radius 18px
+    padding 10px 18px
+    font 600 15px system-ui
+    white-space nowrap
+    pointer-events none
+    z-index 9
