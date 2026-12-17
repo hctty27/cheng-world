@@ -1,3 +1,4 @@
+import {half,limit,step} from './islands.js'
 import { dressPass, dressSlopes } from './roadside.js'
 import { BufferGeometry, Color, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu'
 import { route, bridge, islandHeight } from './ridge.js'
@@ -43,9 +44,9 @@ export function buildRidge() {
 
     const land = surface(), road = surface(), trim = surface(), lamps = surface()
     for(let iz=0; iz<=128; iz++) {
-        const z = iz*1.5-96
+        const z = iz*step-half
         for(let ix=0; ix<=128; ix++) {
-            const x = ix*1.5-288
+            const x = ix*step-limit
             const y = islandHeight(x,z)
             const tint = y<.6 ? 0xffbe78 : y>14 ? 0xacc453 : y>8 ? 0x86ae47 : 0x9fbd40
             land.point({x,y,z},tint)

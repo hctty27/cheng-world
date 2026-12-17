@@ -313,10 +313,10 @@ test('SU7 crosses the east bridge to the village and can land at every eastern s
     }
     car.moveTo({x:75,y:2,z:6},0)
     tick(60,100)
-    for(let i=0;i<1100 && car.position.x<169;i++){
+    for(let i=0;i<1100 && car.position.x<destinations.town.x;i++){
         player.accelerating = car.xzSpeed<7 ? .4 : 0
         tick()
         assert.ok(car.position.y>.6 && Math.abs(car.position.z-6)<3,car.position.toArray().join())
     }
-    assert.ok(car.position.x>=169,car.position.toArray().join())
+    assert.ok(car.position.x>=destinations.town.x,car.position.toArray().join())
 })

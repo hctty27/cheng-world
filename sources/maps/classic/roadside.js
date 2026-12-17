@@ -98,7 +98,7 @@ export function dressSlopes(trim,block,colliders) {
 // Timber lookout over the lake, followed by a short open-sided mountain gallery.
 export function dressPass(trim,lamps,block,colliders) {
     const axis=new Vector3(1,0,0)
-    const at=(x,y,z)=>new Vector3(-251+x,14+y,15+z)
+    const at=(x,y,z)=>new Vector3(-201+x,14.15+y,11+z)
     for(let i=-5;i<=5;i++) block(at(0,0,i*.86),axis,8,.28,.83,0xa36240)
     for(const x of [-3.6,3.6]) for(const z of [-4,0,4])
         block(at(x,-3.9,z),axis,.42,8,.42,0x643831)
@@ -115,7 +115,7 @@ export function dressPass(trim,lamps,block,colliders) {
         block(at(.4*Math.sin(a),.55,2+.4*Math.cos(a)),axis,.42,.6+.34*Math.cos(3*a),.4,0xff8526,lamps)
     }
     block(at(0,.86,2),axis,.48,1.38,.48,0xffdc59,lamps)
-    for(let i=100;i<=116;i+=4) {
+    for(let i=68;i<=80;i+=4) {
         const {p,side}=route[i]
         for(const sign of [-1,1]) {
             const post=p.clone().addScaledVector(side,sign*4.7)
@@ -128,7 +128,7 @@ export function dressPass(trim,lamps,block,colliders) {
     // Follow the hillside so the cascade meets the lake at the waterline.
     for(let i=0;i<48;i++) {
         const point=(i,j)=> {
-            const x=-217+j,z=7+i*.25
+            const x=-178+j*.64,z=4+i*.2
             return new Vector3(x,Math.max(-.34,islandHeight(x,z)+.24),z)
         }
         for(let j=-3;j<3;j++) trim.quad(point(i,j),point(i,j+1),point(i+1,j),point(i+1,j+1),

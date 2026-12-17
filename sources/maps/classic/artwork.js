@@ -1,3 +1,4 @@
+import {center,limit,half,side,step} from './islands.js'
 import { trees as firs, pond, cottages, islandSurface, plaza } from './festival/layout.js'
 import { routes, onRoad } from './festival/town.js'
 import { route, bridge } from './ridge.js'
@@ -17,25 +18,26 @@ export function classicArtwork(land,trees,winter) {
         ctx.scale(5,5)
         ctx.translate(bounds.width/2-bounds.centerX,bounds.depth/2-bounds.centerZ)
         ctx.fillStyle = night ? '#0c1424' : '#162738'
-        ctx.fillRect(-288,-96,576,192)
+        ctx.fillRect(-limit,-96,bounds.width,192)
         ctx.drawImage(image,-terrainSize/2,-terrainSize/2,terrainSize,terrainSize)
         const pos = land.attributes.position
         // Feather the water around the island into the original sea artwork.
-        const water = ctx.createRadialGradient(-192,0,29,-192,0,103)
+        const water = ctx.createRadialGradient(-center,0,20,-center,0,73)
         water.addColorStop(0,night?'#14445b':'#4eafa9')
         water.addColorStop(.74,night?'#12334d':'#29606b')
         water.addColorStop(1,'transparent')
         ctx.save()
-        ctx.scale(1,1)
         ctx.fillStyle = water
-        ctx.fillRect(-288,-96,192,192)
+        ctx.fillRect(-limit,-half,side,side)
+        ctx.scale(-1,1)
+        ctx.fillRect(-limit,-half,side,side)
         ctx.restore()
         for(let i=0; i<pos.count; i++) {
             const y = pos.getY(i)
             if(y < -1.4) continue
             ctx.fillStyle = y<-.3 ? '#39919b' : y<.75 ? '#e9af68' : y<6 ? '#8d9d3c' : y<12 ? '#748031' : '#566a35'
             ctx.beginPath()
-            ctx.arc(pos.getX(i),pos.getZ(i),1.24,0,Math.PI*2)
+            ctx.arc(pos.getX(i),pos.getZ(i),.86,0,Math.PI*2)
             ctx.fill()
         }
         for(const tree of trees) {
@@ -50,7 +52,7 @@ export function classicArtwork(land,trees,winter) {
         }
         if(night) {
             ctx.fillStyle = '#10163788'
-            ctx.fillRect(-288,-96,192,192)
+            ctx.fillRect(-limit,-half,side,side)
         }
         function path(points,width,color) {
             ctx.beginPath()
@@ -90,10 +92,10 @@ export function classicArtwork(land,trees,winter) {
             ctx.fillStyle=color
             ctx.fill()
         }
-        for(let x=96;x<=288;x+=1.5) for(let z=-96;z<=96;z+=1.5) {
+        for(let x=96;x<=limit;x+=step) for(let z=-half;z<=half;z+=step) {
             const y=islandSurface(x,z)
             if(y< -1.4) continue
-            disc(x,z,1.23,y<-.3?'#39919b':y<.2?'#e9af68':winter?'#d8e7f1':'#98ae51')
+            disc(x,z,.86,y<-.3?'#39919b':y<.2?'#e9af68':winter?'#d8e7f1':'#98ae51')
         }
         for(const [x,z,h] of firs) if(!onRoad(x,z)) disc(x,z,h*.36,'#236952')
         for(const points of routes) path(points.map(([x,z])=>({x,z})),7,'#bc9380')
@@ -102,12 +104,12 @@ export function classicArtwork(land,trees,winter) {
             ctx.fillStyle='#9a4138'
             ctx.fillRect(x-5,z-4,10,8)
         }
-        disc(plaza.x,plaza.z,20,'#b34e40')
-        disc(plaza.x,plaza.z,15,'#e8b97c')
+        disc(plaza.x,plaza.z,15.8,'#b34e40')
+        disc(plaza.x,plaza.z,12.8,'#e8b97c')
         disc(plaza.x,plaza.z,7,'#225b44')
         if(night) {
             ctx.fillStyle='#10163788'
-            ctx.fillRect(96,-96,192,192)
+            ctx.fillRect(96,-half,side,side)
         }
         disc(plaza.x,plaza.z,2,'#ffe376')
         const east=[{x:78,z:6},{x:124,z:6}]

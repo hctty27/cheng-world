@@ -25,7 +25,7 @@ export class Map
             this.modal.element.style.height = 'auto'
             this.modal.element.style.aspectRatio = width + ' / ' + depth
         }
-        if(width === 3*depth && this.element.parentNode) {
+        if(width > 2*depth && this.element.parentNode) {
             const pane = this.pane = document.createElement('div')
             pane.classList.add('island-viewport')
             this.element.before(pane)
