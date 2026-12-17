@@ -102,6 +102,17 @@ export function dressPass(trim,lamps,block,colliders) {
     for(let i=-5;i<=5;i++) block(at(0,0,i*.86),axis,8,.28,.83,0xa36240)
     for(const x of [-3.6,3.6]) for(const z of [-4,0,4])
         block(at(x,-3.9,z),axis,.42,8,.42,0x643831)
+    // A low rail at the drop, with lanterns either side of the tent.
+    for(const z of [-4,0,4]) {
+        block(at(3.68,.77,z),axis,.23,1.35,.23,0x694033)
+        block(at(3.68,1.47,z),axis,.36,.15,.36,0xf6c37e)
+        if(z!==0) {
+            block(at(3.68,1.8,z),axis,.36,.56,.36,0xffbb58,lamps)
+            block(at(3.68,2.14,z),axis,.55,.13,.55,0x463735)
+        }
+    }
+    for(const h of [.55,1.23])block(at(3.68,h,0),axis,.17,.16,8,0xb37b4c)
+    colliders.push({shape:'cuboid',position:at(3.68,.77,0),parameters:[.12,.67,4]})
     colliders.push({shape:'cuboid',position:at(0,-.04,0),parameters:[4,.18,4.72]})
     for(const sign of [-1,1]) {
         trim.quad(at(-2,.14,-2+sign*2),at(2,.14,-2+sign*2),at(-2,2.6,-2),at(2,2.6,-2),0xff993a)

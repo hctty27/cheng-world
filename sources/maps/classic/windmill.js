@@ -4,7 +4,7 @@ import { islandHeight,westX,westZ } from './ridge.js'
 
 // Mill house and sails share the roadway material, with a separate pivot for the rotor.
 export function addMill(game,material) {
-    const x = westX(-169), z = westZ(-17), y = islandHeight(x,z)
+    const x = westX(-169), z = westZ(-21), y = islandHeight(x,z)
     const plaster = 0xffe7b0, red = 0xe04d32, wood = 0x703732, glass = 0x3c5568
     const parts = []
     function add(geometry,tint) {
@@ -29,6 +29,14 @@ export function addMill(game,material) {
     for(const sign of [-1,1]) {
         add(new BoxGeometry(.14,.78,.62).translate(sign*1.34,2.15,0),glass)
         add(new BoxGeometry(.34,.1,.82).translate(sign*1.37,1.73,0),red)
+    }
+    // A timber window box below each sill. Keep the rotor sweep clear.
+    for(const sign of [-1,1]) {
+        add(new BoxGeometry(.4,.23,1.1).translate(sign*1.5,1.57,0),wood)
+        for(let i=-2;i<=2;i++){
+            add(new CylinderGeometry(.105,.14,.23,5).translate(sign*1.53,1.76,.21*i),0x527e34)
+            add(new CylinderGeometry(.12,.085,.14,6).translate(sign*1.54,1.91,.21*i),i%2?0xffb435:0xfff6ca)
+        }
     }
     const house = batch('Wind Ridge mill')
     house.position.set(x,y,z)
