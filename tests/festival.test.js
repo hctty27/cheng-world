@@ -27,7 +27,7 @@ test('Christmas uses December in Shanghai and a separate save for each year',()=
     assert.ok(collection({getItem(){throw Error()},setItem(){throw Error()}},first.key,7).open(0))
 })
 
-test('east bridge joins the original coast and the new island without a step',async()=>{
+test('eastern shore meets the original terrain at grade',async()=>{
     const bytes=await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
     const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
     const terrain=scene.children[0]
@@ -36,14 +36,21 @@ test('east bridge joins the original coast and the new island without a step',as
         const [hit]=new Raycaster(new Vector3(78,3,z),new Vector3(0,-1,0)).intersectObject(terrain)
         assert.ok(hit && Math.abs(hit.point.y-eastHeight(78,z))<.1,JSON.stringify(hit?.point))
     }
-    for(let x=79;x<=125;x++) assert.ok(Math.abs(eastHeight(x,6)-eastHeight(x-1,6))<.11)
+    for(let z=2;z<=18;z++) for(let x=79;x<=125;x++) {
+        assert.ok(Math.abs(eastHeight(x,z)-eastHeight(x-1,z))<.05)
+    }
 })
 
-test('town terrain and bridge share physics meshes, gifts and respawns are accessible',()=>{
+test('town terrain and shore share physics meshes, gifts and respawns are accessible',()=>{
     const town=buildTown(true)
+    assert.ok(!('bridge' in town))
+    for(let x=78;x<=124;x++) for(let z=2;z<=18;z++){
+        const height=eastHeight(x,z)
+        assert.ok(height>=0 && height<=.51)
+    }
     assert.equal(town.presents.length,7)
     assert.equal(buildTown(false).presents.length,0)
-    for(const mesh of [town.bridge,town.land]){
+    for(const mesh of [town.shore,town.land]){
         assert.ok(town.colliders.some(c=>c.parameters[0]===mesh.attributes.position.array))
     }
     for(const name in destinations) assert.ok(classicManifest.locations.some(l=>l.respawnName===name))

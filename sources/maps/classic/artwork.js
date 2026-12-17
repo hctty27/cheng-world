@@ -1,5 +1,5 @@
 import {center,limit,half,width,depth} from './islands.js'
-import { trees as firs, pond, cottages, islandSurface, plaza } from './festival/layout.js'
+import { trees as firs, pond, cottages, eastHeight, trailZ, plaza } from './festival/layout.js'
 import { routes, onRoad } from './festival/town.js'
 import { route, bridge } from './ridge.js'
 import { classicManifest } from './manifest.ts'
@@ -30,12 +30,12 @@ export function classicArtwork(land,trees,winter) {
             base.setTransform(5,0,0,5,-5*x,5*half)
             base.clearRect(x,-half,width,depth)
         }
-        function finishIsland(x){
+        function finishIsland(x,w=width){
             ctx.save()
             ctx.filter='blur(4px)'
             ctx.shadowColor='#37ccc0'
             ctx.shadowBlur=18
-            ctx.drawImage(relief,x,-half,width,depth)
+            ctx.drawImage(relief,x,-half,w,depth)
             ctx.restore()
         }
         startIsland(-limit)
@@ -120,14 +120,17 @@ export function classicArtwork(land,trees,winter) {
             ctx.fillStyle=color
             ctx.fill()
         }
-        startIsland(96)
-        for(let x=96;x<=limit;x++) for(let z=-half;z<=half;z++) {
-            const y=islandSurface(x,z)
+        relief.width=(width+18)*5
+        startIsland(78)
+        for(let x=78;x<=limit;x++) for(let z=-half;z<=half;z++) {
+            const y=eastHeight(x,z)
             if(y< -1.4) continue
-            base.fillStyle=y<-.3?'#39919b':y<.2?'#e9af68':winter?'#d8e7f1':'#98ae51'
+            base.fillStyle=y<-.3?'#39919b':y<0?'#e9af68':winter&&x>=98+2*Math.sin(z*.29)?'#d8e7f1':'#98ae51'
             base.fillRect(x-.6,z-.6,1.2,1.2)
         }
-        finishIsland(96)
+        finishIsland(78,width+18)
+        const trail=Array.from({length:47},(_,i)=>({x:78+i,z:trailZ(78+i)}))
+        path(trail,7,'#c6997d')
         for(const [x,z,h] of firs) if(!onRoad(x,z)){
             canopy(x,z,h*.4,'#236952')
             if(winter)disc(x-.22,z-.3,h*.24,'#f8fcff')
@@ -175,12 +178,7 @@ export function classicArtwork(land,trees,winter) {
             ctx.fillRect(96,-half,width,depth)
         }
         disc(plaza.x,plaza.z,2,'#ffe376')
-        const east=[{x:78,z:6},{x:124,z:6}]
-        path(east,9,'#e69754')
-        path(east,8,asphalt)
-        for(let x=86;x<=118;x+=8) for(const z of [1.7,10.3]) disc(x,z,.95,"#ffce66")
         ctx.setLineDash([2.5,3.5])
-        path(east,.45,'#ffd076')
         path(road,.45,'#ffd076')
         path(link.slice(9,-9),.45,'#ffd076')
         cache.set(image.src,canvas)

@@ -291,7 +291,7 @@ test('SU7 crosses West Bay Bridge and circles the mountain in both directions', 
     }
 })
 
-test('SU7 crosses the east bridge to the village and can land at every eastern stop', async t => {
+test('SU7 drives directly into the village over the eastern shore and can land at every eastern stop', async t => {
     const { buildTown } = await import('../sources/maps/classic/festival/town.js')
     const { destinations } = await import('../sources/maps/classic/festival/layout.js')
     const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))

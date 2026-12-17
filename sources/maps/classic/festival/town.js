@@ -1,7 +1,7 @@
-import {half,width,depth,stride} from '../islands.js'
+import {half,width,depth} from '../islands.js'
 import {Vector3} from 'three/webgpu'
 import {batch, fir, cottage, holidayTree, parcel} from './scenery.js'
-import {eastHeight, islandSurface, gifts, trees, cottages, pond, plaza} from './layout.js'
+import {eastHeight, trailZ, gifts, trees, cottages, pond, plaza} from './layout.js'
 
 export const routes = [
     [[124,6],[136,6]], [[164,6],[171,6],[171,47],[157,47],[157,62],[125,62],[125,47],[125,6]],
@@ -16,47 +16,28 @@ export function onRoad(x,z) {
     }))
 }
 export function buildTown(winter) {
-    const land=batch(), b=batch(), gold=batch(), light=batch(), road=batch()
+    const land=batch(), b=batch(), gold=batch(), light=batch(), shore=batch()
     const colliders=[], presents=[]
     function solid(x,y,z,w,h,d) {
         colliders.push({shape:'cuboid',position:new Vector3(x,y,z),parameters:[w/2,h/2,d/2]})
     }
     function trunk(x,z,r,h) {
-        colliders.push({shape:'cylinder',position:new Vector3(x,.5+h/2,z),parameters:[h/2,r]})
+        colliders.push({shape:'cylinder',position:new Vector3(x,eastHeight(x,z)+h/2,z),parameters:[h/2,r]})
     }
     const ice=0xaeddeb, cream=0xffefc8, wood=0x773e2c, red=0xc6383a
-    for(let j=0;j<=depth;j++) for(let i=0;i<=width;i++) {
-        const x=96+i,z=-half+j
-        const y=islandSurface(x,z)
-        land.point(x,y,z,y<.2?0xf4c389:winter?0xe3effb:0x9bbd50)
-        const k=j*stride+i
-        if(i&&j) land.indices.push(k-stride-1,k-1,k-stride,k-stride,k-1,k)
-    }
-    // A continuous collision strip carries the car across open water.
-    for(let i=0;i<=46;i++) {
-        const x=78+i,y=eastHeight(x,6),k=i*2
-        for(const sign of [-1,1]) road.point(x,y,6+sign*4.4,0x514856)
-        if(!i) continue
-        road.indices.push(k-2,k-1,k,k,k-1,k+1)
-        if(i%5<3) b.box(x-.5,y+.02,6,1,.04,.13,cream)
-        if(i<3||i>43) continue
-        for(const s of [-1,1]) {
-            const z=6+s*4.28
-            b.box(x-.5,y-.18,z,1.02,.68,.31,0x704231)
-            b.box(x-.5,y+.78,z,1.03,.16,.22,red)
-            b.box(x-.5,y+.9,z,1.03,.1,.23,winter?0xfaffff:cream)
-            if(i%4===0) {
-                b.box(x,y-.78,z,.38,3.6,.38,wood)
-                b.box(x,y+1.09,z,.46,.17,.46,cream)
-                solid(x-1.5,y+.36,z,4.1,1.05,.36)
-                if(i%8===0) {
-                    b.box(x,y+1.74,z,.17,1.6,.17,wood)
-                    light.box(x,y+2.68,z,.5,.7,.5,0xffbf5b)
-                    b.cone(x,y+3.2,z,.52,.42,red,0,4)
-                }
-            }
+    function ground(mesh,x0,z0,columns,rows) {
+        const row=columns+1
+        for(let j=0;j<=rows;j++) for(let i=0;i<=columns;i++) {
+            const x=x0+i,z=z0+j,y=eastHeight(x,z)
+            let tint=y<0?0xf4c389:winter&&x>=98+2*Math.sin(z*.29)?0xe3effb:0x9bbd50
+            if(x<=125 && Math.abs(z-trailZ(x))<3.65) tint=winter?0xa09397:0xc88b5b
+            mesh.point(x,y,z,tint)
+            const k=j*row+i
+            if(i&&j) mesh.indices.push(k-row-1,k-1,k-row,k-row,k-1,k)
         }
     }
+    ground(land,96,-half,width,depth)
+    ground(shore,78,-32,18,86)
     const paving=winter?0xa09397:0xc88b5b
     // Continuous contrasting borders, with round corners at the side streets.
     for(const [r,y,tint] of [[3.85,.504,0xe6c79e],[3.42,.514,paving]]) {
@@ -93,11 +74,11 @@ export function buildTown(winter) {
     })
     for(const [x,z,h] of trees) {
         if(onRoad(x,z)) continue
-        fir(b,x,.5,z,h,winter)
+        fir(b,x,eastHeight(x,z),z,h,winter)
         trunk(x,z,.37,3)
     }
     // Festoon lights frame the approach. Maintain clear headroom for the SU7.
-    for(const x of [114,132]) {
+    for(const x of [132]) {
         for(const z of [.3,11.7]){
             b.box(x,3,z,.26,5,.26,wood)
             b.ball(x,5.6,z,.26,cream)
@@ -158,6 +139,6 @@ export function buildTown(winter) {
         colliders.push({shape:'trimesh',category:'floor',parameters:[g.attributes.position.array,new Uint32Array(g.index.array)]})
         return g
     }
-    return {land:drivable(land),bridge:drivable(road),houses:b.finish(),lights:light.finish(),
+    return {land:drivable(land),shore:drivable(shore),houses:b.finish(),lights:light.finish(),
         ornaments:winter?gold.finish():null,presents,colliders}
 }

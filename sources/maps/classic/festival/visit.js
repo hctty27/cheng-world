@@ -141,7 +141,7 @@ export function mountFestival(game,material,glow) {
         if(!group.visible && !ready)return
         if(!ready) {
             const town=buildTown(calendar.winter)
-            for(const key of ['land','bridge','houses','lights']){
+            for(const key of ['land','shore','houses','lights']){
                 const mesh=new Mesh(town[key],key==='lights'?glow:material)
                 mesh.castShadow=key==='houses'
                 mesh.receiveShadow=true
