@@ -25,26 +25,46 @@ export const route = curve.getSpacedPoints(count).map((p,i) => {
     // Widen the north shoulder at the crest into a pull-off.
     const bay = 4 * MathUtils.smoothstep(p.x,westX(-175),westX(-167)) * (1-MathUtils.smoothstep(p.x,westX(-156),westX(-148)))
     const width = 4 + (p.y > 15.5 ? bay : 0)
-    if(p.x > -116 && Math.abs(p.z)<10) {
+    if(p.x > -116 && Math.abs(p.z)<14) {
         p.set(-113,1.4,p.z)
         side.set(1,0,0)
     }
     return { p, side, width, yaw: Math.atan2(-tangent.z,tangent.x) }
 })
 
-// Smooth, level bridge landings with quarter-circle kerb returns at each T.
+// A single grade and alignment drive both the deck and the banks below it.
+function alignment(d) {
+    const t = MathUtils.clamp((d-9)/48,0,1)
+    const bend = Math.sin(Math.PI*t)**2
+    return {
+        z: -7 + 7*MathUtils.smootherstep(t,0,1) - 2.4*bend,
+        y: .04 + 1.36*MathUtils.smootherstep(d,9,56) + .72*bend,
+        dz: (210*t*t*(1-t)**2-2.4*Math.PI*Math.sin(2*Math.PI*t))/48
+    }
+}
+
 export const bridge = Array.from({length:133},(_,i) => {
     const d = i*.5
-    const end = Math.min(d,66-d)
-    const t = MathUtils.clamp((d-9)/48,0,1)
-    const z = -7 + 7*MathUtils.smootherstep(t,0,1) - 4*Math.sin(Math.PI*t)**2
-    const y = .04 + 1.36*MathUtils.smootherstep(d,8,55) + .84*Math.sin(Math.PI*t)**2
+    const {y,z,dz} = alignment(d)
     const p = new Vector3(-43-d,y,z)
-    const width = end>=5 ? 4 : 9-Math.sqrt(25-(5-end)**2)
-    const dz = (210*t*t*(1-t)**2-4*Math.PI*Math.sin(2*Math.PI*t))/48
+    const radius=d<33?6:9
+    const distance=Math.min(d,66-d,radius)
+    const width=4+radius-Math.sqrt(distance*(2*radius-distance))
     const side = new Vector3(-dz,0,-1).normalize()
     return {p,side,width,yaw:Math.atan2(-dz,-1)}
 })
+
+// The open channel lies between two sloping, asymmetric headlands.
+export function bankHeight(x,z) {
+    const d=-43-x
+    const {y,z:axis}=alignment(d)
+    const v=z-axis
+    const spread=5+13*MathUtils.smoothstep(Math.abs(d-31),12,32)
+    const toe=(d<31?16-d:d-46)+1.5*Math.sin(.45*v)-.028*v*v
+    const cross=spread-Math.abs(v)+1.25*Math.sin(x*.47+v*.32)
+    const edge=Math.min(cross,toe,d-2)
+    return MathUtils.lerp(-1.55,y-.12,MathUtils.smoothstep(edge,-3,3))
+}
 
 export const stops = {
     westBridge: bridge[39],
@@ -86,14 +106,15 @@ export function islandHeight(x,z,road = nearestRoad(x,z)) {
     const y = MathUtils.lerp(shoulder,hill,MathUtils.smoothstep(road.margin,2,12))
     const bank = MathUtils.smoothstep(lakeRadius(x,z),.95,1.46)
     const water = Math.max(bank,1-MathUtils.smoothstep(road.margin,3,10))
-    return MathUtils.lerp(-1.55,y,Math.min(water,MathUtils.smoothstep(coast,.02,.31)))
+    const h=MathUtils.lerp(-1.55,y,Math.min(water,MathUtils.smoothstep(coast,.02,.31)))
+    return x>=-108 && Math.abs(z)<24 ? Math.max(h,bankHeight(x,z)) : h
 }
 
 export function ridgeGround({x,z}) {
     if(x > -43 || x < -limit || Math.abs(z)>half) return 0
     const road = nearestRoad(x,z)
     if(road.margin <= 0) return road.height
-    return x < -96 ? Math.max(0,islandHeight(x,z,road)) : 0
+    return Math.max(0,x < -96 ? islandHeight(x,z,road) : bankHeight(x,z))
 }
 
 export function woodland() {
@@ -103,6 +124,11 @@ export function woodland() {
         [-152,63,'cherry'],[-159,58,'cherry'],[-137,62,'oak'],[-166,54,'oak']
     ].map(([x,z,s])=>[westX(x),westZ(z),s]).filter(([x,z]) => nearestRoad(x,z).margin>1.7 && islandHeight(x,z)>1)
         .map(([x,z,species]) => ({x,z,species,y:islandHeight(x,z)-.2,scale:1.12,angle:x}))
+    // Carry the mainland cherry and oak canopy across the western landing.
+    for(const [x,z,species,scale] of [
+        [-104,-12,'oak',.98],[-101,-8,'cherry',.88],[-96,-9,'birch',.72],
+        [-104,9,'cherry',1],[-100,13,'oak',.87],[-97,7,'oak',.78]
+    ]) trees.push({x,z,y:islandHeight(x,z)-.17,species,scale,angle:z})
     const random = (() => {
         let n = 279
         return () => ((n = (Math.imul(n,1664525)+1013904223)>>>0)/4294967296)

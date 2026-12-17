@@ -71,3 +71,22 @@ test('retired pier is absent and the main spawn stays at landing', () => {
     assert.equal(classicManifest.locations.some(item=>item.respawnName==='pier'),false)
     assert.equal(classicSpawns([],'pier').getDefault(),undefined)
 })
+
+test('western approaches share the island edge and keep the central channel open',()=>{
+    const {land,banks,colliders}=buildRidge()
+    const bank=banks.attributes.position
+    assert.ok(colliders.some(c=>c.parameters[0]===bank.array))
+    for(let j=0;j<=52;j++){
+        const i=j*54
+        const islandEdge=(bank.getZ(i)+96)*97+96
+        assert.equal(bank.getY(i),land.attributes.position.getY(islandEdge))
+        assert.ok(bank.getY(i+20)<-.3)
+    }
+    for(const {p,side,width} of bridge) {
+        for(const sign of [-1,0,1]){
+            const edge=p.clone().addScaledVector(side,width*sign)
+            const i=(Math.round(edge.z)+28)*54+Math.round(edge.x)+96
+            if(edge.x>=-96 && edge.x<=-43)assert.ok(bank.getY(i)<edge.y)
+        }
+    }
+})

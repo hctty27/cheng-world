@@ -1,7 +1,7 @@
 import {half,limit,width,depth,stride} from './islands.js'
 import { dressPass, dressSlopes } from './roadside.js'
 import { BufferGeometry, Color, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu'
-import { route, bridge, islandHeight } from './ridge.js'
+import { route, bridge, islandHeight, bankHeight } from './ridge.js'
 
 const up = new Vector3(0,1,0)
 const edge = (row,offset,lift=0) => row.p.clone().addScaledVector(row.side,offset).addScaledVector(up,lift)
@@ -55,6 +55,16 @@ export function buildRidge() {
         }
     }
 
+    // Continue the island surface under both bridge approaches. Match the
+    // island grid spacing at x=-96 and sink the two inner ends below water.
+    const banks=surface()
+    for(let j=0;j<=52;j++) for(let i=0;i<=53;i++) {
+        const x=i-96,z=j-28,y=bankHeight(x,z)
+        const k=j*54+i
+        banks.point({x,y,z},y<-.22?0xeeb578:y<.08?0xb4b751:0x9fbd40)
+        if(i&&j) banks.join(k-55,k-1,k-54,k)
+    }
+
     // Oriented solids keep the rails, footings and lanterns in the same draw call.
     function block(center,axis,w,h,d,color,target=trim) {
         const along = new Vector3(-axis.z,0,axis.x)
@@ -71,8 +81,8 @@ export function buildRidge() {
         for(const [i,row] of rows.entries()) {
             const {p,side,width} = row
             const distance = Math.min(i,rows.length-1-i)
-            const junction = !crossing && distance < 11
-            const deck = crossing && distance>=24
+            const junction = !crossing && distance < 14
+            const deck = crossing && distance>=28
             const tint = 0x383039
             const left = crossing ? -width : -4
             road.point(edge(row,left),tint)
@@ -104,7 +114,7 @@ export function buildRidge() {
                 const curb = !crossing && row.side.angleTo(prev.side)>.046 && i%6<3 ? 0xda5039 : 0xffe8bc
                 trim.quad(inset(a,prev,0,.022),inset(b,row,0,.022),inset(a,prev,.19,.022),inset(b,row,.19,.022),curb)
                 trim.quad(a,b,inset(a,prev,0,-.68),inset(b,row,0,-.68),deck?0x895041:0x786259)
-                if(crossing && distance<24) continue
+                if(crossing && distance<28) continue
                 // Keep the inside of the pass open to grass and forest.
                 const outer = sign===1
                 if(!crossing && !outer && p.y<11) continue
@@ -118,7 +128,7 @@ export function buildRidge() {
                         inset(a,prev,.08,high),inset(b,row,.08,high),deck?0xffbd66:0xd49757)
                 }
                 if(i%(crossing?6:4)===0) {
-                    const lamp = crossing && (i-30)%24===0
+                    const lamp = crossing && (i-36)%30===0
                     block(inset(b,row,0,.18),side,.27,1.35,.27,deck?0x812e28:0x644036)
                     block(inset(b,row,0,.88),side,.34,.12,.34,0xffdf95)
                     if(lamp) {
@@ -150,6 +160,7 @@ export function buildRidge() {
     dressPass(trim,lamps,block,colliders)
     dressSlopes(trim,block,colliders)
     const terrain = land.finish(true)
+    const approaches = banks.finish(true)
     const asphalt = road.finish(true)
     // Scenery's original asphalt shader fades its glints toward each verge.
     const uv = new Float32Array(asphalt.attributes.position.count*2)
@@ -158,5 +169,5 @@ export function buildRidge() {
         uv[i+1] = (i/2)%2
     }
     asphalt.setAttribute('uv',new Float32BufferAttribute(uv,2))
-    return { land:terrain, road:asphalt, trim:trim.finish(false), lamps:lamps.finish(false), colliders }
+    return { land:terrain, banks:approaches, road:asphalt, trim:trim.finish(false), lamps:lamps.finish(false), colliders }
 }

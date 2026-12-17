@@ -1,3 +1,4 @@
+import { grove, eastHeight } from './festival/layout.js'
 import { mountFestival } from './festival/visit.js'
 import { dressVerge } from './roadside.js'
 import { addMill } from './windmill.js'
@@ -42,8 +43,11 @@ export const classic = {
     {
         // Extend the existing instanced foliage before World creates its tree batches.
         const trees = woodland()
+        const eastTrees = grove.map(([x,z,species,scale]) => ({
+            x,z,species,scale,y:eastHeight(x,z)-.14,angle:z
+        }))
         dressVerge(world.game.resources)
-        for(const {x,y,z,species,scale,angle} of trees) {
+        for(const {x,y,z,species,scale,angle} of [...trees,...eastTrees]) {
             const marker = new Object3D()
             marker.position.set(x,y,z)
             marker.rotation.y = angle
@@ -62,7 +66,7 @@ export const classic = {
         lanterns.name = 'West Bay lanterns'
         world.game.scene.add(lanterns)
         addMill(world.game,material)
-        for(const key of ['land','road','trim']) {
+        for(const key of ['land','banks','road','trim']) {
             const piece = new Mesh(ridge[key],key==='road' ? world.scenery.road.material : material)
             piece.name = 'Ridge ' + key
             piece.castShadow = piece.receiveShadow = true

@@ -1,7 +1,7 @@
 import {half,width,depth} from '../islands.js'
 import {Vector3} from 'three/webgpu'
 import {batch, fir, cottage, holidayTree, parcel} from './scenery.js'
-import {eastHeight, trailZ, gifts, trees, cottages, pond, plaza} from './layout.js'
+import {eastHeight, snowCover, meadowTint, trailZ, gifts, trees, cottages, pond, plaza} from './layout.js'
 
 export const routes = [
     [[124,6],[136,6]], [[164,6],[171,6],[171,47],[157,47],[157,62],[125,62],[125,47],[125,6]],
@@ -29,15 +29,13 @@ export function buildTown(winter) {
         const row=columns+1
         for(let j=0;j<=rows;j++) for(let i=0;i<=columns;i++) {
             const x=x0+i,z=z0+j,y=eastHeight(x,z)
-            let tint=y<0?0xf4c389:winter&&x>=98+2*Math.sin(z*.29)?0xe3effb:0x9bbd50
-            if(x<=125 && Math.abs(z-trailZ(x))<3.65) tint=winter?0xa09397:0xc88b5b
-            mesh.point(x,y,z,tint)
+            mesh.point(x,y,z,meadowTint(x,z,y,winter))
             const k=j*row+i
             if(i&&j) mesh.indices.push(k-row-1,k-1,k-row,k-row,k-1,k)
         }
     }
     ground(land,96,-half,width,depth)
-    ground(shore,78,-32,18,86)
+    ground(shore,78,-half,18,depth)
     const paving=winter?0xa09397:0xc88b5b
     // Continuous contrasting borders, with round corners at the side streets.
     for(const [r,y,tint] of [[3.85,.504,0xe6c79e],[3.42,.514,paving]]) {
@@ -74,9 +72,27 @@ export function buildTown(winter) {
     })
     for(const [x,z,h] of trees) {
         if(onRoad(x,z)) continue
-        fir(b,x,eastHeight(x,z),z,h,winter)
+        fir(b,x,eastHeight(x,z),z,h,winter && snowCover(x,z)>.45)
         trunk(x,z,.37,3)
     }
+    // Groups of small stones, grass and snowdrifts define the verge without
+    // blocking the driving line. Bake them into the village mesh.
+    for(let i=0;i<54;i++){
+        const x=83+(i*13.73)%34, sign=i%2?1:-1
+        const z=trailZ(x)+sign*(5.8+3.2*(1+Math.sin(i*6.9)))
+        const y=eastHeight(x,z)
+        if(y<0 || trees.some(([u,v])=>Math.hypot(u-x,v-z)<1.2))continue
+        const frozen=winter && snowCover(x,z)>.54
+        if(frozen || i%4===0){
+            const r=.19+.18*(1+Math.cos(i))
+            b.ball(x,y-.04,z,r,frozen?0xf7fbff:0x938571)
+            b.ball(x+.7*r,y,z+.61*r,r*.65,frozen?0xe2edf9:0xc0a488)
+        }else{
+            for(let k=-1;k<=1;k++)
+                b.cone(x+.18*k,y+.16,z+.09*k,.12,.36+.13*Math.sin(k+i),k?0x6c983f:0xd2b94e,0,5)
+        }
+    }
+
     // Festoon lights frame the approach. Maintain clear headroom for the SU7.
     for(const x of [132]) {
         for(const z of [.3,11.7]){

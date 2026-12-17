@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DoubleSide, Raycaster, Vector3 } from 'three/webgpu'
 import { season, collection } from '../sources/maps/classic/festival/calendar.js'
-import { gifts, destinations, eastHeight } from '../sources/maps/classic/festival/layout.js'
+import { gifts, destinations, eastHeight, grove, trailZ, snowCover } from '../sources/maps/classic/festival/layout.js'
 import { buildTown } from '../sources/maps/classic/festival/town.js'
 import { classicManifest } from '../sources/maps/classic/manifest.ts'
 
@@ -76,5 +76,26 @@ test('both side islands span the mainland depth and exactly half its width',asyn
         assert.equal(max.z,terrainSize/2)
         assert.equal(max.x-min.x,width)
         assert.equal((min.x+max.x)/2,sign*(terrainSize+width)/2)
+    }
+})
+
+test('east meadow has a continuous surface, a gradual snow line and clear sightlines',()=>{
+    const {land,shore}=buildTown(true)
+    for(const key of ['position','ridgeTint']){
+        const left=shore.attributes[key],right=land.attributes[key]
+        for(let j=0;j<=192;j++) {
+            const a=3*(j*19+18),b=3*j*97
+            assert.deepEqual(left.array.slice(a,a+3),right.array.slice(b,b+3))
+        }
+    }
+    for(const [x,z] of grove) {
+        assert.ok(eastHeight(x,z)>0)
+        assert.ok(Math.abs(z-trailZ(x))>6)
+    }
+    for(let z=-12;z<25;z++){
+        assert.equal(snowCover(78,z),0)
+        assert.equal(snowCover(125,z),1)
+        for(let x=79;x<=125;x++)
+            assert.ok(Math.abs(snowCover(x,z)-snowCover(x-1,z))<.25)
     }
 })

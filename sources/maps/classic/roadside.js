@@ -1,3 +1,4 @@
+import {eastHeight,trailZ} from './festival/layout.js'
 import { DodecahedronGeometry, Object3D, Vector3 } from 'three/webgpu'
 import { islandHeight, nearestRoad, route } from './ridge.js'
 
@@ -7,14 +8,30 @@ export function dressVerge(resources) {
         'bushesReferences','flowersReferencesModel']) {
         for(const marker of resources[key].scene.children) {
             const {x,z} = marker.position
-            if(x>=76 && Math.abs(z-6)<6.5) {
-                marker.position.z = z<6 ? -1 : 13
+            if(x>=76 && Math.abs(z-trailZ(x))<6.5) {
+                marker.position.z = trailZ(x)+(z<trailZ(x)?-1:1)*(6.6+.7*Math.cos(x+z))
                 marker.updateMatrixWorld()
             }
             if(x>-42 || x < -90 || Math.abs(z)>20 || nearestRoad(x,z).margin>1.6) continue
-            marker.position.z = z < -7 ? -15.8 : 1.6
-            if(x < -57) marker.position.x = -54
+            // Scatter displaced plants instead of lining them up along the kerb.
+            const t=.5+.5*Math.sin(3*x+z)
+            marker.position.x = -48-5*t
+            marker.position.z = z < -7 ? -15.8-2*t : 1.6+2*t
             marker.updateMatrixWorld()
+        }
+    }
+
+    // Repeat native flower groups on the bends, stopping before the snow.
+    for(const [x,z] of [[-103,7],[-98,-7],[-101,10],[-105,-9],[84,15],[88,0],[91,17],[98,1],[101,18]]) {
+        for(let j=0;j<4;j++) {
+            const u=x+1.5*Math.sin(4*j+x),v=z+Math.cos(j*3.7+z)
+            const y=x<0?islandHeight(u,v):eastHeight(u,v)
+            if(y<0 || (x<0?nearestRoad(u,v).margin<1.25:Math.abs(v-trailZ(u))<5.4))continue
+            const marker=new Object3D()
+            marker.position.set(u,y+(j===0 ? .68 : .37),v)
+            marker.scale.setScalar(.75+.22*Math.sin(u))
+            marker.updateMatrixWorld()
+            resources[j===0?'bushesReferences':'flowersReferencesModel'].scene.add(marker)
         }
     }
 

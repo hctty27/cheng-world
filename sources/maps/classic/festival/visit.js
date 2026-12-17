@@ -3,7 +3,7 @@ import {Howler} from 'howler'
 import {Group, Mesh, InstancedMesh, Matrix4, SphereGeometry, Float32BufferAttribute} from 'three/webgpu'
 import {buildTown} from './town.js'
 import {collection,season} from './calendar.js'
-import {gifts,plaza} from './layout.js'
+import {gifts,plaza,snowCover} from './layout.js'
 
 const messages=[
     ['愿你想见的人，刚好也在来见你的路上。','願你想見的人，剛好也在來見你的路上。','May the person you miss be on their way to you.'],
@@ -111,7 +111,7 @@ function celebrations(game,group,town,material,glow,calendar) {
         const hint=found.complete?tr('回广场鸣笛，再看一次烟花','回廣場鳴笛，再看一次煙火','Honk at the tree for fireworks'):tr('靠近礼物，收集祝福','靠近禮物，收集祝福','Drive up to a gift to open it')+' · '+Math.ceil(closest)+' m'
         const content=heading+'\n'+(time<until?message:hint)
         if(hud.textContent!==content) hud.textContent=content
-        snow.count=Math.floor(snowCount*Math.min(1,(x-99)/28))
+        snow.count=Math.floor(snowCount*Math.min(1,(x-99)/24)*(.45+.55*snowCover(x,z)))
         for(let i=0;i<snow.count;i++){
             const wrap=(n,size)=>n-size*Math.floor(n/size)
             const sx=x+wrap(i*17.83-x+time*.63,42)-21,sz=z+wrap(i*31.72-z+Math.sin(i+time),42)-21
@@ -137,7 +137,7 @@ export function mountFestival(game,material,glow) {
     let update,ready=false
     function tick() {
         const pos=game.physicalVehicle.position
-        group.visible=pos.x>49
+        group.visible=pos.x>0
         if(!group.visible && !ready)return
         if(!ready) {
             const town=buildTown(calendar.winter)
