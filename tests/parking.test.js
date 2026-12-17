@@ -240,3 +240,45 @@ test('both track levels remain driveable across chunk boundaries at speed', asyn
         assert.equal(game.physics.world.bodies.len(),2)
     }
 })
+
+test('SU7 lands on South Pier and drives past the beacon without ground support', async t => {
+    const { buildPier, pierSpawn } = await import('../sources/maps/classic/pier.js')
+    const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
+    game.physics.world.removeRigidBody(game.physics.physicals.find(p => p.type === 'fixed').body)
+    const { geometry, colliders, centers } = buildPier()
+    assert.equal(geometry.attributes.pierTint.count, geometry.attributes.position.count)
+    game.physics.getPhysical({ type: 'fixed', friction: .2, colliders })
+    car.moveTo({ x: pierSpawn.x, y: 4, z: pierSpawn.z }, pierSpawn.rotation)
+    tick(60, 120)
+    assert.equal(car.wheels.inContactCount, 4)
+    player.accelerating = 1
+    for(let i = 0; i < 240 && car.position.x < 13; i++) {
+        tick()
+        assert.ok(car.position.y > .35)
+    }
+    assert.ok(car.position.x >= 13)
+    for(const p of centers) {
+        const ray = new RAPIER.Ray({ x: p.x, y: 2, z: p.z }, { x: 0, y: -1, z: 0 })
+        const hit = game.physics.world.castRay(ray, 3, true, undefined, undefined, undefined, car.chassis.physical.body)
+        assert.ok(hit && Math.abs(2 - hit.timeOfImpact - p.y) < .01)
+    }
+})
+
+test('both South Pier approaches meet solid classic terrain across the lane', async () => {
+    const { readFile } = await import('node:fs/promises')
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
+    const { Raycaster, Vector3, DoubleSide } = await import('three/webgpu')
+    const { buildPier } = await import('../sources/maps/classic/pier.js')
+    const bytes = await readFile(new URL('../static/terrain/terrain.glb', import.meta.url))
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    const terrain = scene.children[0]
+    terrain.material.side = DoubleSide
+    const { centers } = buildPier()
+    for(const p of [centers[0], centers.at(-1)]) {
+        for(const dx of [-3, -1.5, 0, 1.5, 3]) {
+            const ray = new Raycaster(new Vector3(p.x+dx, 3, p.z), new Vector3(0,-1,0))
+            const [hit] = ray.intersectObject(terrain)
+            assert.ok(hit && Math.abs(hit.point.y - p.y) < .08, 'shore at ' + (p.x+dx) + ', ' + p.z)
+        }
+    }
+})

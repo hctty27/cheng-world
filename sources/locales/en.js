@@ -147,6 +147,7 @@ export default {
     "whispers.preview": "Your message here",
     "map.altar": "Altar",
     "map.bowling": "Bowling",
+    "map.pier": "South Pier",
     "map.cookie": "Cookie",
     "map.lab": "Original lab",
     "map.landing": "Landing",

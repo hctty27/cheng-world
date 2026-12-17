@@ -1,7 +1,11 @@
+import { Mesh } from 'three/webgpu'
+import { attribute } from 'three/tsl'
+import { MeshDefaultMaterial } from '../../Game/Materials/MeshDefaultMaterial.js'
+import { buildPier } from './pier.js'
 import { classicEnvironment } from './environment.ts'
 import { World } from '../../Game/World/World.js'
 import { Terrain } from '../../Game/Terrain.js'
-import { Respawns } from '../../Game/Respawns.js'
+import { classicSpawns } from './spawns.js'
 import { classicManifest } from './manifest.ts'
 import { classicResources } from './resources.js'
 
@@ -16,7 +20,7 @@ export const classic = {
 
     createRespawns(resources, defaultName)
     {
-        return new Respawns(resources.respawnsReferencesModel.scene.children, defaultName, classicManifest.spawnHeight)
+        return classicSpawns(resources.respawnsReferencesModel.scene.children, defaultName)
     },
 
     createWorld(game)
@@ -32,6 +36,12 @@ export const classic = {
     mount(world)
     {
         world.step(1)
+        const { geometry, colliders } = buildPier()
+        const mesh = new Mesh(geometry, new MeshDefaultMaterial({ colorNode: attribute('pierTint', 'vec3') }))
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.name = 'South Pier'
+        world.game.scene.add(mesh)
+        world.game.physics.getPhysical({ type: 'fixed', friction: 0.2, colliders })
     },
 
     reset(world)

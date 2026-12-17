@@ -33,3 +33,9 @@
 - 首页桌面高低画质的像素比分别限制到 2 和 1.25，移动设备限制到 1.5 和 1。相同 URL 共享首个请求和配置，要求不同采样设置时应创建独立纹理。缓存随引擎释放，分块独占的资源在卸载时释放。
 - Node 24 环境执行 `npm run map:validate`，检查 classic 两套清单、文件头、昼夜地图和试车场传送点。此检查已加入构建。添加新适配器时同步扩展校验脚本。
 - 安装 KTX-Software，确保 PATH 中可用 toktx。先运行 `npm run map:optimize -- --dry-run` 查看清单，再用 `npm run map:optimize` 生成到 .map-build 目录。检查画质和体积后按需复制到 static。旧命令 `npm run compress` 仍会更新 static 中的派生文件。每个文件独立写入并检查文件头后再替换，失败时保留该文件的旧版本。
+
+## 南岸栈桥
+
+进入原地图后，从地图面板选择「南岸栈桥」，或沿保龄球场南侧从任意一端上桥。默认出生点仍是 landing。开发时可用 `VITE_PLAYER_SPAWN=pier` 直接在桥上启动。
+
+桥面与碰撞网格共用曲线边缘采样。修改路线后运行 `node --test tests/map-manager.test.js tests/parking.test.js`，检查传送点、SU7 过桥和两端与原地形的接缝。

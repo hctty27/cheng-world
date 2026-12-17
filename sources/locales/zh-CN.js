@@ -147,6 +147,7 @@ export default {
     "whispers.preview": "在这里留言",
     "map.altar": "祭坛",
     "map.bowling": "保龄球馆",
+    "map.pier": "南岸栈桥",
     "map.cookie": "饼干",
     "map.lab": "原作实验室",
     "map.landing": "起点",

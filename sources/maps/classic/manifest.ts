@@ -12,6 +12,7 @@ export const classicManifest = {
         { respawnName: 'altar', offset: { x: 0, y: -0.05 } },
         { respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
         { respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
+        { respawnName: 'pier', offset: { x: 0, y: -0.02 } },
         { respawnName: 'career', offset: { x: 0, y: -0.06 } },
         { respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
         { respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
