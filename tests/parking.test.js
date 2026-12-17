@@ -290,3 +290,33 @@ test('SU7 crosses West Bay Bridge and circles the mountain in both directions', 
         assert.ok(peak>16 && i>=path.length-6, 'stopped at '+i)
     }
 })
+
+test('SU7 crosses the east bridge to the village and can land at every eastern stop', async t => {
+    const { buildTown } = await import('../sources/maps/classic/festival/town.js')
+    const { destinations } = await import('../sources/maps/classic/festival/layout.js')
+    const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
+    game.physics.world.removeRigidBody(game.physics.physicals.find(p => p.type === 'fixed').body)
+    const { readFile } = await import('node:fs/promises')
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
+    const bytes = await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    const { attributes, index } = scene.children[0].geometry
+    game.physics.getPhysical({type:'fixed',colliders:[{
+        shape:'trimesh', category:'floor', parameters:[attributes.position.array,new Uint32Array(index.array)]
+    }]})
+    game.physics.getPhysical({type:'fixed',friction:.2,colliders:buildTown(true).colliders})
+    for(const {x,z,yaw} of Object.values(destinations)) {
+        car.moveTo({x,y:4.5,z},yaw)
+        tick(60,120)
+        assert.equal(car.wheels.inContactCount,4)
+        assert.ok(Math.abs(car.position.y-1.6)<.25)
+    }
+    car.moveTo({x:75,y:2,z:6},0)
+    tick(60,100)
+    for(let i=0;i<1100 && car.position.x<169;i++){
+        player.accelerating = car.xzSpeed<7 ? .4 : 0
+        tick()
+        assert.ok(car.position.y>.6 && Math.abs(car.position.z-6)<3,car.position.toArray().join())
+    }
+    assert.ok(car.position.x>=169,car.position.toArray().join())
+})

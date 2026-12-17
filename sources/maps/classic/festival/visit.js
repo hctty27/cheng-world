@@ -62,11 +62,11 @@ function celebrations(game,group,town,material,glow,calendar) {
     const lang=()=>({'zh-CN':0,'zh-TW':1,en:2})[game.i18n.language]??0
     const tr=(...values)=>values[lang()]
     function greet(text,seconds=5){message=text;until=time+seconds}
-    function finale(){
+    function finale(wish){
         launch=time
         lit=true
         bells(game,true)
-        greet(tr('七份礼物，七个心愿\n愿你每一次转弯，都遇见意料之外的好风景。','七份禮物，七個心願\n願你每一次轉彎，都遇見意料之外的好風景。','Seven gifts, seven wishes\nMay every turn bring an unexpected view.')+'\nMerry Christmas  ·  何程',9)
+        greet((wish?wish+'\n':'')+tr('七份礼物，七个心愿\n愿你每一次转弯，都遇见意料之外的好风景。','七份禮物，七個心願\n願你每一次轉彎，都遇見意料之外的好風景。','Seven gifts, seven wishes\nMay every turn bring an unexpected view.')+'\nMerry Christmas  ·  何程',9)
     }
     game.inputs.events.on('honk',action=>{
         if(!action.active||!nearTree||!group.visible)return
@@ -98,12 +98,16 @@ function celebrations(game,group,town,material,glow,calendar) {
             mesh.rotation.y=.32*time+i
             if(Math.hypot(x-mesh.position.x,z-mesh.position.z)<2.9 && pos.y<5 && found.open(i)) {
                 mesh.visible=false
-                if(found.complete) finale()
+                if(found.complete) finale(messages[i][lang()])
                 else {bells(game,false); greet(messages[i][lang()])}
             }
         })
         const heading=tr('圣诞小镇','聖誕小鎮','Christmas Village')+'   ✦   '+found.count+' / 7'
-        const hint=found.complete?tr('回广场鸣笛，再看一次烟花','回廣場鳴笛，再看一次煙火','Honk at the tree for fireworks'):tr('靠近礼物，收集祝福','靠近禮物，收集祝福','Drive up to a gift to open it')
+        let closest=Infinity
+        gifts.forEach(([gx,gz],i)=>{
+            if(!found.has(i)) closest=Math.min(closest,Math.hypot(gx-x,gz-z))
+        })
+        const hint=found.complete?tr('回广场鸣笛，再看一次烟花','回廣場鳴笛，再看一次煙火','Honk at the tree for fireworks'):tr('靠近礼物，收集祝福','靠近禮物，收集祝福','Drive up to a gift to open it')+' · '+Math.ceil(closest)+' m'
         const content=heading+'\n'+(time<until?message:hint)
         if(hud.textContent!==content) hud.textContent=content
         snow.count=Math.floor(snowCount*Math.min(1,(x-99)/28))
