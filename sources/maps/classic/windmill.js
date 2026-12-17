@@ -1,10 +1,10 @@
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Mesh, Vector3 } from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { islandHeight } from './ridge.js'
+import { islandHeight,westX,westZ } from './ridge.js'
 
 // Mill house and sails share the roadway material, with a separate pivot for the rotor.
 export function addMill(game,material) {
-    const x = -169, z = -17, y = islandHeight(x,z)
+    const x = westX(-169), z = westZ(-17), y = islandHeight(x,z)
     const plaster = 0xffe7b0, red = 0xe04d32, wood = 0x703732, glass = 0x3c5568
     const parts = []
     function add(geometry,tint) {

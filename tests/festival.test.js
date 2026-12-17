@@ -1,0 +1,58 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { DoubleSide, Raycaster, Vector3 } from 'three/webgpu'
+import { season, collection } from '../sources/maps/classic/festival/calendar.js'
+import { gifts, destinations, eastHeight } from '../sources/maps/classic/festival/layout.js'
+import { buildTown } from '../sources/maps/classic/festival/town.js'
+import { classicManifest } from '../sources/maps/classic/manifest.ts'
+
+test('Christmas uses December in Shanghai and a separate save for each year',()=>{
+    const at=t=>season(new Date(t+'Z'))
+    assert.equal(at('2026-11-30T15:59').winter,false)
+    const first=at('2026-11-30T16:00')
+    assert.equal(first.winter,true)
+    assert.equal(at('2026-12-31T15:59').winter,true)
+    assert.equal(at('2026-12-31T16:00').winter,false)
+    assert.notEqual(at('2027-12-01T08:00').key,first.key)
+    const save=new Map()
+    const storage={getItem:k=>save.get(k),setItem:(k,v)=>save.set(k,v)}
+    const found=collection(storage,first.key,7)
+    for(let i=0;i<7;i++){
+        assert.ok(found.open(i))
+        assert.equal(found.open(i),false)
+    }
+    assert.ok(collection(storage,first.key,7).complete)
+    assert.ok(collection({getItem(){throw Error()},setItem(){throw Error()}},first.key,7).open(0))
+})
+
+test('east bridge joins the original coast and the new island without a step',async()=>{
+    const bytes=await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
+    const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    const terrain=scene.children[0]
+    terrain.material.side=DoubleSide
+    for(let z=2;z<=10;z++){
+        const [hit]=new Raycaster(new Vector3(78,3,z),new Vector3(0,-1,0)).intersectObject(terrain)
+        assert.ok(hit && Math.abs(hit.point.y-eastHeight(78,z))<.1,JSON.stringify(hit?.point))
+    }
+    for(let x=79;x<=125;x++) assert.ok(Math.abs(eastHeight(x,6)-eastHeight(x-1,6))<.11)
+})
+
+test('town terrain and bridge share physics meshes, gifts and respawns are accessible',()=>{
+    const town=buildTown(true)
+    assert.equal(town.presents.length,7)
+    assert.equal(buildTown(false).presents.length,0)
+    for(const mesh of [town.bridge,town.land]){
+        assert.ok(town.colliders.some(c=>c.parameters[0]===mesh.attributes.position.array))
+    }
+    for(const name in destinations) assert.ok(classicManifest.locations.some(l=>l.respawnName===name))
+    for(const [x,z] of [...gifts,...Object.values(destinations).map(p=>[p.x,p.z])]){
+        assert.ok(Math.abs(eastHeight(x,z)-.5)<.01)
+        for(const {position:p,parameters:a,shape} of town.colliders) {
+            if(shape==='trimesh')continue
+            const d=shape==='cylinder'?Math.hypot(x-p.x,z-p.z)-a[1]:Math.max(Math.abs(x-p.x)-a[0],Math.abs(z-p.z)-a[2])
+            assert.ok(d>1.6,JSON.stringify({x,z,p}))
+        }
+    }
+})

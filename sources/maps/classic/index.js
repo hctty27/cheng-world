@@ -1,3 +1,4 @@
+import { mountFestival } from './festival/visit.js'
 import { dressVerge } from './roadside.js'
 import { addMill } from './windmill.js'
 import { classicArtwork } from './artwork.js'
@@ -68,7 +69,8 @@ export const classic = {
             world.game.scene.add(piece)
         }
         world.game.physics.getPhysical({type:'fixed',friction:.2,colliders:ridge.colliders})
-        world.game.map.artwork = classicArtwork(ridge.land, trees)
+        const winter = mountFestival(world.game, material, lanterns.material)
+        world.game.map.artwork = classicArtwork(ridge.land, trees, winter)
     },
 
     reset(world)

@@ -1,5 +1,11 @@
 import { CatmullRomCurve3, Vector3, MathUtils } from 'three/webgpu'
 
+// Preserve the junction at x=-113 and stretch the valleys westward.
+export const westX = x => -113 + (x+113)*2.06
+export const westZ = z => z*1.24
+export const lake = {x:-206,z:30,rx:27,rz:17}
+export const lakeRadius = (x,z) => Math.hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz)
+
 // Both ends share the straight at the foot of the pass.
 const curve = new CatmullRomCurve3([
     [-113,1.4,0], [-113,1.4,-10], [-113,1.5,-17],
@@ -8,14 +14,14 @@ const curve = new CatmullRomCurve3([
     [-134,15,-10], [-151,16,-6], [-173,16,-6], [-184,15,3],
     [-183,13,20], [-174,11,37], [-159,9,51], [-139,7,54],
     [-122,5,46], [-115,3,30], [-113,1.5,17], [-113,1.4,10], [-113,1.4,0]
-].map(p => new Vector3(...p)))
+].map(p => new Vector3(westX(p[0]),p[1],westZ(p[2]))))
 curve.arcLengthDivisions = 1500
 const count = Math.ceil(curve.getLength())
 export const route = curve.getSpacedPoints(count).map((p,i) => {
     const tangent = curve.getTangentAt(i/count)
     const side = tangent.clone().cross(new Vector3(0,1,0)).normalize()
     // Widen the north shoulder at the crest into a pull-off.
-    const bay = 4 * MathUtils.smoothstep(p.x,-175,-167) * (1-MathUtils.smoothstep(p.x,-156,-148))
+    const bay = 4 * MathUtils.smoothstep(p.x,westX(-175),westX(-167)) * (1-MathUtils.smoothstep(p.x,westX(-156),westX(-148)))
     const width = 4 + (p.y > 15.5 ? bay : 0)
     if(p.x > -116 && Math.abs(p.z)<10) {
         p.set(-113,1.4,p.z)
@@ -40,8 +46,9 @@ export const bridge = Array.from({length:133},(_,i) => {
 
 export const stops = {
     westBridge: bridge[39],
-    ridge: route.find(({p}) => p.x < -159 && p.y > 15.9),
-    grove: route.find(({p}) => p.x > -153 && p.z > 50)
+    ridge: route.find(({p}) => p.x < westX(-159) && p.y > 15.9),
+    camp: route.find(({p}) => p.x < -250 && p.z > 14),
+    grove: route.find(({p}) => p.x > westX(-153) && p.z > 60)
 }
 
 // Sample the same centerline for grading, roadside planting and the chase camera.
@@ -69,17 +76,19 @@ export function nearestRoad(x,z) {
 }
 
 export function islandHeight(x,z,road = nearestRoad(x,z)) {
-    const u = (x+150)/54, v = z/73
-    const coast = 1 - u**4 - v**4 + .13*Math.sin(x*.18+z*.11) + .1*Math.cos(z*.26) - .12*Math.cos(z*.09+x*.06)
-    const hill = 5 + 12*Math.exp(-((x+156)**2+(z+21)**2)/650)
+    const u = (x+192)/91, v = z/92
+    const coast = 1 - u**6 - v**6 + .12*Math.sin(x*.18+z*.11) + .13*Math.cos(z*.26) - .12*Math.cos(z*.09+x*.06)
+    const hill = 5 + 17*Math.exp(-((x+202)**2+(z+34)**2)/1050)
         + 4*Math.sin(x*.095)*Math.cos(z*.11) + .55*Math.sin(z*.42+x*.24)
     const shoulder = road.height - .14 - .04*Math.max(0,road.margin)
     const y = MathUtils.lerp(shoulder,hill,MathUtils.smoothstep(road.margin,2,12))
-    return MathUtils.lerp(-1.55,y,MathUtils.smoothstep(coast,.02,.31))
+    const bank = MathUtils.smoothstep(lakeRadius(x,z),.95,1.46)
+    const water = Math.max(bank,1-MathUtils.smoothstep(road.margin,3,10))
+    return MathUtils.lerp(-1.55,y,Math.min(water,MathUtils.smoothstep(coast,.02,.31)))
 }
 
 export function ridgeGround({x,z}) {
-    if(x > -43 || x < -207 || Math.abs(z)>76) return 0
+    if(x > -43 || x < -288 || Math.abs(z)>96) return 0
     const road = nearestRoad(x,z)
     if(road.margin <= 0) return road.height
     return x < -96 ? Math.max(0,islandHeight(x,z,road)) : 0
@@ -90,16 +99,17 @@ export function woodland() {
         [-154,-17,'birch'],[-148,-15,'oak'],[-163,-19,'oak'],[-174,-16,'birch'],
         [-153,45,'cherry'],[-161,41,'cherry'],[-141,46,'cherry'],[-146,61,'cherry'],
         [-152,63,'cherry'],[-159,58,'cherry'],[-137,62,'oak'],[-166,54,'oak']
-    ].filter(([x,z]) => nearestRoad(x,z).margin>1.7)
+    ].map(([x,z,s])=>[westX(x),westZ(z),s]).filter(([x,z]) => nearestRoad(x,z).margin>1.7)
         .map(([x,z,species]) => ({x,z,species,y:islandHeight(x,z)-.2,scale:1.12,angle:x}))
     const random = (() => {
         let n = 279
         return () => ((n = (Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
     })()
-    for(let i=0; i<480; i++) {
-        const x = -201+random()*101, z = -70+random()*140
+    for(let i=0; i<640; i++) {
+        const x = -278+random()*169, z = -86+random()*172
+        if(Math.abs(x+251)<6 && Math.abs(z-15)<7) continue
         const road = nearestRoad(x,z), y = islandHeight(x,z,road)
-        if(y < 1 || road.margin < 3 || (x < -145 && x > -180 && Math.abs(z+6)<16)) continue
+        if(y < 1 || road.margin < 3 || (x < westX(-145) && x > westX(-180) && Math.abs(z+6)<16)) continue
         if(Math.abs(islandHeight(x+1,z)-y) + Math.abs(islandHeight(x,z+1)-y) > 1.25) continue
         if(trees.some(t => (x-t.x)**2+(z-t.z)**2 < 20)) continue
         const species = z < 0 ? 'birch' : random()<.23 ? 'cherry' : 'oak'

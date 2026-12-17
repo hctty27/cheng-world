@@ -7,6 +7,10 @@ export function dressVerge(resources) {
         'bushesReferences','flowersReferencesModel']) {
         for(const marker of resources[key].scene.children) {
             const {x,z} = marker.position
+            if(x>=76 && Math.abs(z-6)<6.5) {
+                marker.position.z = z<6 ? -1 : 13
+                marker.updateMatrixWorld()
+            }
             if(x>-42 || x < -90 || Math.abs(z)>20 || nearestRoad(x,z).margin>1.6) continue
             marker.position.z = z < -7 ? -15.8 : 1.6
             if(x < -57) marker.position.x = -54
@@ -88,5 +92,46 @@ export function dressSlopes(trim,block,colliders) {
                     point(.05*sign,1.5,face),point(.38*sign,1.5,face),0x382f35)
             }
         }
+    }
+}
+
+// Timber lookout over the lake, followed by a short open-sided mountain gallery.
+export function dressPass(trim,lamps,block,colliders) {
+    const axis=new Vector3(1,0,0)
+    const at=(x,y,z)=>new Vector3(-251+x,14+y,15+z)
+    for(let i=-5;i<=5;i++) block(at(0,0,i*.86),axis,8,.28,.83,0xa36240)
+    for(const x of [-3.6,3.6]) for(const z of [-4,0,4])
+        block(at(x,-3.9,z),axis,.42,8,.42,0x643831)
+    colliders.push({shape:'cuboid',position:at(0,-.04,0),parameters:[4,.18,4.72]})
+    for(const sign of [-1,1]) {
+        trim.quad(at(-2,.14,-2+sign*2),at(2,.14,-2+sign*2),at(-2,2.6,-2),at(2,2.6,-2),0xff993a)
+        trim.triangles([at(2*sign,.14,-4),at(2*sign,.14,0),at(2*sign,2.6,-2)],0xffd684)
+    }
+    trim.triangles([at(-2.01,.14,-3),at(-2.01,.14,-1),at(-2.01,2.3,-2)],0x4c3638)
+    colliders.push({shape:'cuboid',position:at(0,1,-2),parameters:[2,1,2]})
+    for(let i=0;i<8;i++){
+        const a=i*Math.PI/4
+        block(at(Math.sin(a),.32,2+Math.cos(a)),axis,.62,.34,.58,0x615057)
+        block(at(.4*Math.sin(a),.55,2+.4*Math.cos(a)),axis,.42,.6+.34*Math.cos(3*a),.4,0xff8526,lamps)
+    }
+    block(at(0,.86,2),axis,.48,1.38,.48,0xffdc59,lamps)
+    for(let i=100;i<=116;i+=4) {
+        const {p,side}=route[i]
+        for(const sign of [-1,1]) {
+            const post=p.clone().addScaledVector(side,sign*4.7)
+            block(post.clone().add(new Vector3(0,1.6,0)),side,.84,6,.9,0x735549)
+            block(post.clone().add(new Vector3(0,4.3,0)),side,1.65,.84,1.1,0xbd9062)
+            block(post.clone().add(new Vector3(0,3,0)),side,1,.24,1,0xffcf6b,lamps)
+        }
+        block(p.clone().add(new Vector3(0,4.96,0)),side,10.6,.56,1.18,0x634844)
+    }
+    // Follow the hillside so the cascade meets the lake at the waterline.
+    for(let i=0;i<48;i++) {
+        const point=(i,j)=> {
+            const x=-217+j,z=7+i*.25
+            return new Vector3(x,Math.max(-.34,islandHeight(x,z)+.24),z)
+        }
+        for(let j=-3;j<3;j++) trim.quad(point(i,j),point(i,j+1),point(i+1,j),point(i+1,j+1),
+            i%9===0?0xecfcff:j%2?0x48c8d9:0x85dfee)
     }
 }

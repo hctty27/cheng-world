@@ -1,4 +1,4 @@
-import { dressSlopes } from './roadside.js'
+import { dressPass, dressSlopes } from './roadside.js'
 import { BufferGeometry, Color, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu'
 import { route, bridge, islandHeight } from './ridge.js'
 
@@ -42,13 +42,15 @@ export function buildRidge() {
     }
 
     const land = surface(), road = surface(), trim = surface(), lamps = surface()
-    for(let z=-76; z<=76; z++) {
-        for(let x=-206; x<=-96; x++) {
+    for(let iz=0; iz<=128; iz++) {
+        const z = iz*1.5-96
+        for(let ix=0; ix<=128; ix++) {
+            const x = ix*1.5-288
             const y = islandHeight(x,z)
             const tint = y<.6 ? 0xffbe78 : y>14 ? 0xacc453 : y>8 ? 0x86ae47 : 0x9fbd40
             land.point({x,y,z},tint)
-            const k = (z+76)*111+x+206
-            if(x>-206 && z>-76) land.join(k-112,k-1,k-111,k)
+            const k = iz*129+ix
+            if(ix && iz) land.join(k-130,k-1,k-129,k)
         }
     }
 
@@ -144,6 +146,7 @@ export function buildRidge() {
     }
     ribbon(route,false,0)
     ribbon(bridge,true,route.length*2)
+    dressPass(trim,lamps,block,colliders)
     dressSlopes(trim,block,colliders)
     const terrain = land.finish(true)
     const asphalt = road.finish(true)

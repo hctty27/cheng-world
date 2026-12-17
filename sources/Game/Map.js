@@ -25,6 +25,13 @@ export class Map
             this.modal.element.style.height = 'auto'
             this.modal.element.style.aspectRatio = width + ' / ' + depth
         }
+        if(width === 3*depth && this.element.parentNode) {
+            const pane = this.pane = document.createElement('div')
+            pane.classList.add('island-viewport')
+            this.element.before(pane)
+            pane.append(this.element)
+            this.context.onDispose(() => pane.replaceWith(this.element))
+        }
         this.setTrigger()
         this.setInputs()
 
@@ -34,6 +41,10 @@ export class Map
                 this.init()
 
             this.texture.update()
+            if(this.pane) requestAnimationFrame(() => {
+                const { x } = this.worldToMap(this.game.physicalVehicle.position)
+                this.pane.scrollLeft = x*this.pane.scrollWidth - this.pane.clientWidth/2
+            })
         })
     }
 

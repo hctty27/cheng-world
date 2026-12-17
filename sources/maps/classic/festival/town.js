@@ -1,0 +1,128 @@
+import {Vector3} from 'three/webgpu'
+import {batch, fir, cottage, holidayTree, parcel} from './scenery.js'
+import {eastHeight, islandSurface, gifts, trees, cottages, pond, plaza} from './layout.js'
+
+export const routes = [
+    [[122,6],[172,6]], [[210,6],[245,6],[245,39],[222,39],[222,55],[171,55],[171,35],[165,35],[165,6]],
+    [[142,6],[142,-25],[190,-25],[190,-51],[210,-51],[210,-26],[245,-26],[245,6]],
+    [[191,-25],[191,-11]], [[191,23],[191,55]], [[171,42],[137,42]]
+]
+export function onRoad(x,z) {
+    return routes.some(path=>path.slice(1).some(([u,v],i)=>{
+        const [a,b]=path[i]
+        return x>=Math.min(a,u)-5 && x<=Math.max(a,u)+5 && z>=Math.min(b,v)-5 && z<=Math.max(b,v)+5
+    }))
+}
+export function buildTown(winter) {
+    const land=batch(), b=batch(), gold=batch(), light=batch(), road=batch()
+    const colliders=[], presents=[]
+    function solid(x,y,z,w,h,d) {
+        colliders.push({shape:'cuboid',position:new Vector3(x,y,z),parameters:[w/2,h/2,d/2]})
+    }
+    function trunk(x,z,r,h) {
+        colliders.push({shape:'cylinder',position:new Vector3(x,.5+h/2,z),parameters:[h/2,r]})
+    }
+    const ice=0xaeddeb, cream=0xffefc8, wood=0x773e2c, red=0xc6383a
+    for(let j=0;j<=128;j++) for(let i=0;i<=128;i++) {
+        const x=96+i*1.5,z=-96+j*1.5
+        const y=islandSurface(x,z)
+        land.point(x,y,z,y<.2?0xf4c389:winter?0xe3effb:0x9bbd50)
+        const k=j*129+i
+        if(i&&j) land.indices.push(k-130,k-1,k-129,k-129,k-1,k)
+    }
+    // A continuous collision strip carries the car across open water.
+    for(let i=0;i<=46;i++) {
+        const x=78+i,y=eastHeight(x,6),k=i*2
+        for(const sign of [-1,1]) road.point(x,y,6+sign*4.4,0x514856)
+        if(!i) continue
+        road.indices.push(k-2,k-1,k,k,k-1,k+1)
+        if(i%5<3) b.box(x-.5,y+.02,6,1,.04,.13,cream)
+        if(i<3||i>43) continue
+        for(const s of [-1,1]) {
+            const z=6+s*4.28
+            b.box(x-.5,y-.18,z,1.02,.68,.31,0x704231)
+            b.box(x-.5,y+.78,z,1.03,.16,.22,red)
+            b.box(x-.5,y+.9,z,1.03,.1,.23,winter?0xfaffff:cream)
+            if(i%4===0) {
+                b.box(x,y-.78,z,.38,3.6,.38,wood)
+                b.box(x,y+1.09,z,.46,.17,.46,cream)
+                solid(x-1.5,y+.36,z,4.1,1.05,.36)
+                if(i%8===0) {
+                    b.box(x,y+1.74,z,.17,1.6,.17,wood)
+                    light.box(x,y+2.68,z,.5,.7,.5,0xffbf5b)
+                    b.cone(x,y+3.2,z,.52,.42,red,0,4)
+                }
+            }
+        }
+    }
+    const paving=winter?0xa09397:0xc88b5b
+    for(const path of routes) for(let i=1;i<path.length;i++) {
+        const [x,z]=path[i-1], [u,v]=path[i]
+        b.box((x+u)/2,.504,(z+v)/2,Math.abs(u-x)+7,.028,Math.abs(v-z)+7,paving)
+    }
+    for(const [r,y,c] of [[20,.53,cream],[19.4,.55,0xa85d4e],[15,.57,cream],[14.5,.59,0xba8d6f],[7,.61,cream],[6.65,.63,0x963d3c]]) {
+        b.cone(plaza.x,y,plaza.z,r,.03,c,1,56)
+    }
+    b.cone(pond.x,.532,pond.z,pond.r+1,.05,cream,1,44)
+    b.cone(pond.x,.57,pond.z,pond.r,.03,winter?ice:0x5caaa6,1,44)
+    for(let j=0;j<9;j++) b.box(pond.x-5+(j%3)*3,.603,pond.z-7+j*1.6,2+j%3,.02,.16,0xd7f3ff,0,.36)
+    cottages.forEach(([x,z],i)=>{
+        cottage(b,light,x,z,i,winter)
+        solid(x,2.9,z,9.4,5,7.6)
+    })
+    for(const [x,z,h] of trees) {
+        if(onRoad(x,z)) continue
+        fir(b,x,.5,z,h,winter)
+        trunk(x,z,.37,3)
+    }
+    // Festoon lights frame the approach. Maintain clear headroom for the SU7.
+    for(const x of [131,148,164]) {
+        for(const z of [.3,11.7]){
+            b.box(x,3,z,.26,5,.26,wood)
+            b.ball(x,5.6,z,.26,cream)
+            solid(x,2.9,z,.32,5,.32)
+        }
+        for(let j=0;j<22;j++) {
+            const z=.3+11.4*j/21,y=4.58+.029*(z-6)**2
+            b.box(x,y,z,.054,.061,.57,wood,0,0,-.058*(z-6))
+            light.ball(x,y-.13,z,.12,j%3?0xffcf63:0xff6349)
+        }
+    }
+    const {x,z}=plaza
+    if(winter) {
+        holidayTree(b,gold,x,z)
+        for(let i=0;i<18;i++) {
+            const a=i*Math.PI/9
+            parcel(b,x+4.32*Math.cos(a),.65,z+4.32*Math.sin(a),.62+.4*(i%3)/2,i)
+        }
+        for(const [i,[gx,gz]] of gifts.entries()) {
+            const gift=batch()
+            parcel(gift,0,0,0,1.48,i)
+            presents.push(gift.finish())
+        }
+        for(const [sx,sz] of [[160,16],[215,-36],[235,30],[174,-16]]) {
+            b.ball(sx,1.36,sz,1.06,0xffffff)
+            b.ball(sx,2.69,sz,.76,0xffffff)
+            b.cone(sx,2.04,sz,.76,.22,red,1)
+            b.cone(sx,3.33,sz,.88,.13,0x272336,1)
+            b.cone(sx,3.65,sz,.56,.6,0x272336,1)
+            for(const s of [-1,1]) b.ball(sx+s*.24,2.83,sz+.66,.082,0x292230)
+            b.ball(sx,2.62,sz+.78,.137,0xff8122)
+            trunk(sx,sz,.9,2.5)
+        }
+    } else fir(b,x,.55,z,12,false)
+    trunk(x,z,winter?4.6:2.4,10)
+    // Red postbox with a brass slot and raised flag.
+    b.box(146,1.75,36,1.35,2.55,1.05,red)
+    b.box(146,2.51,36.55,.94,.19,.1,0x452728)
+    b.box(146,2.71,36.58,1.05,.11,.24,cream)
+    b.box(146,3.1,36,1.59,.22,1.3,cream)
+    solid(146,1.7,36,1.4,2.5,1.05)
+    function drivable(surface) {
+        const g=surface.finish()
+        colliders.push({shape:'trimesh',category:'floor',parameters:[g.attributes.position.array,new Uint32Array(g.index.array)]})
+        return g
+    }
+    return {land:drivable(land),bridge:drivable(road),houses:b.finish(),lights:light.finish(),
+        ornaments:winter?gold.finish():null,presents,colliders}
+}
