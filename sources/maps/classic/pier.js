@@ -2,7 +2,7 @@ import { BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, Float32BufferAt
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Open at both ends. The western landing sits beyond the last bowling pin.
-export const pierSpawn = { x: -9, z: 88, rotation: 0 }
+export const pierSpawn = { x: -4, z: 88, rotation: 0 }
 export function buildPier() {
     const path = new CatmullRomCurve3([
         [-22, .025, 71], [-22, .15, 78], [-19, .32, 85], [-12, .35, 88],
