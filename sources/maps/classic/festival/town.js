@@ -1,12 +1,13 @@
-import {half,step} from '../islands.js'
+import {half,width,depth,stride} from '../islands.js'
 import {Vector3} from 'three/webgpu'
 import {batch, fir, cottage, holidayTree, parcel} from './scenery.js'
 import {eastHeight, islandSurface, gifts, trees, cottages, pond, plaza} from './layout.js'
 
 export const routes = [
-    [[124,6],[152,6]], [[180,6],[202,6],[202,27],[184,27],[184,39],[150,39],[150,32],[127,32],[127,6]],
-    [[127,6],[127,-19],[163,-19],[163,-38],[179,-38],[179,-19],[202,-19],[202,6]],
-    [[166,-19],[166,-8]], [[166,20],[166,39]], [[150,32],[150,6]]
+    [[124,6],[136,6]], [[164,6],[171,6],[171,47],[157,47],[157,62],[125,62],[125,47],[125,6]],
+    [[125,6],[125,-27],[125,-62],[138,-62]],
+    [[125,-27],[168,-27],[168,6]], [[150,-27],[150,-8]],
+    [[150,20],[150,47],[125,47]], [[168,-27],[168,-37],[158,-37],[158,-50]]
 ]
 export function onRoad(x,z) {
     return routes.some(path=>path.slice(1).some(([u,v],i)=>{
@@ -24,12 +25,12 @@ export function buildTown(winter) {
         colliders.push({shape:'cylinder',position:new Vector3(x,.5+h/2,z),parameters:[h/2,r]})
     }
     const ice=0xaeddeb, cream=0xffefc8, wood=0x773e2c, red=0xc6383a
-    for(let j=0;j<=128;j++) for(let i=0;i<=128;i++) {
-        const x=96+i*step,z=-half+j*step
+    for(let j=0;j<=depth;j++) for(let i=0;i<=width;i++) {
+        const x=96+i,z=-half+j
         const y=islandSurface(x,z)
         land.point(x,y,z,y<.2?0xf4c389:winter?0xe3effb:0x9bbd50)
-        const k=j*129+i
-        if(i&&j) land.indices.push(k-130,k-1,k-129,k-129,k-1,k)
+        const k=j*stride+i
+        if(i&&j) land.indices.push(k-stride-1,k-1,k-stride,k-stride,k-1,k)
     }
     // A continuous collision strip carries the car across open water.
     for(let i=0;i<=46;i++) {
@@ -96,7 +97,7 @@ export function buildTown(winter) {
         trunk(x,z,.37,3)
     }
     // Festoon lights frame the approach. Maintain clear headroom for the SU7.
-    for(const x of [121,134,144]) {
+    for(const x of [114,132]) {
         for(const z of [.3,11.7]){
             b.box(x,3,z,.26,5,.26,wood)
             b.ball(x,5.6,z,.26,cream)
@@ -120,7 +121,7 @@ export function buildTown(winter) {
             parcel(gift,0,0,0,1.48,i)
             presents.push(gift.finish())
         }
-        for(const [sx,sz] of [[142,14],[173,-29],[191,19],[145,-12]]) {
+        for(const [sx,sz] of [[130,26],[135,-49],[160,40],[143,-17]]) {
             b.ball(sx,1.36,sz,1.06,0xffffff)
             b.ball(sx,2.69,sz,.76,0xffffff)
             b.cone(sx,2.04,sz,.76,.22,red,1)
@@ -133,25 +134,25 @@ export function buildTown(winter) {
     } else fir(b,x,.55,z,12,false)
     trunk(x,z,winter?4.6:2.4,10)
     // Timber benches along the lake, with brass fasteners and stone feet.
-    for(const x of [185,199]) {
+    for(const x of [143,152]) {
         for(const s of [-1,1]){
-            b.box(x+1.46*s,.85,-25,.36,.77,1.26,0x5c565b)
-            b.box(x+1.46*s,1.6,-24.43,.19,1.38,.21,wood)
-            light.ball(x+1.46*s,2.11,-24.56,.075,cream)
+            b.box(x+1.46*s,.85,-48,.36,.77,1.26,0x5c565b)
+            b.box(x+1.46*s,1.6,-47.43,.19,1.38,.21,wood)
+            light.ball(x+1.46*s,2.11,-47.56,.075,cream)
         }
-        for(let j=0;j<3;j++) b.box(x,1.29,-25.45+.37*j,3.94,.16,.32,0xb66c3b)
-        b.box(x,1.94,-24.49,3.95,.53,.16,0xad5d36)
-        if(winter)b.box(x,2.26,-24.49,4,.12,.25,0xfffaff)
-        solid(x,1.27,-25,3.9,1.55,1.32)
+        for(let j=0;j<3;j++) b.box(x,1.29,-48.45+.37*j,3.94,.16,.32,0xb66c3b)
+        b.box(x,1.94,-47.49,3.95,.53,.16,0xad5d36)
+        if(winter)b.box(x,2.26,-47.49,4,.12,.25,0xfffaff)
+        solid(x,1.27,-48,3.9,1.55,1.32)
     }
     // Red postbox with a brass slot and raised flag.
-    b.box(134,1.75,27,1.35,2.55,1.05,red)
-    b.box(134,2.51,27.55,.94,.19,.1,0x452728)
-    b.box(134,2.71,27.58,1.05,.11,.24,cream)
-    b.box(134,3.1,27,1.59,.22,1.3,cream)
-    b.box(134.73,2.99,27,.1,1.39,.11,wood)
-    b.box(135.14,3.44,27,.8,.5,.1,red)
-    solid(134,1.7,27,1.4,2.5,1.05)
+    b.box(131,1.75,41,1.35,2.55,1.05,red)
+    b.box(131,2.51,41.55,.94,.19,.1,0x452728)
+    b.box(131,2.71,41.58,1.05,.11,.24,cream)
+    b.box(131,3.1,41,1.59,.22,1.3,cream)
+    b.box(131.73,2.99,41,.1,1.39,.11,wood)
+    b.box(132.14,3.44,41,.8,.5,.1,red)
+    solid(131,1.7,41,1.4,2.5,1.05)
     function drivable(surface) {
         const g=surface.finish()
         colliders.push({shape:'trimesh',category:'floor',parameters:[g.attributes.position.array,new Uint32Array(g.index.array)]})

@@ -2,9 +2,9 @@ import {center,half,limit} from './islands.js'
 import { CatmullRomCurve3, Vector3, MathUtils } from 'three/webgpu'
 
 // Preserve the junction at x=-113 and fit both hairpins inside the smaller coast.
-export const westX = x => -113 + (x+113)*1.37
-export const westZ = z => z*.86
-export const lake = {x:-171,z:21,rx:18,rz:11}
+export const westX = x => -113 + (x+113)*.9
+export const westZ = z => z*1.29
+export const lake = {x:-145,z:32,rx:12,rz:19}
 export const lakeRadius = (x,z) => Math.hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz)
 
 // Both ends share the straight at the foot of the pass.
@@ -49,8 +49,8 @@ export const bridge = Array.from({length:133},(_,i) => {
 export const stops = {
     westBridge: bridge[39],
     ridge: route.find(({p}) => p.x < westX(-159) && p.y > 15.9),
-    camp: route.find(({p}) => p.x < -205 && p.z > 10),
-    grove: route.find(({p}) => p.x > westX(-153) && p.z > 41)
+    camp: route.find(({p}) => p.x < -173 && p.z > 16),
+    grove: route.find(({p}) => p.x > westX(-153) && p.z > 62)
 }
 
 // Sample the same centerline for grading, roadside planting and the chase camera.
@@ -78,9 +78,9 @@ export function nearestRoad(x,z) {
 }
 
 export function islandHeight(x,z,road = nearestRoad(x,z)) {
-    const u = (x+center)/64, v = z/64
+    const u = (x+center)/45, v = z/91
     const coast = 1 - u**6 - v**6 + .12*Math.sin(x*.18+z*.11) + .13*Math.cos(z*.26) - .12*Math.cos(z*.09+x*.06)
-    const hill = 5 + 17*Math.exp(-((x+177)**2+(z+24)**2)/510)
+    const hill = 5 + 17*Math.exp(-((x+154)**2+(z+34)**2)/510)
         + 4*Math.sin(x*.095)*Math.cos(z*.11) + .55*Math.sin(z*.42+x*.24)
     const shoulder = road.height - .14 - .04*Math.max(0,road.margin)
     const y = MathUtils.lerp(shoulder,hill,MathUtils.smoothstep(road.margin,2,12))
@@ -108,10 +108,10 @@ export function woodland() {
         return () => ((n = (Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
     })()
     for(let i=0; i<950; i++) {
-        const x = -225+random()*120, z = -60+random()*120
-        if(Math.abs(x+201)<6 && Math.abs(z-11)<7) continue
+        const x = -186+random()*83, z = -86+random()*172
+        if(Math.abs(x+166.7)<6 && Math.abs(z-17)<7) continue
         const road = nearestRoad(x,z), y = islandHeight(x,z,road)
-        if(y < 1 || road.margin < 3 || (x < westX(-145) && x > westX(-180) && Math.abs(z+6)<16)) continue
+        if(y < 1 || road.margin < 3 || (x < westX(-145) && x > westX(-180) && Math.abs(z+10)<21)) continue
         if(Math.abs(islandHeight(x+1,z)-y) + Math.abs(islandHeight(x,z+1)-y) > 1.25) continue
         if(trees.some(t => (x-t.x)**2+(z-t.z)**2 < 20)) continue
         const species = z < 0 ? 'birch' : random()<.23 ? 'cherry' : 'oak'

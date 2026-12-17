@@ -57,15 +57,16 @@ test('town terrain and bridge share physics meshes, gifts and respawns are acces
     }
 })
 
-test('side islands are square, each about half the original area, with full width roads',async()=>{
+test('both side islands span the mainland depth and exactly half its width',async()=>{
     const {buildRidge}=await import('../sources/maps/classic/ridgeMesh.js')
     const {bounds,terrainSize}=classicManifest
     const width=(bounds.width-terrainSize)/2
-    assert.ok(Math.abs((width/terrainSize)**2-.5)<.005)
+    assert.equal(width,terrainSize/2)
     for(const [sign,geometry] of [[1,buildTown(true).land],[-1,buildRidge().land]]) {
         geometry.computeBoundingBox()
         const {min,max}=geometry.boundingBox
-        assert.equal(max.z-min.z,width)
+        assert.equal(min.z,-terrainSize/2)
+        assert.equal(max.z,terrainSize/2)
         assert.equal(max.x-min.x,width)
         assert.equal((min.x+max.x)/2,sign*(terrainSize+width)/2)
     }

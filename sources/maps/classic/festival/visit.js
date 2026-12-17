@@ -89,7 +89,7 @@ function celebrations(game,group,town,material,glow,calendar) {
             else {bells(game,false);greet(tr('圣诞树亮了！鸣笛可以切换树灯。','聖誕樹亮了！鳴笛可以切換樹燈。','The tree is lit! Honk to toggle its lights.'))}
         }
         nearTree=tree
-        const mail=Math.hypot(x-134,z-27)<5
+        const mail=Math.hypot(x-131,z-41)<5
         if(mail&&!nearMail) greet(tr('来自何程的信\n谢谢你把车开到这座小岛。愿你在忙碌的日子里，也总有时间去看喜欢的风景。','來自何程的信\n謝謝你把車開到這座小島。願你在忙碌的日子裡，也總有時間去看喜歡的風景。','A letter from Cheng\nThanks for visiting my island. May you always find time for the places you love.'),9)
         nearMail=mail
         lights.material=lit?glow:material

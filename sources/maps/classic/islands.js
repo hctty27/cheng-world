@@ -1,6 +1,7 @@
-// Half the mainland area, rounded to the nearest even side for the terrain grid.
-export const side = 2 * Math.round(96 / Math.SQRT2)
-export const half = side / 2
-export const center = 96 + half
-export const limit = 96 + side
-export const step = side / 128
+// Each side occupies half the mainland width and its full north–south extent.
+export const depth = 192
+export const width = depth / 2
+export const half = depth / 2
+export const center = 96 + width / 2
+export const limit = 96 + width
+export const stride = width + 1

@@ -459,7 +459,7 @@ export class Audio
             onPlaying: (item) =>
             {
                 const {x,z} = this.game.player.position
-                const distanceToSide = Math.abs(x) > 96 ? Math.min(63-Math.abs(Math.abs(x)-164),63-Math.abs(z)) : Math.min(
+                const distanceToSide = Math.abs(x) > 96 ? Math.min(44-Math.abs(Math.abs(x)-144),89-Math.abs(z)) : Math.min(
                     this.game.terrain.size / 2 - Math.abs(this.game.player.position.x),
                     this.game.terrain.size / 2 - Math.abs(this.game.player.position.z)
                 )

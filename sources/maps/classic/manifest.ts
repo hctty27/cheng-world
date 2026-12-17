@@ -2,7 +2,7 @@ import type { MapManifest } from '../../world/map/MapManager.ts'
 
 export const classicManifest = {
     id: 'classic',
-    bounds: { centerX: 0, centerZ: 0, width: 464, depth: 192 },
+    bounds: { centerX: 0, centerZ: 0, width: 384, depth: 192 },
     terrainSize: 192,
     subdivisions: 128,
     defaultSpawn: 'landing',

@@ -1,4 +1,4 @@
-import {center,limit,half,side,step} from './islands.js'
+import {center,limit,half,width,depth} from './islands.js'
 import { trees as firs, pond, cottages, islandSurface, plaza } from './festival/layout.js'
 import { routes, onRoad } from './festival/town.js'
 import { route, bridge } from './ridge.js'
@@ -23,19 +23,19 @@ export function classicArtwork(land,trees,winter) {
         const pos = land.attributes.position
         // Blend the relief samples on their own layer, leaving roads and roofs crisp.
         const relief=document.createElement('canvas')
-        relief.width=side*5
-        relief.height=side*5
+        relief.width=width*5
+        relief.height=depth*5
         const base=relief.getContext('2d')
         function startIsland(x){
             base.setTransform(5,0,0,5,-5*x,5*half)
-            base.clearRect(x,-half,side,side)
+            base.clearRect(x,-half,width,depth)
         }
         function finishIsland(x){
             ctx.save()
             ctx.filter='blur(4px)'
             ctx.shadowColor='#37ccc0'
             ctx.shadowBlur=18
-            ctx.drawImage(relief,x,-half,side,side)
+            ctx.drawImage(relief,x,-half,width,depth)
             ctx.restore()
         }
         startIsland(-limit)
@@ -46,9 +46,9 @@ export function classicArtwork(land,trees,winter) {
         water.addColorStop(1,'transparent')
         ctx.save()
         ctx.fillStyle = water
-        ctx.fillRect(-limit,-half,side,side)
+        ctx.fillRect(-limit,-half,width,depth)
         ctx.scale(-1,1)
-        ctx.fillRect(-limit,-half,side,side)
+        ctx.fillRect(-limit,-half,width,depth)
         ctx.restore()
         for(let i=0; i<pos.count; i++) {
             const y = pos.getY(i)
@@ -70,17 +70,17 @@ export function classicArtwork(land,trees,winter) {
         }
         // The lookout and mill are useful landmarks even with labels hidden.
         ctx.fillStyle='#a77247'
-        ctx.fillRect(-205,6.4,8,9.2)
-        disc(-201,9,2.4,'#ffb543')
-        disc(-201,13,1.2,'#ff692e')
-        disc(-189.72,-18.06,2.25,'#ab362d')
+        ctx.fillRect(-170.7,12.4,8,9.2)
+        disc(-166.7,15,2.4,'#ffb543')
+        disc(-166.7,19,1.2,'#ff692e')
+        disc(-163.4,-27.09,2.25,'#ab362d')
         for(let i=0;i<4;i++){
             const a=i*Math.PI/2+.45
-            path([{x:-189.72,z:-18.06},{x:-189.72+3.5*Math.cos(a),z:-18.06+3.5*Math.sin(a)}],.92,'#fff6d1')
+            path([{x:-163.4,z:-27.09},{x:-163.4+3.5*Math.cos(a),z:-27.09+3.5*Math.sin(a)}],.92,'#fff6d1')
         }
         if(night) {
             ctx.fillStyle = '#10163788'
-            ctx.fillRect(-limit,-half,side,side)
+            ctx.fillRect(-limit,-half,width,depth)
         }
         function path(points,width,color) {
             ctx.beginPath()
@@ -121,7 +121,7 @@ export function classicArtwork(land,trees,winter) {
             ctx.fill()
         }
         startIsland(96)
-        for(let x=96;x<=limit;x+=step) for(let z=-half;z<=half;z+=step) {
+        for(let x=96;x<=limit;x++) for(let z=-half;z<=half;z++) {
             const y=islandSurface(x,z)
             if(y< -1.4) continue
             base.fillStyle=y<-.3?'#39919b':y<.2?'#e9af68':winter?'#d8e7f1':'#98ae51'
@@ -172,7 +172,7 @@ export function classicArtwork(land,trees,winter) {
 
         if(night) {
             ctx.fillStyle='#10163788'
-            ctx.fillRect(96,-half,side,side)
+            ctx.fillRect(96,-half,width,depth)
         }
         disc(plaza.x,plaza.z,2,'#ffe376')
         const east=[{x:78,z:6},{x:124,z:6}]
