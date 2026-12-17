@@ -39,3 +39,9 @@
 进入原地图后，从地图面板选择「南岸栈桥」，或沿保龄球场南侧从任意一端上桥。默认出生点仍是 landing。开发时可用 `VITE_PLAYER_SPAWN=pier` 直接在桥上启动。
 
 桥面与碰撞网格共用曲线边缘采样。修改路线后运行 `node --test tests/map-manager.test.js tests/parking.test.js`，检查传送点、SU7 过桥和两端与原地形的接缝。
+
+## 西岛山路
+
+从原赛道西侧中间的海湾上桥，沿山路途经听风岭的风车和樱林湾，再由另一座桥回到原岛。可双向行驶。地图面板提供两个传送点，开发时也可用 `VITE_PLAYER_SPAWN=ridge` 或 `VITE_PLAYER_SPAWN=grove` 测试。
+
+原岛 GLB 高度场仍为 192 × 192。世界地图的范围扩大到 304 × 192，中心移至 (-56, 0)。地图面板和车内导航复用同一张合成底图。修改山路时，调整 ridge.js 的控制点和停车带，渲染、碰撞、植被避让、相机和导航从同一条中心线采样。运行 `node --test tests/ridge.test.js tests/parking.test.js` 检查桥面接缝、地形、传送和双向试驾。

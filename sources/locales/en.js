@@ -147,6 +147,8 @@ export default {
     "whispers.preview": "Your message here",
     "map.altar": "Altar",
     "map.bowling": "Bowling",
+    "map.ridge": "Wind Ridge",
+    "map.grove": "Cherry Cove",
     "map.pier": "South Pier",
     "map.cookie": "Cookie",
     "map.lab": "Original lab",

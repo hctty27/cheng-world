@@ -12,6 +12,7 @@ export class Intro
 
         const respawn = this.game.respawns.getDefault()
         this.center = respawn.position.clone()
+        this.ground = this.game.environment.groundHeight(this.center)
 
         this.setCircle()
         this.setLabel()
@@ -30,7 +31,7 @@ export class Intro
         {
             this.label.position.x += 3.5
             this.label.position.z -= 1
-            this.label.position.y = 3.3
+            this.label.position.y = this.ground + 3.3
             
             this.label.rotation.y = 0.4
         }
@@ -38,7 +39,7 @@ export class Intro
         {
             this.label.position.x += 2.3
             this.label.position.z -= 1.8
-            this.label.position.y = 3.3
+            this.label.position.y = this.ground + 3.3
 
             this.label.rotation.y = 0.4
             this.label.rotation.x = -0.4
@@ -76,7 +77,7 @@ export class Intro
         const mesh = new THREE.Mesh(geometry, material)
         
         mesh.position.copy(this.center)
-        mesh.position.y = 0.001
+        mesh.position.y = this.ground + 0.001
         mesh.rotation.x = - Math.PI * 0.5
         mesh.rotation.z = Math.PI * 0.5
         

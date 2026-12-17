@@ -1,3 +1,4 @@
+import { ridgeGround } from './ridge.js'
 import type { MapEnvironment } from '../../world/map/MapEnvironment.ts'
 
 interface ClassicSurface {
@@ -11,7 +12,7 @@ export function classicEnvironment(surface: () => ClassicSurface | undefined): M
     return {
         water,
         resetBelow: water.depthElevation,
-        groundHeight: () => 0,
+        groundHeight: ridgeGround,
         // Keep the original damping threshold independent of the rendered waterline.
         isSubmerged: position => position.y < 0 || water.surfaceElevation > 0,
         wheelSlip(ground, normal) {

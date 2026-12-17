@@ -285,3 +285,37 @@ test('both South Pier approaches meet solid classic terrain across the lane', as
         }
     }
 })
+
+test('SU7 climbs both mountain approaches and reaches the other shore', async t => {
+    const { route, stops } = await import('../sources/maps/classic/ridge.js')
+    const { buildRidge } = await import('../sources/maps/classic/ridgeMesh.js')
+    const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
+    const { colliders } = buildRidge()
+    game.physics.getPhysical({ type:'fixed', friction:.2, colliders })
+    for(const {p,yaw} of Object.values(stops)) {
+        car.moveTo({x:p.x,y:p.y+4,z:p.z},yaw)
+        tick(60,120)
+        assert.equal(car.wheels.inContactCount,4)
+        assert.ok(Math.abs(car.position.y-p.y-1.1)<.25)
+    }
+    for(const path of [route,route.slice().reverse()]) {
+        const {p,yaw} = path[5]
+        car.moveTo({x:p.x,y:p.y+2,z:p.z},yaw+(path===route ? 0 : Math.PI))
+        player.accelerating = player.steering = 0
+        tick(60,80)
+        let i=5, peak=0
+        for(let frame=0; frame<5000 && i<path.length-6; frame++) {
+            const pos = car.position
+            while(i<path.length-6 && pos.distanceTo(path[i+1].p)<pos.distanceTo(path[i].p)) i++
+            const target = path[i+5].p.clone().sub(pos).normalize()
+            const cross = car.forward.z*target.x-car.forward.x*target.z
+            player.steering = Math.max(-1,Math.min(1, cross*2.7))
+            player.accelerating = car.xzSpeed<7 ? .4 : 0
+            player.braking = car.xzSpeed>9 ? .15 : 0
+            tick()
+            peak=Math.max(peak,pos.y)
+            assert.ok(pos.distanceTo(path[i].p)<4, 'off route at '+i+' '+pos.toArray())
+        }
+        assert.ok(peak>16 && i>=path.length-6, 'stopped at '+i)
+    }
+})

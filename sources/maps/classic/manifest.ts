@@ -2,12 +2,15 @@ import type { MapManifest } from '../../world/map/MapManager.ts'
 
 export const classicManifest = {
     id: 'classic',
-    bounds: { centerX: 0, centerZ: 0, width: 192, depth: 192 },
+    bounds: { centerX: -56, centerZ: 0, width: 304, depth: 192 },
+    terrainSize: 192,
     subdivisions: 128,
     defaultSpawn: 'landing',
     spawnHeight: 4,
     minimap: { day: 'ui/map/map-day.webp', night: 'ui/map/map-night.webp' },
     locations: [
+        { respawnName: 'ridge', offset: { x: 0, y: 0 } },
+        { respawnName: 'grove', offset: { x: 0, y: 0 } },
         { respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
         { respawnName: 'altar', offset: { x: 0, y: -0.05 } },
         { respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
@@ -22,4 +25,4 @@ export const classicManifest = {
         { respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
         { respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
     ]
-} as const satisfies MapManifest & { subdivisions: number }
+} as const satisfies MapManifest & { subdivisions: number, terrainSize: number }

@@ -44,7 +44,7 @@ export class CockpitMap
         ctx.translate(cx, cy)
         ctx.rotate(heading)
         if(this.image.complete && this.image.naturalWidth)
-            ctx.drawImage(this.image, -center.x * width, -center.y * depth, width, depth)
+            ctx.drawImage(map.artwork?.(this.image) ?? this.image, -center.x * width, -center.y * depth, width, depth)
         else
         {
             ctx.strokeStyle = '#284457'

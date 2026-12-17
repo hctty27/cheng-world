@@ -656,7 +656,7 @@ export class Player
 
         // Sea achievement
         const distanceToCenter = this.position2.length()
-        if(distanceToCenter > 120)
+        if(distanceToCenter > 120 && this.game.environment.isSubmerged(this.position))
             this.game.achievements.setProgress('sea', 1)
 
         // Go high achievements

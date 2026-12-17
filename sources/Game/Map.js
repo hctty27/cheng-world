@@ -18,6 +18,13 @@ export class Map
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
 
+        const { width, depth } = manifest.bounds
+        if(width !== depth) {
+            this.modal.element.style.width = 'min(96vw, 1200px, '+(86*width/depth)+'vh)'
+            this.modal.element.style.maxWidth = 'none'
+            this.modal.element.style.height = 'auto'
+            this.modal.element.style.aspectRatio = width + ' / ' + depth
+        }
         this.setTrigger()
         this.setInputs()
 
@@ -100,10 +107,16 @@ export class Map
         this.texture = {}
         this.texture.element = this.element.querySelector('.js-texture')
         this.texture.previousUrl = null
+        this.context.onDispose(() => this.texture.canvas?.remove())
 
         this.texture.element.addEventListener('load', () =>
         {
-            this.texture.element.classList.add('is-visible')
+            const image = this.texture.element
+            if(!this.artwork) return image.classList.add('is-visible')
+            this.texture.canvas?.remove()
+            const canvas = this.texture.canvas = this.artwork(image)
+            canvas.classList.add('texture','is-visible')
+            image.after(canvas)
         }, { signal: this.signal })
         
         this.texture.update = () =>
