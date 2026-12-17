@@ -30,7 +30,7 @@ test('classic map resolves every minimap pin and preserves unlisted spawns', asy
     manager.validateSpawns(spawns)
     assert.equal(spawns.getDefault().position.y, 4)
     assert.equal(spawns.getDefault().name, "landing")
-    assert.equal(classicSpawns(scene.children, "pier").getDefault().name, "pier")
+    assert.equal(classicSpawns(scene.children, "westBridge").getDefault().name, "westBridge")
     assert.ok(spawns.getByName('bridge'))
     assert.equal(classicManifest.locations.some(pin => pin.respawnName === 'bridge'), false)
     assert.throws(() => manager.validateSpawns(classicSpawns(scene.children, 'missing')), /override/)

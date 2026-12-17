@@ -241,55 +241,20 @@ test('both track levels remain driveable across chunk boundaries at speed', asyn
     }
 })
 
-test('SU7 lands on South Pier and drives past the beacon without ground support', async t => {
-    const { buildPier, pierSpawn } = await import('../sources/maps/classic/pier.js')
-    const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
-    game.physics.world.removeRigidBody(game.physics.physicals.find(p => p.type === 'fixed').body)
-    const { geometry, colliders, centers } = buildPier()
-    assert.equal(geometry.attributes.pierTint.count, geometry.attributes.position.count)
-    game.physics.getPhysical({ type: 'fixed', friction: .2, colliders })
-    car.moveTo({ x: pierSpawn.x, y: 4, z: pierSpawn.z }, pierSpawn.rotation)
-    tick(60, 120)
-    assert.equal(car.wheels.inContactCount, 4)
-    // Start the crossing west of the beacon, independently of the map pin.
-    car.moveTo({ x: -9, y: 2, z: 88 }, 0)
-    tick(60, 90)
-    player.accelerating = 1
-    for(let i = 0; i < 240 && car.position.x < 13; i++) {
-        tick()
-        assert.ok(car.position.y > .35)
-    }
-    assert.ok(car.position.x >= 13)
-    for(const p of centers) {
-        const ray = new RAPIER.Ray({ x: p.x, y: 2, z: p.z }, { x: 0, y: -1, z: 0 })
-        const hit = game.physics.world.castRay(ray, 3, true, undefined, undefined, undefined, car.chassis.physical.body)
-        assert.ok(hit && Math.abs(2 - hit.timeOfImpact - p.y) < .01)
-    }
-})
-
-test('both South Pier approaches meet solid classic terrain across the lane', async () => {
-    const { readFile } = await import('node:fs/promises')
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
-    const { Raycaster, Vector3, DoubleSide } = await import('three/webgpu')
-    const { buildPier } = await import('../sources/maps/classic/pier.js')
-    const bytes = await readFile(new URL('../static/terrain/terrain.glb', import.meta.url))
-    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
-    const terrain = scene.children[0]
-    terrain.material.side = DoubleSide
-    const { centers } = buildPier()
-    for(const p of [centers[0], centers.at(-1)]) {
-        for(const dx of [-3, -1.5, 0, 1.5, 3]) {
-            const ray = new Raycaster(new Vector3(p.x+dx, 3, p.z), new Vector3(0,-1,0))
-            const [hit] = ray.intersectObject(terrain)
-            assert.ok(hit && Math.abs(hit.point.y - p.y) < .08, 'shore at ' + (p.x+dx) + ', ' + p.z)
-        }
-    }
-})
-
-test('SU7 climbs both mountain approaches and reaches the other shore', async t => {
-    const { route, stops } = await import('../sources/maps/classic/ridge.js')
+test('SU7 crosses West Bay Bridge and circles the mountain in both directions', async t => {
+    const { route, stops, bridge } = await import('../sources/maps/classic/ridge.js')
     const { buildRidge } = await import('../sources/maps/classic/ridgeMesh.js')
     const { car, player, tick, game } = fixture(t, vehicles.find(v => v.id === 'xiaomi-su7-pro-2024'))
+    // Start from the original race straight, with the original ground under the wheels.
+    game.physics.world.removeRigidBody(game.physics.physicals.find(p => p.type === 'fixed').body)
+    const { readFile } = await import('node:fs/promises')
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
+    const bytes = await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    const { attributes, index } = scene.children[0].geometry
+    game.physics.getPhysical({type:'fixed',colliders:[{
+        shape:'trimesh', category:'floor', parameters:[attributes.position.array,new Uint32Array(index.array)]
+    }]})
     const { colliders } = buildRidge()
     game.physics.getPhysical({ type:'fixed', friction:.2, colliders })
     for(const {p,yaw} of Object.values(stops)) {
@@ -298,13 +263,18 @@ test('SU7 climbs both mountain approaches and reaches the other shore', async t 
         assert.equal(car.wheels.inContactCount,4)
         assert.ok(Math.abs(car.position.y-p.y-1.1)<.25)
     }
-    for(const path of [route,route.slice().reverse()]) {
-        const {p,yaw} = path[5]
-        car.moveTo({x:p.x,y:p.y+2,z:p.z},yaw+(path===route ? 0 : Math.PI))
+    const approach = Array.from({length:7},(_,i)=>({
+        p:bridge[0].p.clone().set(-36-i,0,-7),yaw:Math.PI
+    }))
+    const link = [...approach,...bridge.filter((_,i)=>i%2===0)]
+    for(const ring of [route,route.slice().reverse()]) {
+        const path = [...link,...ring,...link.slice().reverse()]
+        const {p,yaw} = path[1]
+        car.moveTo({x:p.x,y:p.y+2,z:p.z},yaw)
         player.accelerating = player.steering = 0
         tick(60,80)
-        let i=5, peak=0
-        for(let frame=0; frame<5000 && i<path.length-6; frame++) {
+        let i=1, peak=0
+        for(let frame=0; frame<6500 && i<path.length-6; frame++) {
             const pos = car.position
             while(i<path.length-6 && pos.distanceTo(path[i+1].p)<pos.distanceTo(path[i].p)) i++
             const target = path[i+5].p.clone().sub(pos).normalize()
@@ -316,6 +286,7 @@ test('SU7 climbs both mountain approaches and reaches the other shore', async t 
             peak=Math.max(peak,pos.y)
             assert.ok(pos.distanceTo(path[i].p)<4, 'off route at '+i+' '+pos.toArray())
         }
+        assert.ok(car.position.x > -43)
         assert.ok(peak>16 && i>=path.length-6, 'stopped at '+i)
     }
 })

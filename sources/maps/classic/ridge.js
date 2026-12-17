@@ -1,14 +1,13 @@
 import { CatmullRomCurve3, Vector3, MathUtils } from 'three/webgpu'
 
-// Both approaches enter the western inlet between the two legs of the race course.
+// Both ends share the straight at the foot of the pass.
 const curve = new CatmullRomCurve3([
-    [-52,.035,-10], [-65,.55,-10], [-84,1,-12], [-100,1.2,-17],
+    [-113,1.4,0], [-113,1.4,-10], [-113,1.5,-17],
     [-114,2,-26], [-120,4,-44], [-130,5.5,-56], [-148,7,-57],
     [-158,8.5,-48], [-156,10,-38], [-138,12,-31], [-129,13.5,-21],
     [-134,15,-10], [-151,16,-6], [-173,16,-6], [-184,15,3],
     [-183,13,20], [-174,11,37], [-159,9,51], [-139,7,54],
-    [-122,5,46], [-115,3,30], [-103,1.4,17], [-88,.9,7],
-    [-76,.5,5], [-64,.2,6], [-56,.035,6.6]
+    [-122,5,46], [-115,3,30], [-113,1.5,17], [-113,1.4,10], [-113,1.4,0]
 ].map(p => new Vector3(...p)))
 curve.arcLengthDivisions = 1500
 const count = Math.ceil(curve.getLength())
@@ -18,19 +17,38 @@ export const route = curve.getSpacedPoints(count).map((p,i) => {
     // Widen the north shoulder at the crest into a pull-off.
     const bay = 4 * MathUtils.smoothstep(p.x,-175,-167) * (1-MathUtils.smoothstep(p.x,-156,-148))
     const width = 4 + (p.y > 15.5 ? bay : 0)
+    if(p.x > -116 && Math.abs(p.z)<10) {
+        p.set(-113,1.4,p.z)
+        side.set(1,0,0)
+    }
     return { p, side, width, yaw: Math.atan2(-tangent.z,tangent.x) }
 })
 
+// Smooth, level bridge landings with quarter-circle kerb returns at each T.
+export const bridge = Array.from({length:133},(_,i) => {
+    const d = i*.5
+    const end = Math.min(d,66-d)
+    const t = MathUtils.clamp((d-9)/48,0,1)
+    const z = -7 + 7*MathUtils.smootherstep(t,0,1) - 4*Math.sin(Math.PI*t)**2
+    const y = .04 + 1.36*MathUtils.smootherstep(d,8,55) + .84*Math.sin(Math.PI*t)**2
+    const p = new Vector3(-43-d,y,z)
+    const width = end>=5 ? 4 : 9-Math.sqrt(25-(5-end)**2)
+    const dz = (210*t*t*(1-t)**2-4*Math.PI*Math.sin(2*Math.PI*t))/48
+    const side = new Vector3(-dz,0,-1).normalize()
+    return {p,side,width,yaw:Math.atan2(-dz,-1)}
+})
+
 export const stops = {
+    westBridge: bridge[39],
     ridge: route.find(({p}) => p.x < -159 && p.y > 15.9),
     grove: route.find(({p}) => p.x > -153 && p.z > 50)
 }
 
 // Sample the same centerline for grading, roadside planting and the chase camera.
-export function nearestRoad(x,z) {
+function project(rows,x,z) {
     let best = Infinity, height = 0, margin = Infinity
-    for(let i = 1; i < route.length; i++) {
-        const { p:a, side, width } = route[i-1], b = route[i].p
+    for(let i = 1; i < rows.length; i++) {
+        const { p:a, side, width } = rows[i-1], b = rows[i].p
         const dx = b.x-a.x, dz = b.z-a.z
         const t = MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1)
         const u = x-a.x-t*dx, v = z-a.z-t*dz
@@ -38,9 +56,16 @@ export function nearestRoad(x,z) {
         if(d >= best) continue
         best = d
         height = a.y + t*(b.y-a.y)
-        margin = Math.sqrt(d) - (u*side.x+v*side.z > 0 ? width : 4)
+        margin = Math.sqrt(d) - (rows===bridge || u*side.x+v*side.z > 0 ? MathUtils.lerp(width,rows[i].width,t) : 4)
     }
     return {height, margin}
+}
+
+export function nearestRoad(x,z) {
+    const ring = project(route,x,z)
+    if(x < -109 || Math.abs(z)>25) return ring
+    const approach = project(bridge,x,z)
+    return approach.margin < ring.margin ? approach : ring
 }
 
 export function islandHeight(x,z,road = nearestRoad(x,z)) {
@@ -54,7 +79,7 @@ export function islandHeight(x,z,road = nearestRoad(x,z)) {
 }
 
 export function ridgeGround({x,z}) {
-    if(x > -48 || x < -207 || Math.abs(z)>76) return 0
+    if(x > -43 || x < -207 || Math.abs(z)>76) return 0
     const road = nearestRoad(x,z)
     if(road.margin <= 0) return road.height
     return x < -96 ? Math.max(0,islandHeight(x,z,road)) : 0

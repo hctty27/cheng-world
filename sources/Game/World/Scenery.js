@@ -91,6 +91,7 @@ export class Scenery
             hasLightBounce: false,
             hasWater: false,
         })
+        this.road.material = material
         mesh.material = material
 
         // // Physics

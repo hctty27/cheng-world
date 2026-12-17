@@ -6,7 +6,7 @@ import { DoubleSide, Raycaster, Vector3 } from 'three/webgpu'
 import { createMapProjection } from '../sources/world/map/MapProjection.ts'
 import { classicManifest } from '../sources/maps/classic/manifest.ts'
 import { classicSpawns } from '../sources/maps/classic/spawns.js'
-import { route, woodland, nearestRoad, ridgeGround, stops } from '../sources/maps/classic/ridge.js'
+import { bridge, route, woodland, nearestRoad, ridgeGround, stops } from '../sources/maps/classic/ridge.js'
 import { buildRidge } from '../sources/maps/classic/ridgeMesh.js'
 
 test('western island extends the map without stretching the original terrain', () => {
@@ -39,16 +39,35 @@ test('road has no inverted triangles and forest stays clear of both lanes', () =
     for(const tree of trees) assert.ok(nearestRoad(tree.x,tree.z).margin>1.5)
 })
 
-test('both bridges join the original ground at wheel height', async () => {
+test('the flared mainland entrance meets existing terrain at wheel height', async () => {
     const bytes = await readFile(new URL('../static/terrain/terrain.glb',import.meta.url))
     const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
     const terrain = scene.children[0]
     terrain.material.side = DoubleSide
-    for(const {p,side} of [route[0],route.at(-1)]) {
-        for(const offset of [-3,-1,0,1,3]) {
+    for(const {p,side} of [bridge[0]]) {
+        for(const offset of [-9,-6,-3,0,3,6,9]) {
             const origin = p.clone().addScaledVector(side,offset).setY(3)
             const [hit] = new Raycaster(origin,new Vector3(0,-1,0)).intersectObject(terrain)
             assert.ok(hit && Math.abs(p.y-hit.point.y)<.08, JSON.stringify(hit?.point))
         }
     }
+})
+
+test('West Bay Bridge has two flush, open junctions and no obstructing guardrails', () => {
+    const {colliders} = buildRidge()
+    const landing = bridge.at(-1)
+    assert.ok(Math.abs(landing.p.x - (route[0].p.x + route[0].width)) < .001)
+    assert.ok(Math.abs(landing.p.y-route[0].p.y)<.001)
+    assert.ok(route[0].p.distanceTo(route.at(-1).p)<.001)
+    for(const row of [bridge[0],landing]) {
+        assert.ok(row.width>8)
+        assert.ok(!colliders.some(c=>c.shape==='cuboid' && Math.abs(c.position.x-row.p.x)<1 && Math.abs(c.position.z-row.p.z)<8))
+    }
+    for(const {p} of bridge) assert.ok(Math.abs(ridgeGround(p)-p.y)<.001)
+})
+
+test('retired pier is absent and the main spawn stays at landing', () => {
+    assert.equal(classicManifest.defaultSpawn,'landing')
+    assert.equal(classicManifest.locations.some(item=>item.respawnName==='pier'),false)
+    assert.equal(classicSpawns([],'pier').getDefault(),undefined)
 })

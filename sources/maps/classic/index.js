@@ -1,3 +1,4 @@
+import { dressVerge } from './roadside.js'
 import { addMill } from './windmill.js'
 import { classicArtwork } from './artwork.js'
 import { buildRidge } from './ridgeMesh.js'
@@ -5,7 +6,6 @@ import { woodland } from './ridge.js'
 import { DoubleSide, Mesh, Object3D } from 'three/webgpu'
 import { attribute } from 'three/tsl'
 import { MeshDefaultMaterial } from '../../Game/Materials/MeshDefaultMaterial.js'
-import { buildPier } from './pier.js'
 import { classicEnvironment } from './environment.ts'
 import { World } from '../../Game/World/World.js'
 import { Terrain } from '../../Game/Terrain.js'
@@ -41,6 +41,7 @@ export const classic = {
     {
         // Extend the existing instanced foliage before World creates its tree batches.
         const trees = woodland()
+        dressVerge(world.game.resources)
         for(const {x,y,z,species,scale,angle} of trees) {
             const marker = new Object3D()
             marker.position.set(x,y,z)
@@ -54,21 +55,20 @@ export const classic = {
         const material = new MeshDefaultMaterial({
             colorNode: attribute('ridgeTint','vec3'), side: DoubleSide, hasLightBounce: false
         })
+        const lanterns = new Mesh(ridge.lamps,new MeshDefaultMaterial({
+            colorNode: attribute('ridgeTint','vec3'), unlitMix:.96, hasLightBounce:false
+        }))
+        lanterns.name = 'West Bay lanterns'
+        world.game.scene.add(lanterns)
         addMill(world.game,material)
         for(const key of ['land','road','trim']) {
-            const piece = new Mesh(ridge[key],material)
+            const piece = new Mesh(ridge[key],key==='road' ? world.scenery.road.material : material)
             piece.name = 'Ridge ' + key
             piece.castShadow = piece.receiveShadow = true
             world.game.scene.add(piece)
         }
         world.game.physics.getPhysical({type:'fixed',friction:.2,colliders:ridge.colliders})
-        const { geometry, colliders, centers } = buildPier()
-        world.game.map.artwork = classicArtwork(ridge.land, trees, centers)
-        const mesh = new Mesh(geometry, new MeshDefaultMaterial({ colorNode: attribute('pierTint', 'vec3') }))
-        mesh.castShadow = mesh.receiveShadow = true
-        mesh.name = 'South Pier'
-        world.game.scene.add(mesh)
-        world.game.physics.getPhysical({ type: 'fixed', friction: 0.2, colliders })
+        world.game.map.artwork = classicArtwork(ridge.land, trees)
     },
 
     reset(world)
