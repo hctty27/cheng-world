@@ -251,6 +251,9 @@ test('SU7 lands on South Pier and drives past the beacon without ground support'
     car.moveTo({ x: pierSpawn.x, y: 4, z: pierSpawn.z }, pierSpawn.rotation)
     tick(60, 120)
     assert.equal(car.wheels.inContactCount, 4)
+    // Start the crossing west of the beacon, independently of the map pin.
+    car.moveTo({ x: -9, y: 2, z: 88 }, 0)
+    tick(60, 90)
     player.accelerating = 1
     for(let i = 0; i < 240 && car.position.x < 13; i++) {
         tick()

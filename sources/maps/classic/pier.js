@@ -2,7 +2,7 @@ import { BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, Float32BufferAt
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Open at both ends. The western landing sits beyond the last bowling pin.
-export const pierSpawn = { x: -4, z: 88, rotation: 0 }
+export const pierSpawn = { x: -6, z: 88, rotation: 0 }
 export function buildPier() {
     const path = new CatmullRomCurve3([
         [-22, .025, 71], [-22, .15, 78], [-19, .32, 85], [-12, .35, 88],
@@ -63,6 +63,7 @@ export function buildPier() {
     colliders.push({ shape: 'trimesh', category: 'floor', parameters: [new Float32Array(vertices), new Uint32Array(indices)] })
 
     // A striped beacon on its own stone footing, clear of the carriageway.
+    const beaconStart = parts.length
     function tier(y, bottom, top, height, tint) {
         paint(new CylinderGeometry(top, bottom, height, 12), tint, new Vector3(-2,y,82.5))
     }
@@ -77,6 +78,9 @@ export function buildPier() {
     tier(8.12, 1.12, 1.12, .14, iron)
     tier(8.65, 1.14, .1, .94, coral)
     tier(9.35, .06, .06, .6, iron)
-    colliders.push({ shape: 'cylinder', position: new Vector3(-2,3.3,82.5), parameters: [4.8,1.5] })
+    const scale = .66
+    for(const part of parts.slice(beaconStart))
+        part.translate(2,0,-82.5).scale(scale,scale,scale).translate(-2,0,82.5)
+    colliders.push({ shape: 'cylinder', position: new Vector3(-2,3.3*scale,82.5), parameters: [4.8*scale,1.5*scale] })
     return { geometry: mergeGeometries(parts), colliders, centers }
 }
