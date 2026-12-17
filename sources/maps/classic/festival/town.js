@@ -1,7 +1,7 @@
 import {half,width,depth} from '../islands.js'
 import {Vector3} from 'three/webgpu'
 import {batch, fir, cottage, holidayTree, parcel} from './scenery.js'
-import {eastHeight, snowCover, meadowTint, trailZ, gifts, trees, cottages, pond, plaza} from './layout.js'
+import {mouth, eastHeight, snowCover, meadowTint, trailZ, gifts, trees, cottages, pond, plaza} from './layout.js'
 
 export const routes = [
     [[124,6],[136,6]], [[164,6],[171,6],[171,47],[157,47],[157,62],[125,62],[125,47],[125,6]],
@@ -43,6 +43,14 @@ export function buildTown(winter) {
             const [x,z]=path[i-1], [u,v]=path[i]
             b.box((x+u)/2,y,(z+v)/2,x===u?r*2:Math.abs(u-x),.014,z===v?r*2:Math.abs(v-z),tint)
             b.cone(u,y,v,r,.014,tint,1,20)
+        }
+    }
+    // Leave a curved opening in the kerb, tapering into the dirt path.
+    for(const [extra,y,tint] of [[.4,.524,0xe6c79e],[0,.527,paving]]){
+        for(const [i,{x,z,radius}] of mouth.entries()){
+            const k=b.vertexCount
+            for(const sign of [-1,1]) b.point(x,y,z+sign*(radius+extra*i/16),tint)
+            if(i)b.indices.push(k-2,k-1,k,k,k-1,k+1)
         }
     }
     for(const [r,y,c] of [[15.8,.53,cream],[15.35,.55,0xa85d4e],[12.8,.57,cream],[12.4,.59,0xba8d6f],[7,.61,cream],[6.65,.63,0x963d3c]]) {

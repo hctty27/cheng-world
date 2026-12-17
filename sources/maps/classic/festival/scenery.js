@@ -24,6 +24,7 @@ export function batch() {
     }
     return {
         point, indices,
+        get vertexCount(){return positions.length/3},
         box(...args) { append(cube,...args) },
         ball(x,y,z,r,color) { append(orb,x,y,z,r*2,r*2,r*2,color) },
         cone(x,y,z,r,h,color,ratio=0,n=10) {

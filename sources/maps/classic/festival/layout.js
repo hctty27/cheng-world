@@ -60,6 +60,13 @@ function blend(a,b,t) {
     return (channel(16)<<16)|(channel(8)<<8)|channel(0)
 }
 
+// Fillet between the meadow trail and the first village crossroads.
+export const mouth=Array.from({length:17},(_,i)=>{
+    const a=i*Math.PI/32
+    const x=116.58+5*Math.sin(a)
+    return {x,z:trailZ(x),radius:3.42+5*(1-Math.cos(a))}
+})
+
 export function meadowTint(x,z,y,winter,mini=false) {
     const noise=.5+.23*Math.sin(.41*x+.3*z)+.17*Math.cos(.75*z-.37*x)+.1*Math.sin(x*1.67+z*1.25)
     const moss=blend(mini?0x829435:0x8aaf3c,mini?0xb2b553:0xb3c855,noise)

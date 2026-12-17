@@ -1,5 +1,5 @@
 import {limit,half,width,depth} from './islands.js'
-import { trees as firs, grove, pond, cottages, eastHeight, trailZ, snowCover, meadowTint, plaza } from './festival/layout.js'
+import { mouth, trees as firs, grove, pond, cottages, eastHeight, trailZ, snowCover, meadowTint, plaza } from './festival/layout.js'
 import { routes, onRoad } from './festival/town.js'
 import { route, bridge, bankHeight } from './ridge.js'
 import { classicManifest } from './manifest.ts'
@@ -118,8 +118,13 @@ export function classicArtwork(land,trees,winter) {
                 ctx.lineTo(p.x+direction*width*side.x,p.z+direction*width*side.z)
         }
         ctx.closePath()
-        ctx.fillStyle = asphalt
+        const approach=ctx.createLinearGradient(-68,0,-43,0)
+        approach.addColorStop(0,asphalt)
+        approach.addColorStop(1,night?'#252331':'#655842')
+        ctx.fillStyle = approach
         ctx.fill()
+        ctx.fillStyle=asphalt
+        ctx.fillRect(-110,-12.5,1.1,25)
         // Tiny lamp markers make the crossing easy to spot on the night map.
         for(let i=36;i<bridge.length-27;i+=30) {
             const {p,side} = bridge[i]
@@ -165,6 +170,13 @@ export function classicArtwork(land,trees,winter) {
             for(const points of routes) path(points.map(([x,z])=>({x,z})),width,tint)
         }
         ctx.lineCap='butt'
+        ctx.beginPath()
+        for(const sign of [1,-1])
+            for(const {x,z,radius} of sign>0?mouth:mouth.slice().reverse())
+                ctx.lineTo(x,z+sign*radius)
+        ctx.fillStyle='#c6997d'
+        ctx.fill()
+        path([{x:121,z:6},{x:129,z:6}],6,'#c6997d')
         disc(pond.x,pond.z,pond.r+.95,'#fff5d9')
         const lake=ctx.createRadialGradient(pond.x,pond.z,1,pond.x,pond.z,pond.r)
         lake.addColorStop(0,'#3888a4')
@@ -203,7 +215,7 @@ export function classicArtwork(land,trees,winter) {
         }
         disc(plaza.x,plaza.z,2,'#ffe376')
         ctx.setLineDash([2.5,3.5])
-        path(road,.45,'#ffd076')
+        path(road.slice(12,-12),.45,'#ffd076')
         path(link.slice(9,-9),.45,'#ffd076')
         cache.set(image.src,canvas)
         return canvas
