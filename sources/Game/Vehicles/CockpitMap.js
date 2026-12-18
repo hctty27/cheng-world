@@ -13,7 +13,7 @@ export class CockpitMap
 
     update(game, heading)
     {
-        const { map, physicalVehicle, ticker } = game
+        const { map, physicalVehicle, ticker, terrain } = game
         if(this.url !== map.textureUrl)
         {
             this.url = map.textureUrl
@@ -34,8 +34,7 @@ export class CockpitMap
         this.dirty = false
 
         const { ctx, texture } = this.screen
-        const width = map.manifest.bounds.width * 10
-        const depth = map.manifest.bounds.depth * 10
+        const size = terrain.size * 10
         const center = map.worldToMap(physicalVehicle.position)
         const cx = 320, cy = 222
         ctx.fillStyle = '#122233'
@@ -44,7 +43,7 @@ export class CockpitMap
         ctx.translate(cx, cy)
         ctx.rotate(heading)
         if(this.image.complete && this.image.naturalWidth)
-            ctx.drawImage(this.image, -center.x * width, -center.y * depth, width, depth)
+            ctx.drawImage(this.image, -center.x * size, -center.y * size, size, size)
         else
         {
             ctx.strokeStyle = '#284457'

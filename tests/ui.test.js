@@ -5,12 +5,12 @@ import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { usePanel, useTelemetry } from '../sources/ui/store.ts'
+import { usePanel } from '../sources/ui/store.ts'
 import { VehicleSelector } from '../sources/Game/Vehicles/VehicleSelector.js'
 import { Events } from '../sources/Game/Events.js'
 import { vehicles } from '../sources/data/vehicles.js'
 
-test('Vue menu, settings, garage and HUD render in each supported language', async t => {
+test('Vue menu, settings and garage render in each supported language', async t => {
     const vite = await createServer({
         configFile: false, plugins: [vue()], appType: 'custom',
         server: { middlewareMode: true, hmr: false, watch: null },
@@ -18,8 +18,7 @@ test('Vue menu, settings, garage and HUD render in each supported language', asy
     })
     t.after(() => vite.close())
     const panel = (await vite.ssrLoadModule('/sources/ui/Panel.vue')).default
-    const hud = (await vite.ssrLoadModule('/sources/ui/TrackHud.vue')).default
-    for (const [language, title, bridge] of [['zh-CN','驾驶视角','跨线桥'], ['zh-TW','駕駛視角','跨線橋'], ['en','Driving view','Bridge']]) {
+    for (const [language, title] of [['zh-CN','驾驶视角'], ['zh-TW','駕駛視角'], ['en','Driving view']]) {
         const pinia = createPinia()
         t.after(() => disposePinia(pinia))
         const ui = usePanel(pinia)
@@ -33,11 +32,6 @@ test('Vue menu, settings, garage and HUD render in each supported language', asy
         assert.ok(ctx.teleports['#settings-rows'].includes(title))
         assert.ok(ctx.teleports['#settings-rows'].includes('WebGPU'))
         assert.equal(ctx.teleports['.js-menu .garage-inner'].match(/garage-choice/g).length,vehicles.length)
-        useTelemetry(pinia).$patch({speed: 63, height: 8.17})
-        const track = await renderToString(createSSRApp(hud, {language,points:['bridge']}).use(pinia))
-        assert.ok(track.includes(bridge))
-        assert.match(track, />63<\/span>/)
-        assert.match(track, /8\.2 m/)
     }
 })
 

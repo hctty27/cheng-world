@@ -1,22 +1,6 @@
 import { profileMessages } from '../data/profile.js'
 
 export default {
-    "track.title": "山谷试车场",
-    "track.loading": "正在加载试车场…",
-    "track.failed": "加载失败",
-    "track.route": "传送至测试点",
-    "track.ramp": "上坡直道",
-    "track.bridge": "跨线桥",
-    "track.underpass": "桥下通道",
-    "track.bend": "高速弯道",
-    "track.speed": "车速",
-    "track.surface": "地面",
-    "track.chunks": "区块",
-    "track.keys": "WASD 驾驶　空格 刹车　Shift 加速　R 复位",
-    "track.reset": "复位",
-    "track.reverse": "倒车",
-    "track.brake": "刹车",
-    "track.forward": "前进",
     ...profileMessages('zh-CN'),
     "controls.interact": "互动",
     "controls.unstuck": "脱困",

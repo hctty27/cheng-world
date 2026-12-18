@@ -13,7 +13,3 @@ export const usePanel = defineStore('panel', {
         garage: { index: 0, current: '', action: 'garage.loading', message: '' }
     })
 })
-
-export const useTelemetry = defineStore('telemetry', {
-    state: () => ({ speed: 0, height: 0, length: 0, chunks: 0, checkpoint: 0 })
-})

@@ -265,7 +265,7 @@ export class Physics
         {
             if(physical.type !== 'dynamic')
                 continue
-            const submerged = this.game.environment.isSubmerged(physical.body.translation())
+            const submerged = physical.body.translation().y < 0 || this.game.water.surfaceElevation > 0
             if(submerged === physical.submerged)
                 continue
             physical.submerged = submerged

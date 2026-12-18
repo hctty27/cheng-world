@@ -119,7 +119,7 @@ export class View
         const defaultRespawn = this.game.respawns.getDefault()
         
         this.focusPoint = {}
-        this.focusPoint.trackedPosition = new THREE.Vector3(defaultRespawn.position.x, this.game.environment.groundHeight(defaultRespawn.position), defaultRespawn.position.z)
+        this.focusPoint.trackedPosition = new THREE.Vector3(defaultRespawn.position.x, 0, defaultRespawn.position.z)
         this.focusPoint.isTracking = true
         this.focusPoint.position = this.focusPoint.trackedPosition.clone()
         this.focusPoint.smoothedPosition = this.focusPoint.trackedPosition.clone()
@@ -636,7 +636,6 @@ export class View
         // Focus point
         if(this.focusPoint.isTracking)
         {
-            this.focusPoint.position.y = this.game.environment.groundHeight(this.focusPoint.trackedPosition)
             this.focusPoint.position.x = this.focusPoint.trackedPosition.x
             this.focusPoint.position.z = this.focusPoint.trackedPosition.z
         }
@@ -761,13 +760,13 @@ export class View
         
         this.optimalArea.position
             .copy(this.optimalArea.basePosition)
-            .add(new THREE.Vector3(this.focusPoint.smoothedPosition.x, this.focusPoint.smoothedPosition.y, this.focusPoint.smoothedPosition.z))
+            .add(new THREE.Vector3(this.focusPoint.smoothedPosition.x, 0, this.focusPoint.smoothedPosition.z))
 
         // Keep the terrain patches ahead of the car at road level.
         if(this.driving.active)
         {
             this.optimalArea.position.copy(this.game.physicalVehicle.position)
-            this.optimalArea.position.y = this.game.environment.groundHeight(this.game.physicalVehicle.position)
+            this.optimalArea.position.y = 0
             this.optimalArea.position.addScaledVector(this.driving.forward, this.optimalArea.radius * 0.44)
         }
 

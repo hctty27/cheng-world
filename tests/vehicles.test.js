@@ -37,6 +37,13 @@ test('Each GLB variant includes the driving rig and the SU7 light groups', () =>
 {
     for(const vehicle of [ ...vehicles, retro ])
     {
+        assert.ok(vehicle.mapIcon)
+        const iconWebp = readFileSync(new URL(`../static/${vehicle.mapIcon}`, import.meta.url))
+        assert.equal(iconWebp.toString('ascii', 0, 4), 'RIFF')
+        assert.equal(iconWebp.toString('ascii', 8, 12), 'WEBP')
+        const iconPng = readFileSync(new URL(`../static/${vehicle.mapIcon.replace(/\.webp$/, '.png')}`, import.meta.url))
+        assert.equal(iconPng.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+
         for(const suffix of [ '', '-compressed' ])
         {
             const file = new URL(`../static/vehicle/${vehicle.id}${suffix}.glb`, import.meta.url)

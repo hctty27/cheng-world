@@ -1,9 +1,9 @@
-import { createMapProjection } from '../world/map/MapProjection.ts'
+import { clamp } from 'three/src/math/MathUtils.js'
 import { tickOrder } from '../engine/core/GameLoop.ts'
 
 export class Map
 {
-    constructor(game, context, manifest)
+    constructor(game, context)
     {
         this.game = game
         this.context = context
@@ -12,8 +12,6 @@ export class Map
         this.signal = controller.signal
         context.onDispose(() => controller.abort())
 
-        this.manifest = manifest
-        this.worldToMap = createMapProjection(manifest.bounds)
         this.initiated = false
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
@@ -27,6 +25,8 @@ export class Map
                 this.init()
 
             this.texture.update()
+            this.updatePlayerVehicle()
+            this.update()
         })
     }
 
@@ -50,7 +50,20 @@ export class Map
     setLocations()
     {
         this.locations = {}
-        this.locations.items = this.manifest.locations
+        this.locations.items = [
+            { respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
+            { respawnName: 'altar', offset: { x: 0, y: -0.05 } },
+            { respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
+            { respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
+            { respawnName: 'career', offset: { x: 0, y: -0.06 } },
+            { respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
+            { respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
+            { respawnName: 'lab', offset: { x: -0.03, y: 0 } },
+            { respawnName: 'landing', offset: { x: 0.02, y: 0 } },
+            { respawnName: 'projects', offset: { x: 0, y: -0.02 } },
+            { respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
+            { respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
+        ]
 
         for(const item of this.locations.items)
         {
@@ -87,12 +100,25 @@ export class Map
     {
         this.player = {}
         this.player.element = this.element.querySelector('.js-player')
-        this.player.roundedPosition = { x: 0, y: 0 }
+        this.player.roundedPosition = { x: null, y: null }
+        this.player.roundedRotation = null
+        this.player.vehicleId = null
+    }
+
+    updatePlayerVehicle()
+    {
+        const vehicleId = this.game.vehicles?.current?.id
+        if(!vehicleId || vehicleId === this.player.vehicleId)
+            return
+
+        this.player.vehicleId = vehicleId
+        if(this.player.element.dataset)
+            this.player.element.dataset.vehicle = vehicleId
     }
     
     get textureUrl()
     {
-        return this.game.dayCycles.intervalEvents.get('night').inInterval ? this.manifest.minimap.night : this.manifest.minimap.day
+        return this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
     }
 
     setTexture()
@@ -157,18 +183,46 @@ export class Map
         })
     }
 
+    worldToMap(coordinates)
+    {
+        let x = coordinates.x
+        let y = typeof coordinates.z !== 'undefined' ? coordinates.z : coordinates.y
+
+        x /= this.game.terrain.size
+        y /= this.game.terrain.size
+
+        x += 0.5
+        y += 0.5
+
+        x = clamp(x, 0, 1)
+        y = clamp(y, 0, 1)
+
+        return { x, y }
+    }
+
     update()
     {
         if(!this.modal.isOpen)
             return
 
+        this.updatePlayerVehicle()
+
+        if(!this.game.player || !this.game.physicalVehicle)
+            return
+
         const playerRoundedX = Math.round(this.game.player.position.x)
         const playerRoundedY = Math.round(this.game.player.position.z)
+        const playerRoundedRotation = Math.round(this.game.physicalVehicle.yRotation * 100)
 
-        if(playerRoundedX !== this.player.roundedPosition.x || playerRoundedY !== this.player.roundedPosition.y)
+        if(
+            playerRoundedX !== this.player.roundedPosition.x ||
+            playerRoundedY !== this.player.roundedPosition.y ||
+            playerRoundedRotation !== this.player.roundedRotation
+        )
         {
             this.player.roundedPosition.x = playerRoundedX
             this.player.roundedPosition.y = playerRoundedY
+            this.player.roundedRotation = playerRoundedRotation
 
             const playerCoordinates = this.worldToMap(this.player.roundedPosition)
             const x = Math.round(playerCoordinates.x * 1000) / 10

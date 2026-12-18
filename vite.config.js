@@ -1,5 +1,4 @@
 import vue from '@vitejs/plugin-vue'
-import { resolve } from 'node:path'
 import { renderProfile } from './scripts/profile.js'
 import 'dotenv/config'
 import restart from 'vite-plugin-restart'
@@ -22,12 +21,6 @@ export default {
     {
         outDir: '../dist', // Output in the dist/ folder
         emptyOutDir: true, // Empty the folder first
-        rolldownOptions: {
-            input: {
-                main: resolve(import.meta.dirname, 'sources/index.html'),
-                track: resolve(import.meta.dirname, 'sources/test-track.html')
-            }
-        },
         sourcemap: false // Add sourcemap
     },
     plugins:

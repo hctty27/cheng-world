@@ -54,7 +54,7 @@ export class World
             // Legacy area scripts still read the shared vehicle through the world.
             this.visualVehicle = this.game.visualVehicle
             this.floor = new Floor()
-            if(this.game.water) this.waterSurface = new WaterSurface(this.game)
+            this.waterSurface = new WaterSurface(this.game)
             this.grass = new Grass()
             this.windLines = new WindLines()
             this.confetti = new Confetti()

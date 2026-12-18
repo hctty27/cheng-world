@@ -1,4 +1,3 @@
-import { classicManifest } from '../sources/maps/classic/manifest.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { GameEngine } from '../sources/engine/core/GameEngine.ts'
@@ -61,10 +60,11 @@ test('one broken cleanup does not prevent other resources from being released', 
     assert.deepEqual(calls, ['b', 'a'])
 })
 
-test('map panel remount removes old pins, input bindings and teleport callbacks', async t => {
+test('map panel remount removes old pins, input bindings, teleport callbacks and tracks active vehicle', async t => {
     const pins = new Set()
     class Element extends EventTarget {
         style = {}
+        dataset = {}
         classList = { add() {}, remove() {} }
         querySelector() { return this }
         append(pin) { pins.add(pin) }
@@ -72,24 +72,42 @@ test('map panel remount removes old pins, input bindings and teleport callbacks'
     }
     globalThis.document = { createElement: () => new Element() }
     t.after(() => { delete globalThis.document })
-    const modal = { events: new Events(), element: new Element() }
+    const modal = { isOpen: false, events: new Events(), element: new Element() }
     let opens = 0
     const game = {
         terrain: { size: 192 }, domElement: new Element(),
-        modals: { items: new Map([['map', modal]]), open() { opens++ } },
+        vehicles: { current: { id: 'xiaomi-su7-pro-2024' } },
+        player: { position: { x: 10, z: -20 } },
+        physicalVehicle: { yRotation: 0.5 },
+        modals: {
+            items: new Map([['map', modal]]),
+            open() { opens++; modal.isOpen = true },
+            close() { modal.isOpen = false }
+        },
         inputs: { actions: new Map(), events: new Events(), addActions([a]) { this.actions.set(a.name, a) } },
         respawns: { getByName: () => ({ position: { x: 0, z: 0 } }) },
         i18n: { render() {} }, dayCycles: { intervalEvents: new Map([['night', {}]]) }
     }
-    const engine = new GameEngine({ events: new Events() })
+    const tickerEvents = new Events()
+    const engine = new GameEngine({ events: tickerEvents })
     const destinations = []
     engine.mount('player', ctx => ctx.onDispose(ctx.events.on('teleport', id => destinations.push(id))))
     for (let i = 1; i <= 2; i++) {
-        engine.mount('map', ctx => new MapPanel(game, ctx, classicManifest))
+        game.vehicles.current = { id: 'xiaomi-su7-pro-2024' }
+        engine.mount('map', ctx => new MapPanel(game, ctx))
+        modal.isOpen = true
         modal.events.trigger('open')
+        assert.equal(modal.element.dataset.vehicle, 'xiaomi-su7-pro-2024')
+        assert.equal(modal.element.style.left, '55.2%')
+        assert.equal(modal.element.style.top, '39.6%')
+        assert.equal(modal.element.style.transform, 'rotate(-0.5rad)')
+        game.vehicles.current = { id: 'default' }
+        tickerEvents.trigger('tick')
+        assert.equal(modal.element.dataset.vehicle, 'default')
         modal.events.trigger('open')
         const pin = [...pins][0]
         pin.dispatchEvent(new Event('click'))
+        modal.isOpen = false
         game.inputs.events.trigger('map', [{ active: true }])
         engine.unmount('map')
         pin.dispatchEvent(new Event('click'))
