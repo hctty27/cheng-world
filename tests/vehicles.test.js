@@ -139,3 +139,33 @@ test('If the saved YU7 model is absent, the game returns to Ultra without deleti
     await assert.rejects(manager.select(yu7), /missing YU7/)
     assert.equal(manager.current, su7Ultra)
 })
+
+test('browse and driving share the validated YU7 rig; the hot switch commits before an async turn', async t =>
+{
+    const { manager, game, scene, paths } = fixture(t)
+    const download = Promise.withResolvers()
+    const notifications = []
+    game.resourcesLoader.load = async ([[, path]]) =>
+    {
+        paths.push(path)
+        return { vehicle: { scene: path === ultraPath ? scene : await download.promise } }
+    }
+    game.visualVehicle = { replace: (model, vehicle) => notifications.push([model, vehicle]) }
+    game.physicalVehicle = { fitVehicle: fit => notifications.push(fit) }
+    await manager.initial()
+    const preview = manager.load(yu7)
+    const anotherPreview = manager.load(yu7)
+    assert.deepEqual(paths, [ultraPath, 'vehicle/xiaomi-yu7-2025.glb?cb=2'])
+    assert.equal(manager.current, su7Ultra)
+    download.resolve(yu7Fixture())
+    const template = await preview
+    assert.equal(await anotherPreview, template)
+    const selecting = manager.select(yu7)
+    assert.equal(manager.current, yu7)
+    assert.equal(await selecting, true)
+    assert.notEqual(notifications[0][0], template)
+    assert.equal(await manager.load(yu7), template)
+    assert.equal(await manager.select(su7Ultra), true)
+    assert.equal(await manager.select(yu7), true)
+    assert.equal(paths.length, 2)
+})

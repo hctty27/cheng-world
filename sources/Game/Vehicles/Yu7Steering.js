@@ -1,9 +1,11 @@
 import { Group, MathUtils, Vector3 } from 'three/webgpu'
 import { yu7CabinParts } from './rigYu7.js'
 
-// Chassis-local center and normal of the authored YU7 rim; not the column.
-const pivot = new Vector3(.200, -.348, -.2604)
-const axis = new Vector3(-.906, .424, 0).normalize()
+// Fit to the rounded side grips on the compressed Top_4 rim. Top_2
+// is the horn/buttons/spokes assembly, whose centroid sits lower than
+// the mechanical axis and makes the whole rim orbit if used as the pivot.
+export const yu7SteeringCenter = new Vector3(.18999, -.31906, -.26040)
+export const yu7SteeringAxis = new Vector3(-Math.cos(.40962), Math.sin(.40962), 0)
 
 export class Yu7Steering
 {
@@ -14,7 +16,7 @@ export class Yu7Steering
             .map(mesh => ({ mesh, parent: mesh.parent }))
         this.wheel = new Group()
         this.wheel.name = 'yu7SteeringPivot'
-        this.wheel.position.copy(pivot)
+        this.wheel.position.copy(yu7SteeringCenter)
         this.angle = 0
         chassis.add(this.wheel)
         for(const { mesh } of this.parts) this.wheel.attach(mesh)
@@ -24,7 +26,7 @@ export class Yu7Steering
     {
         const target = MathUtils.clamp((Number.isFinite(steering) ? steering : 0) * 4.4, -2.7, 2.7)
         this.angle = MathUtils.damp(this.angle, target, 13, MathUtils.clamp(dt, 0, .1))
-        this.wheel.quaternion.setFromAxisAngle(axis, this.angle)
+        this.wheel.quaternion.setFromAxisAngle(yu7SteeringAxis, this.angle)
     }
 
     reset()

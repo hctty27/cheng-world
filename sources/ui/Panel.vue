@@ -117,7 +117,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
                 <span>{{ t(vehicle.name) }}</span><small>{{ t(vehicle.detail) }}</small>
             </button>
         </div>
-        <button class="garage-use button" aria-live="polite" :disabled="!ui.ready || ['garage.current','garage.loading'].includes(ui.garage.action)"
+        <button class="garage-use button" aria-live="polite" :disabled="!ui.ready || ['garage.current','garage.loading','garage.switching'].includes(ui.garage.action)"
             @click="commands.apply()">{{ t(ui.garage.action) }}</button>
         <div class="garage-status" role="status">{{ ui.garage.message ? t(ui.garage.message) : '' }}</div>
         <small v-if="garageCredit" class="garage-credit">

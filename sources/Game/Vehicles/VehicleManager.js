@@ -15,6 +15,7 @@ export class VehicleManager
     {
         this.game = game
         this.pending = new Map()
+        this.templates = new Map()
         this.catalog = catalog
         this.request = 0
         this.current = su7Ultra
@@ -29,6 +30,8 @@ export class VehicleManager
     // Cache pristine templates only. Both the preview and driving reparent nodes.
     async load(vehicle)
     {
+        if(this.templates.has(vehicle))
+            return this.templates.get(vehicle)
         if(this.pending.has(vehicle))
             return this.pending.get(vehicle)
 
@@ -46,6 +49,7 @@ export class VehicleManager
                 if(!found)
                     throw new Error(`Missing ${root}/${child} in ${path}`)
             }
+            this.templates.set(vehicle, scene)
             return scene
         })
         this.pending.set(vehicle, promise)
@@ -82,7 +86,9 @@ export class VehicleManager
     async select(vehicle, persist = true)
     {
         const request = ++this.request
-        const model = await this.load(vehicle)
+        // A garage preview has already validated and rigged this template.
+        // Commit on the same turn without another resource/rigging step.
+        const model = this.templates.get(vehicle) ?? await this.load(vehicle)
         if(request !== this.request) return false
         if(vehicle !== this.current)
         {

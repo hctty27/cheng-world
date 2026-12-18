@@ -61,7 +61,7 @@ export class VehicleSelector
         if(revision !== this.revision)
             return
 
-        const action = this.manager.current === vehicle ? 'garage.current' : 'garage.use'
+        this.update(this.manager.current === vehicle ? 'garage.current' : 'garage.use')
         try
         {
             this.preview ??= new VehiclePreview(this.stage.querySelector('canvas'))
@@ -70,30 +70,30 @@ export class VehicleSelector
             if(revision !== this.revision)
                 return
             this.preview.show(template, vehicle.fit)
-            this.update(action)
         }
         catch(error)
         {
             console.warn('Vehicle preview unavailable', error)
             if(revision === this.revision)
-                this.update(action, 'garage.previewError')
+                this.update(this.ui.garage.action, 'garage.previewError')
         }
     }
 
     async apply()
     {
-        if(this.ui.garage.action === 'garage.loading' || this.ui.garage.action === 'garage.current')
+        if(['garage.loading', 'garage.current', 'garage.switching'].includes(this.ui.garage.action))
             return
         if(this.ui.garage.action === 'garage.retry')
             return this.browse(this.index)
 
         const revision = this.revision
-        this.update('garage.loading')
+        this.update('garage.switching')
         try
         {
             const selected = await this.manager.select(vehicles[this.index])
-            if(revision === this.revision && selected)
-                this.update('garage.current')
+            if(!selected) return
+            if(revision === this.revision) this.update('garage.current')
+            else this.ui.garage = { ...this.ui.garage, current: this.manager.current.id }
         }
         catch
         {

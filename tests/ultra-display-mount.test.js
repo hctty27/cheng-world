@@ -6,8 +6,9 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three/webgpu'
 import { ultraScreens } from '../sources/Game/Vehicles/UltraCockpit.js'
+import { splitUltraSteeringGeometry, ultraSteeringAxis, ultraSteeringCenter } from '../sources/Game/Vehicles/UltraSteering.js'
 import { splitUltraCabinMirrorGlass } from '../sources/Game/Vehicles/UltraMirrors.js'
-import { rigSu7Ultra } from '../sources/Game/Vehicles/rigSu7Ultra.js'
+import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 import { su7Ultra } from '../sources/data/vehicles.js'
 
 test('Actual Ultra dashboard clears the display planes and preserves the OEM mirror face and its dark outer bezel', async () =>
@@ -40,6 +41,31 @@ test('Actual Ultra dashboard clears the display planes and preserves the OEM mir
     const model = rigSu7Ultra(root, su7Ultra.fit)
     model.updateMatrixWorld(true)
     const chassis = model.getObjectByName('chassis')
+    const wheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
+    const split = splitUltraSteeringGeometry(chassis, wheel)
+    assert.ok(split, 'actual Draco assembly contains moving and fixed pieces')
+    assert.equal(split.moving.index.count + split.stationary.index.count, wheel.geometry.index.count)
+    const fromWheel = chassis.matrixWorld.clone().invert().multiply(wheel.matrixWorld)
+    const span = geometry => {
+        const bounds = new THREE.Box3()
+        const point = new THREE.Vector3()
+        for(const i of geometry.index.array)
+            bounds.expandByPoint(point.fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(fromWheel))
+        return bounds
+    }
+    const wheelBounds = span(split.moving)
+    const columnBounds = span(split.stationary)
+    assert.ok(wheelBounds.min.x < .21 && wheelBounds.max.x < .345, 'the rim, spokes and moving buttons stay together')
+    assert.ok(columnBounds.min.x > .255 && columnBounds.max.x > .46, 'both stalks and the rear column stay fixed')
+    assert.ok(wheelBounds.min.z < -.375 && wheelBounds.max.z > -.14, 'both original grips are preserved')
+    assert.ok(Math.abs(wheelBounds.getCenter(new THREE.Vector3()).z - ultraSteeringCenter[2]) < .001)
+    const center = new THREE.Vector3(...ultraSteeringCenter)
+    const oldCenter = new THREE.Vector3(.2323, -.3682, -.2567)
+    const oldAxis = new THREE.Vector3(-.914, .406, 0).normalize()
+    const before = center.clone().sub(oldCenter).applyAxisAngle(oldAxis, 2.2).add(oldCenter)
+    assert.ok(before.distanceTo(center) > .012, 'old axis shifted the actual rim centroid at full lock')
+    const onShaft = center.clone().addScaledVector(ultraSteeringAxis, .03)
+    assert.ok(onShaft.clone().sub(center).applyAxisAngle(ultraSteeringAxis, -2.2).add(center).distanceTo(onShaft) < 1e-10)
     const lens = splitUltraCabinMirrorGlass(chassis)
     assert.ok(lens)
     assert.equal(lens.geometry.getAttribute('position').count / 3, 140)

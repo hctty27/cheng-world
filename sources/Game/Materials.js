@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { positionLocal, varying, uv, max, positionWorld, float, Fn, uniform, color, mix, vec3, vec4, normalWorld, texture, vec2, time, smoothstep, luminance } from 'three/tsl'
 import { Game } from './Game.js'
 import { MeshDefaultMaterial } from './Materials/MeshDefaultMaterial.js'
+import { updateVehicleMaterials } from './Materials/vehicleMaterials.js'
 
 export class Materials
 {
@@ -10,6 +11,7 @@ export class Materials
     {
         this.game = Game.getInstance()
         this.list = new Map()
+        this.vehicleMaterials = new WeakMap()
 
         if(this.game.debug.active)
         {
@@ -358,6 +360,11 @@ export class Materials
             if(typeof baseMaterial[property] !== 'undefined' && typeof targetMaterial[property] !== 'undefined')
                 targetMaterial[property] = baseMaterial[property]
         }
+    }
+
+    updateVehicleObject(object)
+    {
+        updateVehicleMaterials(object, this.vehicleMaterials, source => this.createFromMaterial(source))
     }
 
     updateObject(mesh)
