@@ -12,6 +12,7 @@ import { InputFlag } from '../../InputFlag.js'
 import { Area } from './Area.js'
 import { RaceLeaderboardClient } from '../../Racing/RaceLeaderboardClient.js'
 import { raceResultPresentation } from '../../Racing/raceResult.js'
+import { CircuitRaceClock } from '../../Racing/CircuitRaceClock.js'
 import { timeToRaceString, timeToReadableString } from '../../utilities/time.js'
 
 export class CircuitArea extends Area
@@ -155,12 +156,8 @@ export class CircuitArea extends Area
 
     setTimer()
     {
-        this.timer = {}
-
+        this.timer = new CircuitRaceClock(() => this.game.ticker.elapsed)
         this.timer.visible = true
-        this.timer.startTime = 0
-        this.timer.elapsedTime = 0
-        this.timer.running = false
         this.timer.group = this.references.items.get('timer')[0]
         this.timer.group.rotation.y = Math.PI * 0.1
         this.timer.group.visible = false
@@ -269,25 +266,6 @@ export class CircuitArea extends Area
             this.timer.visible = false
         }
 
-        // Start
-        this.timer.start = () =>
-        {
-            this.timer.running = true
-
-            this.timer.startTime = this.game.ticker.elapsed
-        }
-
-        // End
-        this.timer.end = () =>
-        {
-            this.timer.running = false
-            this.timer.elapsedTime = this.game.ticker.elapsed - this.timer.startTime
-
-            const formatedTime = timeToRaceString(this.timer.elapsedTime)
-            this.timer.write(formatedTime)
-
-        }
-
         // Update
         this.timer.update = () =>
         {
@@ -312,10 +290,7 @@ export class CircuitArea extends Area
 
             // Digits
             if(this.timer.running)
-            {
-                this.timer.elapsedTime = this.game.ticker.elapsed - this.timer.startTime
                 this.timer.write(timeToRaceString(this.timer.elapsedTime))
-            }
         }
     }
 
@@ -397,9 +372,11 @@ export class CircuitArea extends Area
             // Reach
             checkpoint.reach = () =>
             {
-                // Not target
-                if(checkpoint !== this.checkpoints.target)
+                if(this.state !== CircuitArea.STATE_RUNNING || !this.timer.running || checkpoint !== this.checkpoints.target)
                     return
+                // The final gate freezes the same sample used for its split and the result.
+                const last = this.checkpoints.reachedCount + 1 === this.checkpoints.count + 2
+                const milliseconds = last ? this.timer.finish() : this.timer.checkpoint()
 
                 // Confetti
                 if(this.game.world.confetti)
@@ -423,12 +400,12 @@ export class CircuitArea extends Area
                 this.sounds.checkpoint.play(this.checkpoints.reachedCount)
 
                 // Timings
-                this.checkpoints.timings.push(Math.round(this.timer.elapsedTime * 1000))
+                this.checkpoints.timings.push(milliseconds)
 
                 // Final checkpoint (start line)
-                if(this.checkpoints.reachedCount === this.checkpoints.count + 2)
+                if(last)
                 {
-                    this.finish()
+                    this.finish(false, milliseconds)
                 }
 
                 // Next checkpoint
@@ -1296,13 +1273,14 @@ export class CircuitArea extends Area
         this.endModal.update = () =>
         {
             const result = this.finishedRace
-            const { form, status: key } = raceResultPresentation(result, {
+            const { form, status: key, reason } = raceResultPresentation(result, {
                 connected: this.race.connected,
                 verified: this.race.hasProof(result?.run),
                 scores: this.leaderboard?.scores,
                 maxTime: this.leaderboard?.maxTime
             })
             this.endModal.instance.element.classList.toggle('is-top-10', form)
+            this.endModal.instance.element.dataset.raceResultReason = reason ?? ''
             const enabled = form && result?.submission !== 'saving' && this.menu.input.value.length === 3 && this.race.canSubmit(result?.run)
             this.menu.inputGroup.classList.toggle('is-valide', enabled)
             submitButton.disabled = !enabled
@@ -1361,7 +1339,7 @@ export class CircuitArea extends Area
 
     restart()
     {
-        if(this.state === CircuitArea.STATE_STARTING)
+        if(this.state === CircuitArea.STATE_STARTING || this.state === CircuitArea.STATE_ENDING)
             return
 
         this.menu.lastResult.hidden = true
@@ -1371,8 +1349,9 @@ export class CircuitArea extends Area
         // Area frustum
         this.frustum.alwaysVisible = true
 
-        // Timer
-        this.timer.end()
+        // A countdown is not a completed lap; discard the previous clock state.
+        this.timer.reset()
+        this.timer.write(timeToRaceString(0))
             
         // State
         this.state = CircuitArea.STATE_STARTING
@@ -1393,6 +1372,7 @@ export class CircuitArea extends Area
         // Overlay > Show
         this.game.overlay.show(() =>
         {
+            if(this.state !== CircuitArea.STATE_STARTING) return
             // Menu buttons
             this.menu.racingButtons.classList.add('is-active')
 
@@ -1462,20 +1442,16 @@ export class CircuitArea extends Area
             // Overlay > Hide
             this.game.overlay.hide(() =>
             {
-                // State
-                this.state = CircuitArea.STATE_RUNNING
-
-                // Start animation
+                if(this.state !== CircuitArea.STATE_STARTING) return
                 this.startAnimation.start(() =>
                 {
-                    // Player > Unlock
-                    this.game.player.state = Player.STATE_DEFAULT
-
+                    if(this.state !== CircuitArea.STATE_STARTING) return
                     this.timer.start()
                     this.race.setCar(this.game.vehicles.current.id)
                     this.activeRace = this.race.beginRun()
+                    this.state = CircuitArea.STATE_RUNNING
+                    this.game.player.state = Player.STATE_DEFAULT
                 })
-
             })
         })
     }
@@ -1504,24 +1480,26 @@ export class CircuitArea extends Area
         })
     }
 
-    finish(forced = false)
+    finish(forced = false, milliseconds = null)
     {
-        // Not running
-        if(this.state !== CircuitArea.STATE_RUNNING)
+        if(this.state !== CircuitArea.STATE_RUNNING && !(forced && this.state === CircuitArea.STATE_STARTING))
             return
-            
-        // State
+        if(!forced && !Number.isSafeInteger(milliseconds)) return
+
         this.state = CircuitArea.STATE_ENDING
-        
-        // Timer
-        this.timer.end()
         if(forced)
         {
+            this.startAnimation.timeline.pause()
             this.race.endRun()
+            this.timer.reset()
             this.timer.hide()
         }
-        if(!forced)
-            this.finishedRace = { run: this.activeRace, seconds: this.timer.elapsedTime, timings: [...this.checkpoints.timings] }
+        else
+        {
+            const seconds = milliseconds / 1000
+            this.timer.write(timeToRaceString(seconds))
+            this.finishedRace = { run: this.activeRace, seconds, timings: [...this.checkpoints.timings] }
+        }
 
         // Checkpoints
         this.checkpoints.target = null
@@ -1617,7 +1595,7 @@ export class CircuitArea extends Area
     update()
     {
         this.race.setCar(this.game.vehicles.current.id)
-        if(this.state === CircuitArea.STATE_RUNNING)
+        if(this.state === CircuitArea.STATE_RUNNING && this.timer.running)
         {
             // Checkpoints
             for(const checkpoint of this.checkpoints.items)

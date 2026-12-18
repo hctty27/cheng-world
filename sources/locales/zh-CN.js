@@ -124,6 +124,8 @@ export default {
     "circuit.lastResult": "查看上次成绩",
     "circuit.finishOffline": "这是本次本地用时。排行榜未连接，无法提交这次成绩。",
     "circuit.finishUnverified": "本次没有有效的联机计时，不能上榜。请联网后重新开赛。",
+    "circuit.finishTiming": "本次分段计时未通过校验。可查看本地用时，但不能上榜。",
+    "circuit.finishProofLost": "这次联机计时中断或已失效。仍可查看本地用时，但不能上榜。",
     "circuit.finishUnconfirmed": "未能确认是否保存，本次已不能重试。重新比赛前可先查看排行榜。",
     "circuit.submit": "提交",
     "circuit.saving": "正在保存成绩…",

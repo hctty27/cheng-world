@@ -124,6 +124,8 @@ export default {
     "circuit.lastResult": "View last result",
     "circuit.finishOffline": "This run was timed locally. The leaderboard is offline; the time cannot be submitted.",
     "circuit.finishUnverified": "This run has no valid online timing. Start a new run while connected to submit a score.",
+    "circuit.finishTiming": "The checkpoint times could not be verified. Your local time is shown, but this run cannot be ranked.",
+    "circuit.finishProofLost": "The online timing connection was lost or expired during this run. You can still view your local time.",
     "circuit.finishUnconfirmed": "Saving could not be confirmed, and this run can no longer be retried. Check the leaderboard before racing again.",
     "circuit.submit": "Submit",
     "circuit.saving": "Saving your result…",
