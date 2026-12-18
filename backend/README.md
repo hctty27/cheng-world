@@ -29,3 +29,12 @@ TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test
 - 二进制 MessagePack。握手发送 `circuitHello {track,car,token?}`，回复 `circuitInit {track,car,token,circuitResetTime,circuitLeaderboard}`；令牌长期签名，前端只持有不可伪造的匿名 ID，无账号。请求 `circuitRead {track,car}` 更新当前车型标识，回复 `circuitUpdate`；提交成功和跨日都会更新已订阅的客户端。排行榜项为 `[tag, countryCode, durationMs]`，不显示车型。消息保留当前车型字段用于兼容前端及绑定本次计时；后端仅在内部保存最佳成绩的实际车型。
 - 计时开始发送 `circuitRunStart {requestId,track,car}`，回复 `circuitRun {requestId,track,car,nonce}`。完赛提交 `circuitInsert {requestId,track,car,nonce,tag,countryCode,duration,checkpointTimings}`。回复 `circuitAck {requestId,track,car,ok,error?}`。有效赛道为 `circuit-main`，车型为 `xiaomi-su7-ultra` 或 `xiaomi-yu7-2025`；赛道现有八道编号门，提交含回到起点后的第九个绝对累计毫秒，严格递增且末项等于总时长。
 - 同一连接内最后一次成功提交的 requestId/nonce 可重新获取 ACK，避免因 ACK 丢失造成重复写入。旧连接断开后须重新开赛；已接受成绩仍会保留。限速、一次性挑战、服务器时间上限和分段校验仅防明显误报与重放，**不是竞技级反作弊**，不证明客户端没有伪造驾驶过程。
+
+## 地图留言（可选、先审后发）
+
+- 先跑已有的 `-migrate`，再把后端 `WHISPERS_ENABLED=1` 和前端 `VITE_WHISPERS_SERVER_URL=wss://…/whispers` 配好。没开后端开关时 `/whispers` 不注册；不依赖旧的综合在线服务。生产上线前请先用测试域名验证，不要在仓库、前端或聊天里保存数据库凭据/令牌密钥。
+- 浏览器绑定单独签名匿名身份，留言长 1–30 个 Unicode 字符、不支持 HTML 和控制字符、可选国旗；提交位置须在游戏地图范围内。每身份只允许一条待审记录，并有身份、连接来源和队列上限。提交成功只表示已进入待审队列，绝不直接展示。重试保留同一请求 ID，不能用相同 ID 改写内容。
+- 复用排行榜的精确 Origin 白名单、可信代理规则、访问连接上限。仅保存偏移/地图内坐标，不保存确切现实位置。限流存的是经服务端密钥 HMAC 的来源地址，不是明文 IP；数据库只对服务和授权审阅人员开放。
+- 审核需要服务所在受控环境内的命令行与数据库权限，没有公开管理入口。先用 `go run . -whisper-admin=list` 检查待审列表，再执行 `go run . -whisper-admin=approve -whisper-id <id>` 发布，或 `go run . -whisper-admin=delete -whisper-id <id>` 拒绝/撤下并清除正文、国旗。部署容器后可通过同一容器入口传递这些参数。审批后约 3 秒内同步；地图最多展示最近批准的 30 条。
+- 授权运维任务可定期运行 `-whisper-admin=prune`，清理超过 7 天的待审、30 天的删除记录和发布超 365 天的留言。默认不自动执行删除。
+- WebSocket 二进制 MessagePack：`whispersHello {token?}` → `whispersInit {token,whispers}`；提交 `whispersInsert {requestId,position:[x,y,z],message,countryCode?}` → `whispersAck {requestId,ok,id?,status?,error?}`。初始和实时快照 `whispersSnapshot {whispers}` 都只包含已批准项 `{id,position,message,countryCode,createdAt}`；`createdAt` 是毫秒时间戳。

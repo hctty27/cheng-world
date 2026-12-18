@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -58,13 +59,33 @@ func parseTrustedProxies(raw string) ([]netip.Prefix, error) {
 
 func main() {
 	migrate := flag.Bool("migrate", false, "apply schema to the explicitly configured DATABASE_URL and exit")
+	admin := flag.String("whisper-admin", "", "whisper moderation: list, approve, delete or prune")
+	id := flag.String("whisper-id", "", "ID for whisper approve or delete")
 	flag.Parse()
-	if err := runMain(*migrate); err != nil {
+	if err := runMain(*migrate, *admin, *id); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func runMain(migrate bool) error {
+func runMain(migrate bool, admin, id string) error {
+	if admin != "" && migrate || admin == "" && id != "" {
+		return errors.New("use migration or moderation separately")
+	}
+	if admin != "" {
+		switch admin {
+		case "approve", "delete":
+			if len(id) != 22 || !requestIDOK(id) {
+				return errors.New("valid -whisper-id is required")
+			}
+		case "list", "prune":
+			if id != "" {
+				return errors.New("whisper command takes no ID")
+			}
+		default:
+			return errors.New("unknown -whisper-admin command")
+		}
+	}
+	whispersEnabled := os.Getenv("WHISPERS_ENABLED") == "1"
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return errors.New("DATABASE_URL is required")
@@ -73,7 +94,7 @@ func runMain(migrate bool) error {
 	var origins map[string]bool
 	var proxies []netip.Prefix
 	var err error
-	if !migrate {
+	if !migrate && admin == "" {
 		secret, err = base64.RawURLEncoding.DecodeString(os.Getenv("RACE_TOKEN_SECRET"))
 		if err != nil || len(secret) < 32 {
 			return errors.New("RACE_TOKEN_SECRET must be unpadded base64url encoding of at least 32 random bytes")
@@ -111,10 +132,35 @@ func runMain(migrate bool) error {
 		if err := store.migrate(start); err != nil {
 			return fmt.Errorf("could not apply migration: %w", err)
 		}
-		log.Print("race schema ready")
+		if err := store.applyWhisperMigration(start); err != nil {
+			return fmt.Errorf("could not apply whispers migration: %w", err)
+		}
+		log.Print("race and whispers schemas ready")
 		return nil
 	}
 
+	if admin != "" {
+		switch admin {
+		case "list":
+			rows, err := store.listWhispers(start, true)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(rows)
+		case "prune":
+			return store.pruneWhispers(start)
+		case "approve", "delete":
+			found, err := store.moderateWhisper(start, admin, id)
+			if err != nil {
+				return err
+			}
+			if !found {
+				return errors.New("no whisper changed")
+			}
+			log.Print("whisper moderation saved")
+			return nil
+		}
+	}
 	if _, err := store.top(start, trackID, currentDay(time.Now())); err != nil {
 		return errors.New("race schema unavailable; run the explicit -migrate command first")
 	}
@@ -124,6 +170,13 @@ func runMain(migrate bool) error {
 	}
 	service := newRaceServer(store, secret, origins)
 	service.trustedProxies = proxies
+	if whispersEnabled {
+		if _, err := store.publicWhispers(start); err != nil {
+			return errors.New("whispers schema unavailable; run the explicit -migrate command first")
+		}
+		service.whispers = newWhispersHub(store, service, secret)
+		go service.whispers.poll(ctx)
+	}
 	server := &http.Server{
 		Addr: address, Handler: service.handler(), ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10,
@@ -137,6 +190,9 @@ func runMain(migrate bool) error {
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 		service.closeClients()
+		if service.whispers != nil {
+			service.whispers.close()
+		}
 	}()
 	log.Printf("race service listening on %s", address)
 	err = server.ListenAndServe()

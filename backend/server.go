@@ -27,6 +27,7 @@ type raceServer struct {
 	origins        map[string]bool
 	clock          func() time.Time
 	trustedProxies []netip.Prefix
+	whispers       *whispersHub
 
 	mu        sync.Mutex
 	clients   map[*client]scope
@@ -414,6 +415,9 @@ func (s *raceServer) rollover(ctx context.Context) {
 func (s *raceServer) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /race", s.race)
+	if s.whispers != nil {
+		mux.HandleFunc("GET /whispers", s.whispers.handle)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Write([]byte("ok\n"))
