@@ -146,7 +146,7 @@ test('A parked car still responds to impacts and jumps', t =>
 
 test('Coasting to a stop remains stable when time slows down and resumes', t =>
 {
-    const { car, player, tick, game } = fixture(t, vehicles[1])
+    const { car, player, tick, game } = fixture(t, vehicles[0])
     player.accelerating = 1
     tick(30, 14)
     player.accelerating = 0

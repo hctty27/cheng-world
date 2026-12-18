@@ -1,13 +1,13 @@
 import test from 'node:test'
+import '../sources/threejs-override.js'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
-import { Cockpit } from '../sources/Game/Vehicles/Cockpit.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
-import { su7, classic } from '../sources/data/vehicles.js'
+import { su7Ultra } from '../sources/data/vehicles.js'
+import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 
-function fixture(t)
+function fixture(t, liveInstruments = false)
 {
     const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     const prefs = new Map()
@@ -30,7 +30,7 @@ function fixture(t)
         },
         rendering: { cheapDOFPass: { amount: {} } },
         i18n: { t: k => k, bind() {}, events: { on() {} } },
-        vehicles: { current: su7 },
+        vehicles: { current: su7Ultra },
         ticker: { delta: 1 / 60 }, reveal: { step: 1 },
         visualVehicle: { parts: { chassis }, wheels: { steering: 0 } },
         physicalVehicle: {
@@ -41,18 +41,10 @@ function fixture(t)
         physics: { world: { castRay: () => null } }
     }
     const driving = new DrivingView(game)
+    if(!liveInstruments) driving.updateUltraCockpit = () => {}
     t.after(() => clearTimeout(driving.timeout))
     return { game, view, driving, chassis, prefs, update: () => driving.update(view, true) }
 }
-
-test('Cockpit asset contains a separate steering wheel and compressed interior', () =>
-{
-    const data = readFileSync(new URL('../static/vehicle/su7-cockpit.glb', import.meta.url))
-    const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)))
-    assert.equal(gltf.scenes.length, 1)
-    assert.ok(gltf.nodes.find(n => n.name === 'steeringWheel').translation)
-    assert.ok(gltf.extensionsRequired.includes('KHR_draco_mesh_compression'))
-})
 
 test('Chase looks along the car, retracts behind an obstacle and restores overhead projection', t =>
 {
@@ -73,51 +65,6 @@ test('Chase looks along the car, retracts behind an obstacle and restores overhe
     assert.ok(view.speedLines.mesh.visible)
 })
 
-test('Driver view suspends for cinematics and shows the correct vehicle after switching', t =>
-{
-    const { driving, game, view, chassis, update } = fixture(t)
-    const cockpit = Object.assign(Object.create(Cockpit.prototype), { root: new Group(), inset: {}, update() {} })
-    driving.cockpit = cockpit
-    driving.set('driver')
-    update()
-    assert.ok(cockpit.root.visible && !chassis.visible)
-    view.cinematic.active = true
-    update()
-    assert.ok(!cockpit.root.visible && chassis.visible)
-    view.cinematic.active = false
-    game.vehicles.current = classic
-    update()
-    assert.ok(!cockpit.root.visible && !chassis.visible)
-    driving.set('overhead')
-    update()
-    assert.ok(chassis.visible)
-})
-
-test('Only the SU7 driver requests a cockpit, once, and failure permits retry', async t =>
-{
-    const { driving, game, update, chassis } = fixture(t)
-    t.mock.method(console, 'warn', () => {})
-    let requests = 0
-    game.resourcesLoader = { cache: new Map(), load: async () => { requests++; throw Error('offline') } }
-    driving.set('chase')
-    update()
-    assert.equal(requests, 0)
-    driving.set('driver')
-    update()
-    update()
-    assert.equal(requests, 1)
-    await Promise.resolve()
-    update()
-    assert.equal(driving.mode, 'chase')
-    assert.ok(chassis.visible)
-    driving.set('driver')
-    update()
-    assert.equal(requests, 2)
-    driving.set('overhead')
-    await Promise.resolve()
-    assert.equal(driving.mode, 'overhead')
-})
-
 test('Braking from speed and rolling backwards without reverse input do not select R', () =>
 {
     assert.equal(reverseEngaged(false, -1, 8), false)
@@ -127,39 +74,6 @@ test('Braking from speed and rolling backwards without reverse input do not sele
     assert.equal(reverseEngaged(true, 0, -0.1), false)
     assert.equal(reverseEngaged(true, 1, -2), true)
     assert.equal(reverseEngaged(true, 1, -0.1), false)
-})
-
-test('Reverse keeps the forward cockpit and map visible and clears R on exit', t =>
-{
-    const { game, driving, update, view, chassis, prefs } = fixture(t)
-    game.ticker.elapsed = 1
-    game.player = { accelerating: 0 }
-    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), { root: Object.assign(new Group(), { visible: false }), inset: { hidden: true }, update() {} })
-    driving.set('driver')
-    update()
-    const position = view.camera.position.clone()
-    const rotation = view.camera.quaternion.clone()
-    game.player.accelerating = -1
-    update()
-    assert.ok(driving.reversing)
-    assert.equal(driving.cockpit.inset.hidden, false)
-    assert.ok(driving.cockpit.root.visible && !chassis.visible)
-    assert.deepEqual(view.camera.position, position)
-    assert.ok(view.camera.quaternion.equals(rotation))
-    assert.equal(view.camera.fov, 64)
-    assert.equal(prefs.get('cheng-world.view'), 'driver')
-    game.player.accelerating = 1
-    game.physicalVehicle.forwardSpeed = 1
-    update()
-    assert.ok(!driving.reversing)
-    game.physicalVehicle.forwardSpeed = 0
-    game.player.accelerating = -1
-    update()
-    driving.set('overhead')
-    update()
-    assert.ok(!driving.reversing)
-    assert.equal(view.camera.fov, 25)
-    assert.ok(chassis.visible)
 })
 
 test('Longitudinal camera motion is bounded, resettable, and respects reduced motion', t =>
@@ -208,40 +122,6 @@ test('Dashboard uses world coordinates, throttles draws, and refreshes stationar
     assert.equal(draws[2][1], -1090)
 })
 
-test('slow startup uses chase without overwriting driver preference or snapping back', async t =>
-{
-    const { driving, game, prefs, chassis, update } = fixture(t)
-    driving.set('driver')
-    let requests = 0
-    game.resourcesLoader = { load() { requests++; return new Promise(() => {}) } }
-    const pending = driving.loadCabin(true)
-    assert.equal(driving.loadCabin(true), pending)
-    await driving.prepareStart(1)
-    assert.equal(requests, 1)
-    assert.equal(driving.mode, 'chase')
-    assert.equal(prefs.get('cheng-world.view'), 'driver')
-    driving.cockpit = { root: { visible: false } }
-    update()
-    assert.ok(chassis.visible)
-    assert.equal(driving.mode, 'chase')
-})
-
-test('saved SU7 driver warms before start, other views skip warmup', async t =>
-{
-    const { driving, game } = fixture(t)
-    game.resourcesLoader = {}
-    driving.cockpit = {}
-    const warm = t.mock.method(driving, 'warmCabin', () => {})
-    await driving.prepareStart()
-    assert.equal(warm.mock.callCount(), 0)
-    driving.set('driver')
-    await driving.prepareStart()
-    assert.equal(warm.mock.callCount(), 1)
-    game.vehicles.current = classic
-    await driving.prepareStart()
-    assert.equal(warm.mock.callCount(), 1)
-})
-
 test('SU7 entry orbits from the actual camera to the seat without jumping through the glass', t =>
 {
     const { driving, game, view, update, chassis } = fixture(t)
@@ -253,16 +133,12 @@ test('SU7 entry orbits from the actual camera to the seat without jumping throug
     camera.lookAt(game.physicalVehicle.renderPose.position)
     const start = camera.position.clone()
     const direction = camera.quaternion.clone()
-    const root = new Group()
-    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
-        root, inset: {}, update() {}, rearViewMirror: { render() {} }
-    })
     driving.set('driver')
     driving.beginEntry()
     update()
     assert.ok(camera.position.distanceTo(start) < 1e-6)
     assert.ok(camera.quaternion.angleTo(direction) < 1e-6)
-    assert.ok(chassis.visible && !root.visible)
+    assert.ok(chassis.visible)
     let last = Infinity
     let crossed = false
     for(time = 10; time < 1550; time += 10)
@@ -276,7 +152,7 @@ test('SU7 entry orbits from the actual camera to the seat without jumping throug
         assert.ok(Math.abs(camera.fov - fov) < 1)
         if(crossed)
         {
-            assert.ok(root.visible && !chassis.visible)
+            assert.ok(chassis.visible)
             assert.ok(camera.position.distanceTo(previous) < 0.2)
         }
         if(entry.radius < 1.85) crossed = entry.inside = true
@@ -293,7 +169,6 @@ test('entry cancellation removes the glass overlay and respects reduced motion',
 {
     const { driving, game, view, update, chassis } = fixture(t)
     game.view = view
-    driving.cockpit = { root: { visible: false } }
     driving.set('driver')
     driving.beginEntry()
     let removed = false
@@ -367,17 +242,13 @@ test('chase orbit ignores passing props, retains follow collision and cancels on
     assert.equal(driving.entry, null)
 })
 
-test('a stalled frame cannot skip the windshield transition or trigger extra mirror renders', t =>
+test('a stalled frame cannot skip the windshield transition', t =>
 {
     const { driving, game, view, update } = fixture(t)
     game.view = view
     game.ticker.elapsed = 10
     view.camera.position.set(13, 15, 13)
     view.camera.lookAt(game.physicalVehicle.renderPose.position)
-    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
-        root: new Group(), inset: {}, update() {},
-        rearViewMirror: { render() { assert.fail('unexpected extra render') } }
-    })
     driving.set('driver')
     driving.beginEntry()
     for(let i = 0; i < 20; i++)
@@ -391,16 +262,6 @@ test('a stalled frame cannot skip the windshield transition or trigger extra mir
 test('Driver view follows full chassis pitch, roll and upside-down flips while chase stays level', t =>
 {
     const { driving, game, view, update } = fixture(t)
-    const root = new Group()
-    const cockpit = Object.assign(Object.create(Cockpit.prototype), {
-        root, inset: {},
-        update(_game, camera, heading, _s, _v, _i, _r, orientation)
-        {
-            root.position.copy(camera.position)
-            root.quaternion.copy(orientation)
-        }
-    })
-    driving.cockpit = cockpit
     driving.set('driver')
 
     const setAttitude = q =>
@@ -414,14 +275,13 @@ test('Driver view follows full chassis pitch, roll and upside-down flips while c
     update()
     const uphillDir = view.camera.getWorldDirection(new Vector3())
     assert.ok(uphillDir.x > 0.8 && uphillDir.y > 0.35)
-    assert.ok(root.quaternion.angleTo(driving.orientation) < 1e-6)
 
     // Roll right by 45 degrees (around car local +X).
     setAttitude(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 4))
     update()
     const rolledUp = new Vector3(0, 1, 0).applyQuaternion(view.camera.quaternion)
     assert.ok(rolledUp.y > 0.65 && rolledUp.z > 0.65)
-    assert.ok(view.camera.position.y > 1) // left-hand seat (-0.26) lifts above center when rolling right
+    assert.ok(view.camera.position.y > 1.03) // left-hand seat lifts while rolling right
 
     // Flip completely upside down (180 degrees around car local +X).
     setAttitude(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI))
@@ -430,9 +290,8 @@ test('Driver view follows full chassis pitch, roll and upside-down flips while c
     const invertedDir = view.camera.getWorldDirection(new Vector3())
     assert.ok(invertedUp.y < -0.95)
     assert.ok(invertedDir.x > 0.95)
-    assert.ok(Math.abs(view.camera.position.y - 1.18) < 1e-5)
+    assert.ok(Math.abs(view.camera.position.y - 1.19) < 1e-5)
     assert.ok(Math.abs(view.camera.position.z - 0.26) < 1e-5)
-    assert.ok(root.quaternion.angleTo(driving.orientation) < 1e-6)
 
     // Pointing straight up preserves horizontal yaw instead of snapping to zero.
     const previousYaw = driving.yaw
@@ -462,9 +321,6 @@ test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
     camera.position.set(12, 14, 12)
     camera.lookAt(game.physicalVehicle.renderPose.position)
     const startQuat = camera.quaternion.clone()
-    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), {
-        root: new Group(), inset: {}, update() {}, rearViewMirror: { render() {} }
-    })
     driving.set('driver')
     driving.beginEntry()
     update()
@@ -477,4 +333,77 @@ test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
     assert.ok(camera.quaternion.angleTo(settled) < 1e-6)
     assert.ok(camera.position.distanceTo(settledPos) < 1e-6)
     assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).z > 0.5)
+})
+
+test('Ultra’s live instruments and windshield survive the real vehicle template clone', t =>
+{
+    const previousImage = globalThis.Image
+    const previousDocument = globalThis.document
+    t.after(() => { globalThis.Image = previousImage; globalThis.document = previousDocument })
+    const paint = []
+    globalThis.Image = class { complete = true; naturalWidth = 512 }
+    globalThis.document = {
+        createElement: () => ({ getContext: () => new Proxy({}, {
+            get: (target, key) => target[key] ?? ((...args) => paint.push([key, ...args]))
+        }) })
+    }
+
+    const { game, view, driving, update } = fixture(t, true)
+    const source = new Group()
+    for(let i = 1; i <= 4; i++)
+    {
+        const rim = new Mesh(new BoxGeometry(.003, .007, .007))
+        rim.name = `Rim_${i}`
+        rim.position.set(i % 2 ? .0083 : -.0083, .0035, i <= 2 ? .0154 : -.0146)
+        source.add(rim)
+    }
+    const glass = new Mesh()
+    glass.name = 'carGlass_front_1_su7Pro_Windows_0'
+    const steeringWheel = new Mesh()
+    steeringWheel.name = 'carInternal_SteeringWheel_SW_Texture_0'
+    const sideGlass = new Mesh()
+    sideGlass.name = 'carGlass_front_2_Side_2_Car glass_Windows_0'
+    source.add(glass, steeringWheel, sideGlass)
+    const template = rigSu7Ultra(source, su7Ultra.fit)
+    template.getObjectByName(ultraCabinParts.steeringWheel).userData.droppedByClone = true
+    const chassis = template.clone().getObjectByName('chassis')
+    const pane = chassis.getObjectByName(ultraCabinParts.windshield)
+    const sidePane = chassis.getObjectByName(ultraCabinParts.driverWindow)
+    const wheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
+    assert.equal(wheel.userData.droppedByClone, undefined)
+    game.vehicles.current = su7Ultra
+    game.visualVehicle.parts.chassis = chassis
+    game.visualVehicle.bodyOffset = () => 0.08
+    game.visualVehicle.wheels.steering = .4
+    Object.assign(game.physicalVehicle, { xzSpeed: 20, position: new Vector3(5, 0, 10) })
+    game.ticker.elapsed = 1
+    game.map = { textureUrl: 'map.png', worldToMap: p => ({ x: p.x / 100, y: p.z / 100 }) }
+    game.terrain = { size: 100 }
+    game.respawns = { items: new Map() }
+    const pose = game.physicalVehicle.renderPose
+    pose.quaternion = new Quaternion().setFromEuler(new Euler(0.28, 0.12, -0.16))
+    driving.set('driver')
+    update()
+    const eye = new Vector3(...su7Ultra.inlineCabin.eye)
+    eye.y += 0.08
+    const orientation = driving.cabinOrientation(pose, 0, new Quaternion())
+    assert.ok(view.camera.position.distanceTo(eye.applyQuaternion(orientation).add(pose.position)) < 1e-8)
+    assert.ok(chassis.visible && !pane.visible && !sidePane.visible)
+    const ultra = driving.ultraCockpit
+    assert.equal(wheel.parent, ultra.pivot)
+    assert.ok(ultra.wheelAngle > 0 && ultra.cluster.mesh.visible && ultra.mapScreen.mesh.visible)
+    assert.ok(paint.some(([op, value]) => op === 'fillText' && value === '72'))
+    assert.ok(paint.some(([op]) => op === 'drawImage'))
+    driving.set('chase')
+    update()
+    assert.ok(chassis.visible && pane.visible && sidePane.visible)
+    assert.ok(!ultra.cluster.mesh.visible && !ultra.mapScreen.mesh.visible && ultra.wheelAngle === 0)
+    driving.set('driver')
+    update()
+    assert.ok(!pane.visible)
+    game.vehicles.current = undefined
+    game.visualVehicle.parts.chassis = new Group()
+    update()
+    assert.ok(pane.visible && sidePane.visible && chassis.visible)
+    assert.equal(chassis.getObjectByName('ultraCenterMap'), undefined)
 })

@@ -1,11 +1,10 @@
 import { Events } from '../Events.js'
 import * as THREE from 'three/webgpu'
-import { Cockpit } from './Cockpit.js'
-import { su7 } from '../../data/vehicles.js'
+import { UltraCockpit } from './UltraCockpit.js'
+import { ultraCabinParts } from './rigSu7Ultra.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
-const path = 'vehicle/su7-cockpit.glb?cb=1'
 const { clamp, damp } = THREE.MathUtils
 const upAxis = new THREE.Vector3(0, 1, 0)
 const carToCamera = new THREE.Quaternion().setFromAxisAngle(upAxis, -Math.PI / 2)
@@ -85,77 +84,10 @@ export class DrivingView
         if(show) this.timeout = setTimeout(() => this.status.hidden = true, 2200)
     }
 
-    loadCabin(silent = false)
+    prepareStart()
     {
-        if(this.cockpit) return Promise.resolve()
-        if(!this.loading) this.loading = this.createCabin(silent)
-        return this.loading
-    }
-
-    async createCabin(silent)
-    {
-        if(!silent) this.notify('view.loading')
-        try
-        {
-            const { cabin } = await this.game.resourcesLoader.load([[ 'cabin', path, 'gltf' ]])
-            if(this.game.resourcesLoader.disposed) return
-            this.cockpit = new Cockpit(cabin.scene, this.game)
-            this.cockpit.root.userData.preventPreRender = true
-            this.cockpit.visible = false
-            this.game.scene.add(this.cockpit.root)
-            if(!silent && this.wantsCabin()) this.notify('view.driver')
-        }
-        catch(error)
-        {
-            console.warn('Cockpit unavailable', error)
-            this.game.resourcesLoader.cache.delete(path)
-            if(this.wantsCabin() && !this.game.resourcesLoader.disposed)
-            {
-                this.set('chase', false)
-                this.notify('view.failed')
-            }
-        }
-        finally { this.loading = false }
-    }
-
-    async prepareStart(timeout = 1500)
-    {
-        if(!this.wantsCabin()) return
-        let timer
-        try
-        {
-            await Promise.race([
-                this.loadCabin(true),
-                new Promise(resolve => { timer = setTimeout(resolve, timeout) })
-            ])
-            if(!this.wantsCabin() || this.game.resourcesLoader.disposed) return
-            if(!this.cockpit)
-            {
-                this.set('chase', false)
-                return
-            }
-            this.warmCabin()
-            if(!this.reducedMotion?.matches && this.game.canvasElement)
-                this.prepareGlass()
-        }
-        catch(error)
-        {
-            console.warn('Skipping cockpit warmup', error)
-        }
-        finally { clearTimeout(timer) }
-    }
-
-    scheduleCabin()
-    {
-        if(this.game.vehicles.current !== su7 || this.cockpit || this.loading ||
-            globalThis.navigator?.connection?.saveData) return
-        const preload = () =>
-        {
-            if(!this.game.resourcesLoader.disposed && this.game.vehicles.current === su7)
-                this.loadCabin(true)
-        }
-        if(globalThis.requestIdleCallback) globalThis.requestIdleCallback(preload)
-        else setTimeout(preload, 1200)
+        if(this.wantsInlineCabin() && !this.reducedMotion?.matches && this.game.canvasElement)
+            this.prepareGlass()
     }
 
     cabinOrientation(pose, heading, target = this.orientation)
@@ -164,45 +96,10 @@ export class DrivingView
         return target.setFromAxisAngle(upAxis, heading)
     }
 
-    warmCabin()
-    {
-        const { game, cockpit } = this
-        const { renderer } = game.rendering
-        const pose = game.physicalVehicle.renderPose
-        const { forward, position } = pose
-        const yaw = Math.atan2(-forward.x, -forward.z)
-        const orientation = this.cabinOrientation(pose, yaw, new THREE.Quaternion())
-        const camera = new THREE.PerspectiveCamera(64, game.view.camera.aspect, 0.035, 200)
-        camera.position.copy(position)
-        this.lookEuler.set(-0.09, 0, 0, 'YXZ')
-        camera.quaternion.copy(orientation).multiply(this.lookQuaternion.setFromEuler(this.lookEuler))
-        cockpit.update(game, camera, yaw, 0, 0, 0, false, orientation)
-        cockpit.rearViewMirror.render(game, { cockpit, forward, yaw, orientation })
-
-        // Use a separate scene so neither the intro nor the inset canvas flashes.
-        const scene = new THREE.Scene()
-        const target = new THREE.RenderTarget(48, 32, { type: THREE.HalfFloatType })
-        const previous = renderer.getRenderTarget()
-        try
-        {
-            scene.add(cockpit.root)
-            cockpit.root.visible = true
-            renderer.setRenderTarget(target)
-            renderer.render(scene, camera)
-        }
-        finally
-        {
-            renderer.setRenderTarget(previous)
-            cockpit.root.visible = false
-            game.scene.add(cockpit.root)
-            target.dispose()
-        }
-    }
-
     beginEntry()
     {
         const chase = this.mode === 'chase'
-        if(this.reducedMotion?.matches || (!chase && (!this.wantsCabin() || !this.cockpit))) return
+        if(this.reducedMotion?.matches || (!chase && !this.wantsInlineCabin())) return
         const { camera } = this.game.view
         const { position, forward } = this.game.physicalVehicle.renderPose
         const distance = camera.position.distanceTo(position)
@@ -211,7 +108,7 @@ export class DrivingView
         const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
         const angle = rotation.y - Math.atan2(-forward.x, -forward.z)
         this.entry = {
-            chase, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
+            chase, vehicle: this.game.vehicles.current, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
             quaternion: camera.quaternion.clone(),
             turn: Math.atan2(Math.sin(angle), Math.cos(angle)),
             elapsed: 0, last: this.frameTime(), eye: new THREE.Vector3()
@@ -233,7 +130,8 @@ export class DrivingView
         entry.elapsed += clamp(now - entry.last, 0, 1000 / 30)
         entry.last = now
         const p = entry.elapsed / (entry.chase ? 1250 : 1550)
-        const valid = entry.chase ? this.mode === 'chase' : this.wantsCabin()
+        const valid = entry.chase ? this.mode === 'chase' :
+            this.wantsInlineCabin() && this.game.vehicles.current === entry.vehicle
         if(!active || !valid || p >= 1 || this.reducedMotion?.matches)
         {
             entry.layer?.remove()
@@ -299,9 +197,45 @@ export class DrivingView
         camera.translateZ(e.radius)
     }
 
-    wantsCabin()
+    wantsInlineCabin()
     {
-        return this.mode === 'driver' && this.game.vehicles.current === su7
+        return this.mode === 'driver' && Boolean(this.game.vehicles.current?.inlineCabin)
+    }
+
+    updateUltraCockpit(car, show, speed)
+    {
+        const chassis = car?.parts.chassis
+        if(this.ultraCockpit && this.ultraCockpit.chassis !== chassis)
+        {
+            this.ultraCockpit.dispose()
+            this.ultraCockpit = null
+        }
+        if(!show)
+        {
+            if(this.ultraCockpit) this.ultraCockpit.active = false
+            return
+        }
+        if(!this.ultraCockpit)
+        {
+            const steeringWheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
+            this.ultraCockpit = new UltraCockpit(chassis, steeringWheel)
+        }
+        this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
+    }
+
+    setDriverWindshield(chassis)
+    {
+        if(chassis === this.inlineChassis) return
+        for(const [ pane, visible ] of this.inlinePanes ?? [])
+            pane.visible = visible
+        this.inlineChassis = chassis
+        this.inlinePanes = []
+        chassis?.traverse(pane =>
+        {
+            if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow) return
+            this.inlinePanes.push([ pane, pane.visible ])
+            pane.visible = false
+        })
     }
 
     follow(camera, body, dt, entering, progress)
@@ -368,10 +302,7 @@ export class DrivingView
         const active = Boolean(enabled && this.mode !== 'overhead' && car && game.reveal?.step >= 1 &&
             !cinematic.active && cinematic.progress === 0)
         const progress = this.entryProgress(active)
-        const requested = active && this.mode === 'driver'
-        if(requested && this.wantsCabin() && !this.cockpit && !this.loading) this.loadCabin()
-        // Keep the exterior visible while loading or approaching the car.
-        const driver = requested && (!this.wantsCabin() || !!this.cockpit)
+        const driver = active && this.mode === 'driver'
         const interior = driver && (!this.entry || this.entry.inside)
         const body = game.physicalVehicle
         const speed = Number.isFinite(body?.forwardSpeed) ? body.forwardSpeed : 0
@@ -379,22 +310,8 @@ export class DrivingView
         const reverse = driver && reverseEngaged(sameCar && this.reversing, game.player?.accelerating ?? 0, speed)
         const changeDirection = this.reversing !== reverse
         this.reversing = reverse
-        const cabin = interior && this.wantsCabin()
-        if(car?.antenna)
-            car.antenna.head.visible = !interior
-
-        if(this.cockpit && this.cockpit.root.visible !== cabin)
-            this.cockpit.visible = cabin
-        if(this.hidden && (!interior || this.hidden !== car.parts.chassis))
-        {
-            this.hidden.visible = true
-            this.hidden = null
-        }
-        if(interior)
-        {
-            this.hidden = car.parts.chassis
-            this.hidden.visible = false
-        }
+        const inline = interior && this.wantsInlineCabin()
+        this.setDriverWindshield(inline ? car.parts.chassis : undefined)
 
         const baseFov = driver ? 64 : 56
         const fov = active ? baseFov + clamp((1.35 - camera.aspect) * 20, 0, 22) : view.defaultCamera.fov
@@ -413,7 +330,11 @@ export class DrivingView
         const entering = !this.active || this.lastMode !== this.mode
         this.lastMode = this.mode
         this.active = active
-        if(!active) return
+        if(!active)
+        {
+            this.updateUltraCockpit(car, false)
+            return
+        }
 
         view.focusPoint.isTracking = true
         const dt = game.ticker.delta
@@ -437,8 +358,12 @@ export class DrivingView
         let pitch = -0.09
         if(driver)
         {
-            const sedan = game.vehicles.current === su7
-            this.seat.set(sedan ? -0.26 : 0, sedan ? -0.18 : 0.42, 0).applyQuaternion(this.orientation)
+            const inlineCabin = game.vehicles.current?.inlineCabin
+            const eye = inlineCabin?.eye ?? [ 0, 0.42, 0 ]
+            this.seat.set(...eye)
+            if(inlineCabin) this.seat.y += car.bodyOffset?.() ?? 0
+            this.seat.applyQuaternion(this.orientation)
+            pitch = inlineCabin?.pitch ?? pitch
             camera.position.add(this.seat)
         }
         else
@@ -477,14 +402,6 @@ export class DrivingView
         {
             this.approachSeat(camera, progress)
         }
-        if(cabin && this.cockpit)
-        {
-            this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse, this.orientation)
-            if(this.entry)
-            {
-                this.cockpit.root.position.copy(this.entry.eye)
-                this.cockpit.root.translateZ(-0.032 * this.inertia)
-            }
-        }
+        this.updateUltraCockpit(car, driver && this.wantsInlineCabin(), body.xzSpeed)
     }
 }

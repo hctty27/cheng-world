@@ -4,6 +4,7 @@ import { GameEngine } from '../sources/engine/core/GameEngine.ts'
 import { tickOrder } from '../sources/engine/core/GameLoop.ts'
 import { Events } from '../sources/Game/Events.js'
 import { Map as MapPanel } from '../sources/Game/Map.js'
+import { su7Ultra } from '../sources/data/vehicles.js'
 
 test('one animation source drives the legacy ordered ticker and stops before cleanup', async () => {
     const calls = []
@@ -63,7 +64,11 @@ test('one broken cleanup does not prevent other resources from being released', 
 test('map panel remount removes old pins, input bindings, teleport callbacks and tracks active vehicle', async t => {
     const pins = new Set()
     class Element extends EventTarget {
-        style = {}
+        style = {
+            setProperty(name, value) { this[name] = value },
+            removeProperty(name) { delete this[name] }
+        }
+        ownerDocument = { baseURI: 'https://preview.example/game/' }
         dataset = {}
         classList = { add() {}, remove() {} }
         querySelector() { return this }
@@ -76,7 +81,7 @@ test('map panel remount removes old pins, input bindings, teleport callbacks and
     let opens = 0
     const game = {
         terrain: { size: 192 }, domElement: new Element(),
-        vehicles: { current: { id: 'xiaomi-su7-pro-2024' } },
+        vehicles: { current: su7Ultra },
         player: { position: { x: 10, z: -20 } },
         physicalVehicle: { yRotation: 0.5 },
         modals: {
@@ -93,17 +98,15 @@ test('map panel remount removes old pins, input bindings, teleport callbacks and
     const destinations = []
     engine.mount('player', ctx => ctx.onDispose(ctx.events.on('teleport', id => destinations.push(id))))
     for (let i = 1; i <= 2; i++) {
-        game.vehicles.current = { id: 'xiaomi-su7-pro-2024' }
+        game.vehicles.current = su7Ultra
         engine.mount('map', ctx => new MapPanel(game, ctx))
         modal.isOpen = true
         modal.events.trigger('open')
-        assert.equal(modal.element.dataset.vehicle, 'xiaomi-su7-pro-2024')
+        assert.equal(modal.element.dataset.vehicle, 'xiaomi-su7-ultra')
         assert.equal(modal.element.style.left, '55.2%')
         assert.equal(modal.element.style.top, '39.6%')
         assert.equal(modal.element.style.transform, 'rotate(-0.5rad)')
-        game.vehicles.current = { id: 'default' }
-        tickerEvents.trigger('tick')
-        assert.equal(modal.element.dataset.vehicle, 'default')
+        assert.equal(modal.element.style['--vehicle-map-icon'], 'url("https://preview.example/game/ui/map/player-su7-ultra.svg")')
         modal.events.trigger('open')
         const pin = [...pins][0]
         pin.dispatchEvent(new Event('click'))

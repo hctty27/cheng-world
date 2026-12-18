@@ -162,7 +162,7 @@ export class Game
         ]
 
         this.resources = await this.resourcesLoader.load(introResources)
-        this.vehicles = new VehicleManager(this, compressed)
+        this.vehicles = new VehicleManager(this)
         this.respawns = new Respawns(this, import.meta.env.VITE_PLAYER_SPAWN || 'landing')
         this.view = new View(this)
         this.options.connect()
@@ -180,9 +180,6 @@ export class Game
         this.objects = new Objects()
         this.explosions = new Explosions()
         this.world = new World(this)
-
-        const { driving } = this.view
-        if(driving.wantsCabin()) driving.loadCabin(true)
 
         // Load and init RAPIER
         const rapierPromise = import('@dimforge/rapier3d')
@@ -231,7 +228,7 @@ export class Game
 
         this.ticker.wait(3, async () =>
         {
-            await driving.prepareStart()
+            await this.view.driving.prepareStart()
             if(!this.resourcesLoader.disposed) this.reveal.updateStep(0)
         })
 

@@ -43,8 +43,9 @@ test('garage ignores late responses, supports retry and disconnects on disposal'
     }
     const menu = { items: new Map([['options',item]]), events: new Events() }
     const first = Promise.withResolvers()
+    let attempts = 0
     const manager = {
-        current: vehicles[0], load: vehicle => vehicle === vehicles[0] ? first.promise : Promise.reject(Error('offline'))
+        current: vehicles[0], load: () => ++attempts === 1 ? first.promise : Promise.reject(Error('offline'))
     }
     let dispose
     const ui = {}
@@ -58,7 +59,7 @@ test('garage ignores late responses, supports retry and disconnects on disposal'
     garage.preview = {async init() {},stop() {},show() {}}
     manager.load = async () => ({})
     await garage.apply()
-    assert.equal(ui.garage.action, 'garage.use')
+    assert.equal(ui.garage.action, 'garage.current')
     assert.equal(ui.garage.message, '')
     dispose()
     const revision = garage.revision
