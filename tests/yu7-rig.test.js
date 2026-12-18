@@ -6,7 +6,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three'
-import { rigYu7 } from '../sources/Game/Vehicles/rigYu7.js'
+import { rigYu7, yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
 import { yu7 } from '../sources/data/vehicles.js'
 
 test('Actual compressed YU7 supplies four wheels, real rims and a centered spinning reference', async () =>
@@ -42,6 +42,11 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
     const rig = rigYu7(root, yu7.fit)
     const wheel = rig.getObjectByName('wheelCylinder')
     const body = rig.getObjectByName('bodyPainted')
+    const drivingClone = rig.clone()
+    assert.equal(drivingClone.getObjectsByProperty('name', yu7CabinParts.windshield).length, 1)
+    assert.equal(drivingClone.getObjectsByProperty('name', yu7CabinParts.steeringWheel).length, 2)
+    assert.ok(drivingClone.getObjectsByProperty('isMesh', true).some(mesh => /carInternal_SteeringWheel_Bottom/i.test(mesh.name)))
+
     const wheels = wheel.getObjectsByProperty('isMesh',true)
     assert.ok(wheels.some(mesh => /carTyre_02/i.test(mesh.name)))
     assert.ok(wheels.some(mesh => /WheelRim_.*ACAL09/i.test(mesh.name)))

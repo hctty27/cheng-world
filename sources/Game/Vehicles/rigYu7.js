@@ -3,6 +3,12 @@ import { Box3, Group, Vector3 } from 'three'
 // The asset's bonnet is +Z, rubber tread diameter is 0.00725 and the two
 // axles sit 0.02838 units apart. Target the same 2-world-unit wheelbase as Ultra.
 export const yu7SourceScale = 2 / 0.02838
+// Stable Object3D names survive cheng-world's template cloning.
+export const yu7CabinParts = {
+    windshield: 'yu7DriverWindshield',
+    steeringWheel: 'yu7FactorySteeringWheel'
+}
+
 const tirePart = /carTyre_02/i
 const rotatingPart = /car(?:Tyre_02|Wheel(?:Logo(?:Font|Base)|AirVent|Hub|Rim)_ACAL09)/i
 
@@ -34,6 +40,15 @@ export function rigYu7(source, fit)
     raw.updateWorldMatrix(true, true)
 
     const meshes = raw.getObjectsByProperty('isMesh', true)
+    for(const mesh of meshes)
+    {
+        if(namedAncestor(mesh, /carGlass_front_1.*_Windows_0/i, raw))
+            mesh.name = yu7CabinParts.windshield
+        // The authored upper face and rim rotate together. The lower column
+        // mount is Int_DoorF geometry and deliberately remains fixed.
+        if(namedAncestor(mesh, /carInternal_SteeringWheel_Top_[24].*INT_SW/i, raw))
+            mesh.name = yu7CabinParts.steeringWheel
+    }
     const tires = meshes.filter(mesh => namedAncestor(mesh, tirePart, raw))
         .map(mesh => ({ mesh, center: new Box3().setFromObject(mesh).getCenter(new Vector3()) }))
     if(tires.length !== 4) throw new Error('Incomplete YU7 tire geometry')

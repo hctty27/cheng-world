@@ -163,7 +163,7 @@ Will do the following
 
 ## 小米 YU7 · 分支预览
 
-正式站仍默认 SU7 Ultra。YU7 在 `feat/yu7` 的 Cloudflare 预览启用，本地运行 `VITE_LOCAL_YU7=1 npm run dev` 也可在设置 → 车库试车（PowerShell 先执行 `$env:VITE_LOCAL_YU7 = "1"`）。YU7 当前提供外观和驾驶，不复用 Ultra 的第一人称座舱。
+正式站仍默认 SU7 Ultra。YU7 在 `feat/yu7` 的 Cloudflare 预览启用，本地运行 `VITE_LOCAL_YU7=1 npm run dev` 也可在设置 → 车库试车（PowerShell 先执行 `$env:VITE_LOCAL_YU7 = "1"`）。YU7 使用原模型的座舱和独立驾驶视角，支持第一人称与方向盘联动，不复用 Ultra 的座舱、车机或后视镜画面。
 
 YU7 模型署名与非商业 CC BY-NC-SA 4.0 许可见 [YU7-CREDITS.md](local-assets/YU7-CREDITS.md)；普通正式构建不含 YU7 模型。
 

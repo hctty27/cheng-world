@@ -2,6 +2,8 @@ import { Events } from '../Events.js'
 import * as THREE from 'three/webgpu'
 import { UltraCockpit } from './UltraCockpit.js'
 import { ultraCabinParts } from './rigSu7Ultra.js'
+import { yu7CabinParts } from './rigYu7.js'
+import { Yu7Steering } from './Yu7Steering.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
@@ -239,6 +241,24 @@ export class DrivingView
         this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
     }
 
+    updateYu7Steering(car, show)
+    {
+        const chassis = car?.parts.chassis
+        if(this.yu7Steering && this.yu7Steering.chassis !== chassis)
+        {
+            this.yu7Steering.dispose()
+            this.yu7Steering = null
+        }
+        if(!show)
+        {
+            this.yu7Steering?.reset()
+            return
+        }
+        this.yu7Steering ??= new Yu7Steering(chassis)
+        const { ticker } = this.game
+        this.yu7Steering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
+    }
+
     setDriverWindshield(chassis)
     {
         if(chassis === this.inlineChassis) return
@@ -248,7 +268,8 @@ export class DrivingView
         this.inlinePanes = []
         chassis?.traverse(pane =>
         {
-            if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow) return
+            if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow &&
+                pane.name !== yu7CabinParts.windshield) return
             this.inlinePanes.push([ pane, pane.visible ])
             pane.visible = false
         })
@@ -349,6 +370,7 @@ export class DrivingView
         if(!active)
         {
             this.updateUltraCockpit(car, false)
+            this.updateYu7Steering(car, false)
             return
         }
 
@@ -418,6 +440,8 @@ export class DrivingView
         {
             this.approachSeat(camera, progress)
         }
-        this.updateUltraCockpit(car, driver && this.wantsInlineCabin(), body.xzSpeed)
+        const profile = driver ? game.vehicles.current?.inlineCabin?.profile : undefined
+        this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed)
+        this.updateYu7Steering(car, profile === 'yu7')
     }
 }
