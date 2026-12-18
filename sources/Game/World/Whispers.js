@@ -4,7 +4,8 @@ import { billboarding, cameraPosition, color, Fn, instanceIndex, log, min, mix, 
 import { hash } from 'three/tsl'
 import gsap from 'gsap'
 import { Bubble } from './Bubble.js'
-import emojiRegex from 'emoji-regex'
+import { WhispersClient, cleanWhisper, whisperLimit } from '../Social/WhispersClient.js'
+import { reconcileWhisperSlots } from '../Social/whisperSlots.js'
 import { InputFlag } from '../InputFlag.js'
 
 export class Whispers
@@ -13,7 +14,18 @@ export class Whispers
     {
         this.game = Game.getInstance()
 
-        this.count = parseInt(import.meta.env.VITE_WHISPERS_COUNT)
+        this.count = Math.min(whisperLimit, Math.max(1, parseInt(import.meta.env.VITE_WHISPERS_COUNT) || whisperLimit))
+        this.ownPending = new Set()
+        this.client = this.game.engine.mount('whispers', ({ onDispose }) =>
+        {
+            const client = new WhispersClient(import.meta.env.VITE_WHISPERS_SERVER_URL, { development: import.meta.env.DEV })
+            onDispose(() =>
+            {
+                client.dispose()
+                document.documentElement.classList.remove('is-whispers-online')
+            })
+            return client
+        })
 
         this.setSounds()
         this.setFlames()
@@ -21,6 +33,7 @@ export class Whispers
         this.setBubble()
         this.setMenu()
         this.setInputs()
+        this.client.start()
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -114,154 +127,65 @@ export class Whispers
             })
         }
 
-        this.data.findById = (id) =>
+        this.client.events.on('snapshot', rows =>
         {
-            return this.data.items.find(_item => _item.id === id)
-        }
-
-        this.data.findAvailable = () =>
-        {
-            const item = this.data.items.find(_item => _item.available)
-
-            if(item)
-            {
-                item.available = false
-                return item
-            }
-            else
-            {
-                console.warn('can\'t find available item')
-                return null
-            }
-        }
-
-        this.data.insert = (input) =>
-        {
-            let item = this.data.findById(input.id)
-
-            // Update
-            if(item)
-            {
-                // Hide
-                const dummy = { value: 1 }
-                gsap.to(
-                    dummy,
-                    {
-                        value: 0,
-                        onUpdate: () =>
-                        {
-                            this.revealArray[item.index] = dummy.value
-                            this.revealBufferNeedsUpdate = true
-                        },
-                        onComplete: () =>
-                        {
-                            // Show update
-                            item.message = input.message
-                            item.countryCode = input.countrycode
-                            item.position.set(input.x, input.y, input.z)
-                            item.matrix.setPosition(item.position)
-                            item.needsUpdate = true
-
-                            // If is closest => Reset closest (to have it update naturally)
-                            if(item === this.bubble.closest)
-                                this.bubble.closest = null
-
-                            gsap.to(
-                                dummy,
-                                {
-                                    value: 1,
-                                    onUpdate: () =>
-                                    {
-                                        this.revealArray[item.index] = dummy.value
-                                        this.revealBufferNeedsUpdate = true
-                                    }
-                                }
-                            )
-                        }
-                    }
-                )
-            }
-
-            // Insert
-            else
-            {
-                item = this.data.findAvailable()
-
-                if(item)
-                {
-                    const dummy = { value: 0 }
-                    gsap.to(
-                        dummy,
-                        {
-                            value: 1,
-                            onUpdate: () =>
-                            {
-                                this.revealArray[item.index] = dummy.value
-                                this.revealBufferNeedsUpdate = true
-                            }
-                        }
-                    )
-
-                    item.id = input.id
-                    item.available = false
-                    item.message = input.message,
-                    item.countryCode = input.countrycode,
-                    item.position.set(input.x, input.y, input.z)
-                    item.matrix.setPosition(item.position)
-                    item.needsUpdate = true
-                }
-            }
-        }
-
-        this.data.delete = (input) =>
-        {
-            let item = this.data.findById(input.id)
-
-            if(item)
-            {
-                item.available = true
-
-                const dummy = { value: 1 }
-                gsap.to(
-                    dummy,
-                    {
-                        value: 0,
-                        onUpdate: () =>
-                        {
-                            this.revealArray[item.index] = dummy.value
-                            this.revealBufferNeedsUpdate = true
-                        }
-                    }
-                )
-            }
-        }
-
-        // Server message event
-        this.game.server.events.on('message', (data) =>
-        {
-            // Init and insert
-            if(data.type === 'init' || data.type === 'whispersInsert')
-            {
-                for(const whisper of data.whispers)
-                    this.data.insert(whisper)
-            }
-
-            // Delete
-            else if(data.type === 'whispersDelete')
-            {
-                for(const whisper of data.whispers)
-                {
-                    this.data.delete(whisper)
-                }
-            }
+            this.updateWhispers(rows)
+            for(const { id } of rows)
+                if(this.ownPending.delete(id)) this.confirmWhisperApproval()
         })
+    }
 
-        // Message already received
-        if(this.game.server.initData)
+    confirmWhisperApproval()
+    {
+        this.game.achievements.setProgress('whisper', 1)
+        this.sounds.ignite.play()
+    }
+
+    updateWhispers(rows)
+    {
+        const hideBubble = () =>
         {
-            for(const whisper of this.game.server.initData.whispers)
-                this.data.insert(whisper)
+            this.bubble.closest = null
+            this.bubble.instance.pending = null
+            this.bubble.instance.hide()
         }
+
+        const release = item =>
+        {
+            item.revealTween?.kill()
+            item.id = undefined
+            item.message = ''
+            item.countryCode = ''
+            item.available = true
+            this.revealArray[item.index] = 0
+            this.revealBufferNeedsUpdate = true
+            if(this.bubble.closest === item) hideBubble()
+        }
+        const assign = (item, { id, position, message, countryCode }, reveal) =>
+        {
+            item.id = id
+            item.message = message
+            item.countryCode = countryCode
+            item.available = false
+            item.position.set(...position)
+            item.matrix.setPosition(item.position)
+            item.needsUpdate = true
+            if(this.bubble.closest === item) hideBubble()
+
+            if(reveal)
+            {
+                const animation = { value: 0 }
+                item.revealTween = gsap.to(animation, {
+                    value: 1,
+                    onUpdate: () =>
+                    {
+                        this.revealArray[item.index] = animation.value
+                        this.revealBufferNeedsUpdate = true
+                    }
+                })
+            }
+        }
+        reconcileWhisperSlots(this.data.items, rows, release, assign)
     }
 
     setBubble()
@@ -284,127 +208,132 @@ export class Whispers
         this.menu.previewMessageText = this.menu.previewMessage.querySelector('.js-text')
         this.menu.previewMessageFlag = this.menu.previewMessage.querySelector('.js-flag')
 
-        const sanatize = (text = '', trim = false, limit = false, stripEmojis = false) =>
+        const submitButton = this.menu.inputGroup.querySelector('button[type="submit"]')
+        const status = this.menu.container.querySelector('.js-whispers-status')
+        let statusKey = null
+        let readProblem = false
+        const updateStatus = () =>
         {
-            let sanatized = text
-            if(trim)
-                sanatized = sanatized.trim()
-
-            if(stripEmojis)
-                sanatized = sanatized.replace(emojiRegex(), '')
-            
-            if(limit)
-                sanatized = sanatized.substring(0, this.count)
-
-            return sanatized
+            const key = statusKey ?? (readProblem ? 'whispers.readError' : null)
+            status.hidden = !key
+            status.textContent = key ? this.game.i18n.t(key) : ''
         }
-
-        const submit = () =>
-        {
-            const sanatized = sanatize(this.menu.input.value, true, true, true)
-            
-            if(sanatized.length && this.game.server.connected)
-            {
-                // Insert
-                this.game.server.send({
-                    type: 'whispersInsert',
-                    message: sanatized,
-                    countryCode: this.menu.inputFlag.country ? this.menu.inputFlag.country.code : '',
-                    x: this.game.player.position.x,
-                    y: this.game.player.position.y,
-                    z: this.game.player.position.z
-                })
-
-                // Close menu
-                this.game.menu.close()
-
-                // Achievement
-                this.game.achievements.setProgress('whisper', 1)
-
-                // Sound
-                gsap.delayedCall(0.3, () =>
-                {
-                    this.sounds.ignite.play()
-                })
-            }
-        }
-
         const updatePreview = () =>
         {
-            if(!this.menu.input.value)
-                this.menu.previewMessageText.textContent = this.game.i18n.t('whispers.preview')
+            this.menu.previewMessageText.textContent = this.menu.input.value || this.game.i18n.t('whispers.preview')
         }
-        this.game.i18n.events.on('change', updatePreview)
-        updatePreview()
-
         const updateGroup = () =>
         {
-            if(this.menu.input.value.length && this.game.server.connected)
-                this.menu.inputGroup.classList.add('is-valide')
-            else
-                this.menu.inputGroup.classList.remove('is-valide')
+            const enabled = this.client.online && !this.client.busy && Boolean(cleanWhisper(this.menu.input.value))
+            this.menu.inputGroup.classList.toggle('is-valide', enabled)
+            this.menu.inputGroup.setAttribute('aria-busy', String(this.client.busy))
+            submitButton.disabled = !enabled
+            this.menu.input.readOnly = this.client.busy
+            this.menu.previewMessageText.setAttribute('contenteditable', this.client.busy ? 'false' : 'true')
+            document.documentElement.classList.toggle('is-whispers-online', this.client.online)
+        }
+        const submit = async () =>
+        {
+            if(submitButton.disabled || this.client.busy) return
+            const message = cleanWhisper(this.menu.input.value)
+            if(!message) return
+            const { x, y, z } = this.game.player.position
+            statusKey = 'whispers.sending'
+            updateStatus()
+            const result = await this.client.submit({ message,
+                countryCode: this.menu.inputFlag.country?.code ?? '', position: [x, y, z] })
+
+            if(result.status === 'pending' || result.status === 'approved')
+            {
+                if(this.menu.input.value.trim() === message) this.menu.input.value = ''
+                updatePreview()
+                if(result.status === 'pending')
+                {
+                    this.ownPending.add(result.id)
+                    if(this.ownPending.size > whisperLimit) this.ownPending.delete(this.ownPending.values().next().value)
+                }
+                else this.confirmWhisperApproval()
+            }
+            const feedback = {
+                pending: 'whispers.pending', approved: 'whispers.approved', position: 'whispers.position',
+                offline: 'whispers.unavailable', unknown: 'whispers.unknown'
+            }
+            const rejected = {
+                already_pending: 'whispers.alreadyPending', rate_limited: 'whispers.rateLimited',
+                unavailable: 'whispers.unavailable'
+            }
+            statusKey = feedback[result.status] ?? rejected[result.code] ?? 'whispers.rejected'
+            updateStatus()
+            updateGroup()
         }
 
-        this.menu.input.addEventListener('input', () =>
+        this.game.i18n.events.on('change', () => { updatePreview(); updateStatus() })
+        updatePreview()
+        updateGroup()
+
+        const syncInput = event =>
         {
-            const sanatized = sanatize(this.menu.input.value, false, true, true)
-            this.menu.previewMessageText.textContent = sanatized.length ? sanatized : this.game.i18n.t('whispers.preview')
-
-            if(this.menu.input.textContent !== sanatized)
-                this.menu.input.value = sanatized
-
+            if(event.isComposing) return
+            const message = cleanWhisper(this.menu.input.value, false)
+            if(this.menu.input.value !== message) this.menu.input.value = message
+            if(statusKey !== 'whispers.sending') statusKey = null
+            updatePreview()
+            updateStatus()
             updateGroup()
-        })
+        }
+        this.menu.input.addEventListener('input', syncInput)
+        this.menu.input.addEventListener('compositionend', syncInput)
 
-        this.menu.previewMessageText.addEventListener('input', (event) =>
+        const syncPreview = event =>
         {
-            const sanatized = sanatize(this.menu.previewMessageText.textContent, false, true, true)
-
-            if(this.menu.previewMessageText.textContent !== sanatized)
-                this.menu.previewMessageText.textContent = sanatized
-
-            this.menu.input.value = sanatized
-
+            if(event.isComposing) return
+            const message = cleanWhisper(this.menu.previewMessageText.textContent, false)
+            if(this.menu.previewMessageText.textContent !== message) this.menu.previewMessageText.textContent = message
+            this.menu.input.value = message
+            if(statusKey !== 'whispers.sending') statusKey = null
+            updateStatus()
             updateGroup()
-        })
-
-        this.menu.previewMessageText.addEventListener('blur', () =>
-        {
-            const sanatized = sanatize(this.menu.input.value, true, true, true)
-            this.menu.previewMessageText.textContent = sanatized !== '' ? sanatized : this.game.i18n.t('whispers.preview')
-            updateGroup()
-        })
-
-        this.menu.previewMessageText.addEventListener('keydown', (event) =>
-        {
-            if(event.key === 'Enter')
-                submit()
-        })
-
-        this.menu.inputGroup.addEventListener('submit', (event) =>
+        }
+        this.menu.previewMessageText.addEventListener('paste', event =>
         {
             event.preventDefault()
+            if(this.client.busy) return
+            const addition = event.clipboardData?.getData('text/plain') ?? ''
+            this.menu.previewMessageText.textContent = cleanWhisper(this.menu.input.value + addition, false)
+            syncPreview(event)
+        })
+        this.menu.previewMessageText.addEventListener('drop', event => event.preventDefault())
+        this.menu.previewMessageText.addEventListener('input', syncPreview)
+        this.menu.previewMessageText.addEventListener('compositionend', syncPreview)
+        this.menu.previewMessageText.addEventListener('focus', () =>
+        {
+            if(!this.menu.input.value) this.menu.previewMessageText.textContent = ''
+        })
+        this.menu.previewMessageText.addEventListener('blur', updatePreview)
+        this.menu.previewMessageText.addEventListener('keydown', event =>
+        {
+            if(event.key === 'Enter' && !event.isComposing)
+            {
+                event.preventDefault()
+                submit()
+            }
+        })
 
+        this.menu.inputGroup.addEventListener('submit', event =>
+        {
+            event.preventDefault()
             submit()
         })
 
+        // Keep unsent, rejected or unconfirmed drafts if a visitor closes and reopens the menu.
         this.menu.instance.events.on('closed', () =>
         {
-            this.menu.previewMessageText.textContent = this.game.i18n.t('whispers.preview')
-            this.menu.input.value = ''
-            updateGroup()
+            updatePreview()
             this.menu.inputFlag.close()
         })
-            
-        this.game.server.events.on('connected', () =>
-        {
-            updateGroup()
-        })
-
-        this.game.server.events.on('disconnected', () =>
-        {
-            updateGroup()
-        })
+        this.client.events.on('state', updateGroup)
+        this.client.events.on('readError', () => { readProblem = true; updateStatus() })
+        this.client.events.on('snapshot', () => { readProblem = false; updateStatus() })
 
         /**
          * Flag
@@ -463,6 +392,7 @@ export class Whispers
             let i = 0
             for(const item of this.data.items)
             {
+                if(item.index !== i) item.needsUpdate = true
                 item.index = i++
                 this.revealArray[item.index] = item.oldRevealValue
             }
@@ -518,9 +448,10 @@ export class Whispers
                 this.bubble.closest = closestWhisper
             }
         }
-        else
+        else if(this.bubble.closest)
         {
             this.bubble.closest = null
+            this.bubble.instance.pending = null
             this.bubble.instance.hide()
         }
 

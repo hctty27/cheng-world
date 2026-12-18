@@ -39,3 +39,40 @@ jobs:
 
       - name: Test and build
         run: npm run build
+  backend:
+    name: Go backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: race_test
+          POSTGRES_PASSWORD: race_test_only
+          POSTGRES_DB: race_test
+        options: >-
+          --health-cmd "pg_isready -U race_test -d race_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+        ports:
+          - 5432/tcp
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Test backend with PostgreSQL
+        env:
+          TEST_DATABASE_URL: postgres://race_test:race_test_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/race_test?sslmode=disable
+        run: go test -race -count=1 ./...

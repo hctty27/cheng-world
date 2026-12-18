@@ -1,0 +1,40 @@
+# Cheng World 赛车排行榜服务
+
+独立 Go WebSocket 服务，使用 PostgreSQL。只负责赛车当天分组榜单，不同步地图、车况或存档，不接入原站的留言/通用 WebSocket。
+
+## 本地开发
+
+准备 Go 1.24+ 和专用测试数据库。没有本地测试库时单元测试仍可运行；集成测试仅使用显式提供的 `TEST_DATABASE_URL`，为自己创建临时 schema，并在退出时清理。不要填生产数据库地址。
+
+```sh
+go test ./...
+TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test ./...
+```
+
+以后部署时需要明确配置下列环境变量，不把凭据提交进仓库：
+
+| 变量 | 用途 |
+| --- | --- |
+| `DATABASE_URL` | 专属数据库或 schema 的 PostgreSQL DSN；服务不修改其他表 |
+| `RACE_TOKEN_SECRET` | 至少 32 个随机字节，采用无填充 base64url；服务重启保留，轮换会使旧匿名令牌失效 |
+| `RACE_ALLOWED_ORIGINS` | 逗号分隔的精确 http(s) Origin，例如 `http://localhost:5173`，不允许通配 |
+| `RACE_TRUSTED_PROXY_CIDRS` | 可选。仅信任明确列出的直连代理，由该代理覆盖清洗 `CF-Connecting-IP`。默认忽略代理头。 |
+| `RACE_LISTEN_ADDR` | 监听地址，默认 `127.0.0.1:8080`；容器内为 `0.0.0.0:8080` |
+
+先用授予该 schema DDL 的账号显式执行 `go run . -migrate`，再以受限应用读写账号运行 `go run .`。容器构建上下文为 `backend/`，用 `-migrate` 参数运行一次迁移；Docker 构建不需要数据库凭据。正式站点用已有的 TLS 入口对外提供 `wss://…/race`，前端构建设置 `VITE_RACE_SERVER_URL`；不配该变量时本地计时照常可用。路由 `GET /healthz` 仅用于进程探活。反向代理默认按代理地址共用连线限额。只有代理会删除用户传入的 `CF-Connecting-IP` 并写入可信值、且服务无法绕过代理直接访问时，才应把代理实际连入 IP（例如独立 loopback 的 `127.0.0.1/32`）加入 `RACE_TRUSTED_PROXY_CIDRS`。不要配置所有地址或未经隔离的共享网段。
+
+## 数据与协议
+
+- 每个「赛道 + 上海时间日期」返回当天前 10；两款车共用一张榜，每位匿名访客只保留当天跨车型最快成绩，同分按较早写入排序。日期以服务端接受提交时为准；重置锚点是上海当天 00:00 的 UTC epoch 毫秒。
+- 二进制 MessagePack。握手发送 `circuitHello {track,car,token?}`，回复 `circuitInit {track,car,token,circuitResetTime,circuitLeaderboard}`；令牌长期签名，前端只持有不可伪造的匿名 ID，无账号。请求 `circuitRead {track,car}` 更新当前车型标识，回复 `circuitUpdate`；提交成功和跨日都会更新已订阅的客户端。排行榜项为 `[tag, countryCode, durationMs]`，不显示车型。消息保留当前车型字段用于兼容前端及绑定本次计时；后端仅在内部保存最佳成绩的实际车型。
+- 计时开始发送 `circuitRunStart {requestId,track,car}`，回复 `circuitRun {requestId,track,car,nonce}`。完赛提交 `circuitInsert {requestId,track,car,nonce,tag,countryCode,duration,checkpointTimings}`。回复 `circuitAck {requestId,track,car,ok,error?}`。有效赛道为 `circuit-main`，车型为 `xiaomi-su7-ultra` 或 `xiaomi-yu7-2025`；赛道现有八道编号门，提交含回到起点后的第九个绝对累计毫秒，严格递增且末项等于总时长。
+- 同一连接内最后一次成功提交的 requestId/nonce 可重新获取 ACK，避免因 ACK 丢失造成重复写入。旧连接断开后须重新开赛；已接受成绩仍会保留。限速、一次性挑战、服务器时间上限和分段校验仅防明显误报与重放，**不是竞技级反作弊**，不证明客户端没有伪造驾驶过程。
+
+## 地图留言（可选、先审后发）
+
+- 先跑已有的 `-migrate`，再把后端 `WHISPERS_ENABLED=1` 和前端 `VITE_WHISPERS_SERVER_URL=wss://…/whispers` 配好。没开后端开关时 `/whispers` 不注册；不依赖旧的综合在线服务。生产上线前请先用测试域名验证，不要在仓库、前端或聊天里保存数据库凭据/令牌密钥。
+- 浏览器绑定单独签名匿名身份，留言长 1–30 个 Unicode 字符、不支持 HTML 和控制字符、可选国旗；提交位置须在游戏地图范围内。每身份只允许一条待审记录，并有身份、连接来源和队列上限。提交成功只表示已进入待审队列，绝不直接展示。重试保留同一请求 ID，不能用相同 ID 改写内容。
+- 复用排行榜的精确 Origin 白名单、可信代理规则、访问连接上限。仅保存偏移/地图内坐标，不保存确切现实位置。限流存的是经服务端密钥 HMAC 的来源地址，不是明文 IP；数据库只对服务和授权审阅人员开放。
+- 审核需要服务所在受控环境内的命令行与数据库权限，没有公开管理入口。先用 `go run . -whisper-admin=list` 检查待审列表，再执行 `go run . -whisper-admin=approve -whisper-id <id>` 发布，或 `go run . -whisper-admin=delete -whisper-id <id>` 拒绝/撤下并清除正文、国旗。部署容器后可通过同一容器入口传递这些参数。审批后约 3 秒内同步；地图最多展示最近批准的 30 条。
+- 授权运维任务可定期运行 `-whisper-admin=prune`，清理超过 7 天的待审、30 天的删除记录和发布超 365 天的留言。默认不自动执行删除。
+- WebSocket 二进制 MessagePack：`whispersHello {token?}` → `whispersInit {token,whispers}`；提交 `whispersInsert {requestId,position:[x,y,z],message,countryCode?}` → `whispersAck {requestId,ok,id?,status?,error?}`。初始和实时快照 `whispersSnapshot {whispers}` 都只包含已批准项 `{id,position,message,countryCode,createdAt}`；`createdAt` 是毫秒时间戳。
