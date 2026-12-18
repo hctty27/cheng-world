@@ -1,18 +1,20 @@
 import * as THREE from 'three/webgpu'
-import { color, uniform, vec4 } from 'three/tsl'
+import { attribute, color, uniform, vec4 } from 'three/tsl'
 import gsap from 'gsap'
 import { alea } from 'seedrandom'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
+import { createFirHull, createRiversideFir } from './RiversideFir.js'
+import { createRiversideGift } from './RiversideGift.js'
 
 // On the landing-side grass, a few metres off the lower wooden bridge.
 const treePosition = [42.8, 0, 48.6]
 const gifts = [
     // x, z, half-width, yaw, wrapping
-    [41.2, 46.1, .52, -.32, '#b53635'],
-    [43.4, 46.3, .39, .24, '#397f65'],
-    [44.7, 48.0, .34, -.45, '#b53635'],
-    [41.1, 49.0, .29, .37, '#397f65']
+    [41.2, 46.1, .52, -.32, '#63243e'],
+    [43.4, 46.3, .39, .24, '#22594c'],
+    [44.7, 48.0, .34, -.45, '#dcc5a0'],
+    [41.1, 49.0, .29, .37, '#22594c']
 ]
 const guideLights = [
     [34.5, 44.4],
@@ -29,9 +31,10 @@ export class RiversideChristmas
         this.scene.name = 'riversideChristmas'
         this.scene.userData.preventPreRender = true
         this.glow = uniform(0.6)
-        this.openedAt = -Infinity
+        this.snowStart = 0
+        this.snowUntil = 0
 
-        this.pine = new MeshDefaultMaterial({ colorNode: color('#386739'), side: THREE.DoubleSide })
+        this.pine = new MeshDefaultMaterial({ colorNode: attribute('needleTone', 'vec3'), side: THREE.DoubleSide })
         this.gold = new MeshDefaultMaterial({ colorNode: color('#efb75d') })
         this.base = new MeshDefaultMaterial({ colorNode: color('#553b35') })
         this.warmLight = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
@@ -57,75 +60,49 @@ export class RiversideChristmas
 
     setTree()
     {
-        const tree = this.game.resources.riversideChristmasTree.scene.clone(true)
-        const body = tree.getObjectByName('christmasTreeBody')
-        if(!body) return
-
-        // The original asset bakes the body and the ornament mesh in shared space.
-        const origin = body.position.clone()
-        for(const child of tree.children)
-            child.position.sub(origin)
-        // Restore the exact authoring offset for all parts, including the string lights.
-        // The root is raised slightly to keep the bottom branches clear of the grass.
+        const { geometry, tips } = createRiversideFir()
+        const tree = new THREE.Mesh(geometry, this.pine)
+        tree.name = 'riversideSpruce'
         tree.position.set(...treePosition)
-        tree.position.y = .15
-        tree.traverse(object =>
-        {
-            if(!object.isMesh) return
-            if(object.name === 'emissive') object.visible = false
-            else object.material = this.pine
-        })
-
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.28, .38, .5, 8), this.base)
-        trunk.position.set(treePosition[0], .24, treePosition[2])
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.24, .34, .58, 9), this.base)
+        trunk.position.set(treePosition[0], .29, treePosition[2])
         this.scene.add(trunk, tree)
-        this.decorateTree(body)
+        this.decorateTree(tips)
         this.setNightGlints()
 
-        // Only the solid trunk collides; the old path and parking area stay clear.
-        this.game.objects.add(null, {
+        this.treeObject = this.game.objects.add(null, {
             type: 'fixed',
-            position: new THREE.Vector3(treePosition[0], .48, treePosition[2]),
-            colliders: [{ shape: 'cuboid', parameters: [.32, .48, .32], category: 'object' }]
+            position: new THREE.Vector3(...treePosition),
+            colliders: [{ shape: 'hull', parameters: [createFirHull()], category: 'object' }]
         })
     }
 
-    decorateTree(body)
+    decorateTree(tips)
     {
-        body.updateWorldMatrix(true, false)
-        const ray = new THREE.Raycaster()
-        const origin = new THREE.Vector3()
-        const direction = new THREE.Vector3()
         const mark = new THREE.Object3D()
-        const decorate = (geometry, material, count, place) =>
+        const shape = new THREE.IcosahedronGeometry(1, 1)
+        const decorate = (name, material, points, size, offset) =>
         {
-            const mesh = new THREE.InstancedMesh(geometry, material, count)
-            let n = 0
-            for(let i = 0; i < count; i++)
+            const mesh = new THREE.InstancedMesh(shape, material, points.length)
+            mesh.name = name
+            points.forEach(([x, y, z], i) =>
             {
-                const [angle, height, scale] = place(i)
-                const x = Math.cos(angle)
-                const z = Math.sin(angle)
-                ray.set(origin.set(treePosition[0] + 3 * x, height, treePosition[2] + 3 * z), direction.set(-x, 0, -z))
-                const hit = ray.intersectObject(body, false)[0]
-                if(!hit) continue
-                mark.position.copy(hit.point).addScaledVector(direction, -scale * .62)
-                mark.scale.setScalar(scale)
+                mark.position.set(treePosition[0] + x, y + offset, treePosition[2] + z)
+                mark.scale.setScalar(size * (i % 5 === 0 ? 1.17 : 1))
                 mark.updateMatrix()
-                mesh.setMatrixAt(n++, mark.matrix)
-            }
-            mesh.count = n
+                mesh.setMatrixAt(i, mark.matrix)
+            })
             this.scene.add(mesh)
         }
 
-        const sphere = new THREE.IcosahedronGeometry(1, 1)
-        decorate(sphere, this.warmLight, 90, i =>
-            [i * .39, .62 + i * .047, i % 4 === 0 ? .059 : .041])
-        const ruby = new MeshDefaultMaterial({ colorNode: color('#b62d48') })
-        decorate(sphere, ruby, 21, i =>
-            [i * 2.39996, .72 + (i % 7) * .494 + .075 * Math.floor(i / 7), .103])
-        decorate(sphere, this.gold, 12, i =>
-            [i * 2.63 + .52, .84 + (i % 6) * .57 + .07 * Math.floor(i / 6), .078])
+        // Different hues and suspended pieces, not a row of flat yellow spots.
+        const bulbs = tips.filter((_, i) => i % 7 !== 2)
+        decorate('treeWarmString', this.warmLight, bulbs, .038, .015)
+        const baubles = tips.filter(([x, y, z], i) => y < 4.52 && i % 5 === 1)
+        const ruby = new MeshDefaultMaterial({ colorNode: color('#b32a51') })
+        decorate('treeRubyBaubles', ruby, baubles, .105, -.075)
+        const champagne = baubles.filter((_, i) => i % 2 === 0).map(([x,y,z]) => [x * .65 - z * .70, y + .09, z * .65 + x * .70])
+        decorate('treeChampagneBaubles', this.gold, champagne, .088, -.055)
 
         const outline = new THREE.Shape()
         for(let i = 0; i < 10; i++)
@@ -142,7 +119,7 @@ export class RiversideChristmas
             depth: .10, bevelThickness: .035, bevelSize: .035, bevelSegments: 1
         })
         const star = new THREE.Mesh(geometry, this.warmLight)
-        star.position.set(treePosition[0], 5.56, treePosition[2])
+        star.position.set(treePosition[0], 5.76, treePosition[2])
         star.rotation.y = Math.PI / 3
         this.scene.add(star)
     }
@@ -187,26 +164,29 @@ export class RiversideChristmas
             if(!wrapping.has(tint))
                 wrapping.set(tint, new MeshDefaultMaterial({ colorNode: color(tint) }))
 
-            const gift = this.game.resources.riversideChristmasGift.scene.clone(true)
+            const lining = wrapping.get('#ivory') ?? new MeshDefaultMaterial({ colorNode: color('#e8ca99') })
+            wrapping.set('#ivory', lining)
+            const { group: gift, hinge } = createRiversideGift(wrapping.get(tint), this.gold, lining, index === 0)
             gift.scale.setScalar(width)
             gift.position.set(x, width * .96 + .035, z)
             gift.rotation.y = yaw
-            gift.traverse(object =>
-            {
-                if(object.isMesh)
-                    object.material = object.name === 'giftRibbon' ? this.gold : wrapping.get(tint)
-            })
-            // The first gift is the stationary interaction marker. The other three
-            // are light, sleeping props, using the same sync and reset as the map's objects.
+            const extent = width * .975
+            const visual = { model: gift, parent: this.scene, updateMaterials: false, castShadow: false, receiveShadow: false }
+            // The same stationary box is both the world collider and the visual interaction.
             if(index === 0)
             {
-                this.scene.add(gift)
+                this.giftHinge = hinge
+                this.mainGiftObject = this.game.objects.add(visual, {
+                    type: 'fixed',
+                    position: gift.position.clone(),
+                    rotation: gift.quaternion.clone(),
+                    colliders: [{ shape: 'cuboid', parameters: [extent, extent, extent], category: 'object' }]
+                })
             }
             else
             {
-                const extent = width * .957
                 const object = this.game.objects.add(
-                    { model: gift, parent: this.scene, updateMaterials: false, castShadow: false, receiveShadow: false },
+                    visual,
                     {
                         type: 'dynamic',
                         position: gift.position.clone(),
@@ -269,33 +249,43 @@ export class RiversideChristmas
         this.snow.frustumCulled = false
         this.snow.userData.preventPreRender = true
         this.scene.add(this.snow)
-    }
-
-    playSnow()
-    {
-        const clock = { value: 0 }
         const flake = new THREE.Object3D()
-        const paint = () =>
+        this.game.ticker.events.on('tick', () =>
         {
+            if(!this.snow.visible) return
+            const now = performance.now()
+            if(now >= this.snowUntil)
+            {
+                this.snow.visible = false
+                return
+            }
+            const age = (now - this.snowStart) / 1000
+            const envelope = Math.min(1, age * 4, (this.snowUntil - now) / 520)
             for(let i = 0; i < this.flakes.length; i++)
             {
                 const seed = this.flakes[i]
-                const t = clock.value - seed.delay
+                const cycle = 2.1 + seed.delay
+                const t = (age + seed.delay * 4) % cycle
                 const y = seed.y - t * seed.fall
-                const fade = THREE.MathUtils.smoothstep(t, 0, .3) *
-                    (1 - THREE.MathUtils.smoothstep(clock.value, 2.15, 3)) *
+                const fade = THREE.MathUtils.smoothstep(t, 0, .28) *
+                    (1 - THREE.MathUtils.smoothstep(t, cycle - .38, cycle)) *
                     THREE.MathUtils.smoothstep(y, .18, .65)
                 flake.position.set(seed.x + .3 * t + .28 * Math.sin(t * 1.9 + seed.phase), y, seed.z + .26 * Math.cos(t + seed.phase))
                 flake.rotation.set(t, seed.phase, t * .65)
-                flake.scale.setScalar(seed.size * fade)
+                flake.scale.setScalar(seed.size * fade * envelope)
                 flake.updateMatrix()
                 this.snow.setMatrixAt(i, flake.matrix)
             }
             this.snow.instanceMatrix.needsUpdate = true
-        }
-        paint()
+        }, 10)
+    }
+
+    playSnow()
+    {
+        const now = performance.now()
+        if(!this.snow.visible) this.snowStart = now
+        this.snowUntil = now + 3000
         this.snow.visible = true
-        gsap.to(clock, { value: 3, duration: 3, ease: 'none', onUpdate: paint, onComplete: () => { this.snow.visible = false } })
     }
 
     updateGlow()
@@ -306,7 +296,7 @@ export class RiversideChristmas
     setGiftInteraction()
     {
         const { inputs, interactivePoints, i18n } = this.game
-        const p = new THREE.Vector3(41.2, 1.15, 46.1)
+        const p = new THREE.Vector3(41.2, 1.20, 45.22)
         this.point = interactivePoints.create(
             p,
             () => i18n.t('christmas.openGift'),
@@ -325,18 +315,15 @@ export class RiversideChristmas
         if(!inputs.filters.has('wandering')) return
         if(Math.hypot(player.position.x - position.x, player.position.z - position.z) >= 2.5) return
         if(Math.abs(physicalVehicle.xzSpeed) > 1.35) return
-        const now = performance.now()
-        if(now - this.openedAt < 8500) return
-        this.openedAt = now
+        const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        if(!reduce) this.playSnow()
 
-        if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-            this.playSnow()
-
-        const scale = this.gifts[0].scale
-        const width = gifts[0][2]
-        gsap.timeline({ defaults: { overwrite: 'auto' } })
-            .to(this.glow, { value: this.night ? 3.5 : 2.0, duration: .35, ease: 'sine.out' }, 0)
-            .to(scale, { x: width * 1.1, y: width * 1.1, z: width * 1.1, duration: .3, yoyo: true, repeat: 1 }, 0)
-            .call(() => this.updateGlow(), [], .75)
+        // An additional tap extends the single effect and the current lid action.
+        this.giftTimeline?.kill()
+        this.giftTimeline = gsap.timeline({ defaults: { overwrite: 'auto' } })
+            .to(this.giftHinge.rotation, { x: -1.2, duration: reduce ? .08 : .26, ease: 'power2.out' }, 0)
+            .to(this.glow, { value: this.night ? 3.15 : 1.65, duration: .32, ease: 'sine.out' }, 0)
+            .to(this.giftHinge.rotation, { x: 0, duration: reduce ? .08 : .46, ease: 'power2.inOut' }, .85)
+            .call(() => this.updateGlow(), [], .90)
     }
 }

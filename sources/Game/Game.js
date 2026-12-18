@@ -126,8 +126,6 @@ export class Game
         ]
 
         const worldResources = [
-            [ 'riversideChristmasTree',               `christmas/christmasTreeVisual${compressedModelSuffix}.glb${cb}`,                                  'gltf' ],
-            [ 'riversideChristmasGift',               `christmas/christmasGiftVisual${compressedModelSuffix}.glb${cb}`,                                  'gltf' ],
             [ 'foliageTexture',                        `foliage/foliageSDF.${compressedTextureExtension}${cb}`,                              compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; } ],
             [ 'bushesReferences',                      `bushes/bushesReferences${compressedModelSuffix}.glb${cb}`,                           'gltf' ],
             [ 'playgroundVisual',                      `playground/playgroundVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
