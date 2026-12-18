@@ -1,8 +1,15 @@
+export function raceTimingIssue(timings)
+{
+    if(!Array.isArray(timings) || timings.length !== 9) return 'checkpoint-count'
+    if(!timings.every((value, i) => Number.isSafeInteger(value) && value >= 0 && (!i || value > timings[i - 1])))
+        return 'checkpoint-order'
+    if(timings.at(-1) < 3500 || timings.at(-1) > 600000) return 'duration-range'
+    return null
+}
+
 export function validRaceTimings(timings)
 {
-    return Array.isArray(timings) && timings.length === 9 &&
-        timings.every((value, i) => Number.isSafeInteger(value) && value >= 0 && (!i || value > timings[i - 1])) &&
-        timings.at(-1) >= 3500 && timings.at(-1) <= 600000
+    return raceTimingIssue(timings) === null
 }
 
 // A local finish is always viewable. Only the separate submit control depends
@@ -11,10 +18,16 @@ export function raceResultPresentation(result, { connected, verified, scores, ma
 {
     if(!result) return { form: false, status: null }
     if(result.submission === 'saved') return { form: false, status: 'circuit.saved' }
-    if(!connected || !verified || !validRaceTimings(result.timings))
+    const problem = raceTimingIssue(result.timings)
+    if(problem) return { form: false, status: 'circuit.finishTiming', reason: problem }
+    if(!connected || !verified)
     {
-        if(result.submission === 'unknown') return { form: false, status: 'circuit.finishUnconfirmed' }
-        return { form: false, status: connected ? 'circuit.finishUnverified' : 'circuit.finishOffline' }
+        const reason = !connected ? 'offline' : result.run?.nonce ? 'proof-lost' :
+            result.run?.sent ? 'proof-not-received' : 'proof-not-requested'
+        const status = result.submission === 'unknown' ? 'circuit.finishUnconfirmed' :
+            reason === 'offline' ? 'circuit.finishOffline' :
+            reason === 'proof-lost' ? 'circuit.finishProofLost' : 'circuit.finishUnverified'
+        return { form: false, status, reason }
     }
 
     if(result.submission === 'saving') return { form: true, status: 'circuit.saving' }

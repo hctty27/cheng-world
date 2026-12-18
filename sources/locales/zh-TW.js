@@ -124,6 +124,8 @@ export default {
     "circuit.lastResult": "查看上次成績",
     "circuit.finishOffline": "這是本次本機用時。排行榜未連線，無法提交這次成績。",
     "circuit.finishUnverified": "本次沒有有效的連線計時，無法上榜。請連線後重新開賽。",
+    "circuit.finishTiming": "本次分段計時未通過驗證。可查看本機用時，但無法上榜。",
+    "circuit.finishProofLost": "這次連線計時中斷或已失效。仍可查看本機用時，但無法上榜。",
     "circuit.finishUnconfirmed": "未能確認是否儲存，本次已無法重試。重新比賽前可先查看排行榜。",
     "circuit.submit": "提交",
     "circuit.saving": "正在儲存成績…",
