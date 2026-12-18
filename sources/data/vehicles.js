@@ -15,9 +15,4 @@ export const su7Ultra = {
         ]
     }
 }
-// The third-party model is available in local opt-in and the dedicated review build.
-export const ultraEnabled = !import.meta.env?.SSR && (
-    import.meta.env?.VITE_SU7_ULTRA_REVIEW === '1' ||
-    (import.meta.env?.DEV && import.meta.env.VITE_LOCAL_SU7_ULTRA === '1')
-)
 export const vehicles = [ su7Ultra ]

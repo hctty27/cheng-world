@@ -153,10 +153,10 @@ Will do the following
 - https://gltf-transform.dev/cli
 - https://github.com/KhronosGroup/KTX-Software?tab=readme-ov-file
 - https://github.khronos.org/KTX-Software/ktxtools/toktx.html
-## SU7 Ultra 专用预览
+## SU7 Ultra
 
-此分支只有小米 SU7 Ultra，首次启动或使用旧车辆存档时都默认选它。车库仍可查看车型；按 C 可进入第一人称。车辆文件无法载入时，页面提供重试入口。
+本站只保留小米 SU7 Ultra；旧车辆存档会直接启动 Ultra。车库可查看车型，按 C 切换驾驶视角。车辆文件无法载入时，页面提供重试入口。
 
-本地预览：运行 `VITE_LOCAL_SU7_ULTRA=1 npm run dev -- --host 127.0.0.1`（PowerShell：先运行 `$env:VITE_LOCAL_SU7_ULTRA = "1"`）。
+本地开发：运行 `npm run dev`。验证和构建：运行 `npm run build`，构建产物包含 Ultra 模型和署名。
 
-模型及署名见 [模型许可与署名](local-assets/SU7-ULTRA-CREDITS.md)。Cloudflare 只允许 `feat/su7-ultra` 专用预览构建包含第三方模型，其他 Cloudflare 部署直接拒绝，普通 npm 构建不提供可玩的车辆也不包含模型。
+本个人站点以非商业用途展示此模型。模型作者和许可见 [SU7 Ultra 模型署名与许可](local-assets/SU7-ULTRA-CREDITS.md)，模型不适用仓库代码许可证。
