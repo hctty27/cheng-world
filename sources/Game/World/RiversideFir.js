@@ -71,10 +71,10 @@ export function createRiversideFir()
     return { geometry, tips }
 }
 
-/** Match the solid lower canopy, rather than just the visible narrow trunk. */
+/** Keep the trunk and dense parts solid without stopping the car at wispy tips. */
 export function createFirHull()
 {
-    const rings = [[.02, 1.12], [.42, 1.87], [.93, 1.81], [2.4, 1.40], [3.75, .92], [5.15, .27], [5.65, .15]]
+    const rings = [[.02, .39], [.48, 1.08], [1.03, 1.26], [2.40, 1.04], [3.75, .70], [5.15, .20], [5.52, .09]]
     const points = []
     for(const [y, r] of rings)
         for(let i = 0; i < 16; i++)

@@ -16,12 +16,6 @@ const gifts = [
     [44.7, 48.0, .34, -.45, '#dcc5a0'],
     [41.1, 49.0, .29, .37, '#22594c']
 ]
-const guideLights = [
-    [34.5, 44.4],
-    [37.0, 46.8],
-    [39.6, 47.8]
-]
-
 export class RiversideChristmas
 {
     constructor(game)
@@ -44,7 +38,6 @@ export class RiversideChristmas
 
         this.setTree()
         this.setGifts()
-        this.setGuideLights()
         this.setSnow()
         this.setGiftInteraction()
         game.scene.add(this.scene)
@@ -180,7 +173,12 @@ export class RiversideChristmas
                     type: 'fixed',
                     position: gift.position.clone(),
                     rotation: gift.quaternion.clone(),
-                    colliders: [{ shape: 'cuboid', parameters: [extent, extent, extent], category: 'object' }]
+                    colliders: [{
+                        shape: 'cuboid',
+                        parameters: [width * .92, width * .94, width * .92],
+                        position: { x: 0, y: -width * .025, z: 0 },
+                        category: 'object'
+                    }]
                 })
             }
             else
@@ -206,49 +204,41 @@ export class RiversideChristmas
         })
     }
 
-    setGuideLights()
-    {
-        const base = new THREE.CylinderGeometry(.18, .23, .32, 8)
-        const glass = new THREE.CylinderGeometry(.106, .125, .155, 8)
-        for(const [x, z] of guideLights)
-        {
-            const post = new THREE.Mesh(base, this.base)
-            post.position.set(x, .16, z)
-            const lamp = new THREE.Mesh(glass, this.warmLight)
-            lamp.position.set(x, .388, z)
-            this.scene.add(post, lamp)
-        }
-    }
-
     setSnow()
     {
         const rng = alea('riverside-gift-snow')
-        this.flakes = Array.from({ length: 36 }, () =>
+        const high = this.game.quality.level === 0
+        const roofCount = high ? 24 : 17
+        this.flakes = Array.from({ length: high ? 78 : 58 }, (_, i) =>
         {
+            const roof = i < roofCount
             const angle = rng() * Math.PI * 2
-            const radius = .65 + Math.sqrt(rng()) * 3
+            const radius = .45 + Math.sqrt(rng()) * 5.6
             return {
-                x: Math.cos(angle) * radius,
-                z: Math.sin(angle) * radius,
-                y: 1.9 + 3.6 * rng(),
-                delay: rng() * .45,
-                fall: 1.0 + rng() * .45,
-                size: .024 + rng() * .035,
+                roof,
+                x: roof ? (rng() - .5) * 1.28 - .12 : Math.cos(angle) * radius,
+                z: roof ? (rng() - .5) * .77 : Math.sin(angle) * radius,
+                height: roof ? .5 + 2.8 * rng() : 2.1 + 4.5 * rng(),
+                delay: rng() * .59,
+                fall: .95 + rng() * .55,
+                size: .043 + rng() * .050,
                 phase: rng() * Math.PI * 2
             }
         })
         this.snow = new THREE.InstancedMesh(
             new THREE.OctahedronGeometry(1),
-            new THREE.MeshBasicNodeMaterial({ color: '#f7f3ff' }),
+            new THREE.MeshBasicNodeMaterial({ color: '#f7f4ff' }),
             this.flakes.length
         )
         this.snow.name = 'giftSnow'
-        this.snow.position.set(...treePosition)
         this.snow.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
         this.snow.visible = false
         this.snow.frustumCulled = false
         this.snow.userData.preventPreRender = true
         this.scene.add(this.snow)
+        this.snowCar = new THREE.Vector3()
+        this.snowForward = new THREE.Vector3(1, 0, 0)
+        this.snowCenter = new THREE.Vector3(...treePosition)
         const flake = new THREE.Object3D()
         this.game.ticker.events.on('tick', () =>
         {
@@ -260,17 +250,35 @@ export class RiversideChristmas
                 return
             }
             const age = (now - this.snowStart) / 1000
-            const envelope = Math.min(1, age * 4, (this.snowUntil - now) / 520)
+            const envelope = Math.min(1, age * 4, (this.snowUntil - now) / 580)
+            const car = this.game.physicalVehicle.renderPose.position
+            const stillParked = Math.hypot(car.x - this.snowCar.x, car.z - this.snowCar.z) < .7
             for(let i = 0; i < this.flakes.length; i++)
             {
                 const seed = this.flakes[i]
-                const cycle = 2.1 + seed.delay
-                const t = (age + seed.delay * 4) % cycle
-                const y = seed.y - t * seed.fall
-                const fade = THREE.MathUtils.smoothstep(t, 0, .28) *
-                    (1 - THREE.MathUtils.smoothstep(t, cycle - .38, cycle)) *
-                    THREE.MathUtils.smoothstep(y, .18, .65)
-                flake.position.set(seed.x + .3 * t + .28 * Math.sin(t * 1.9 + seed.phase), y, seed.z + .26 * Math.cos(t + seed.phase))
+                const flying = seed.roof ? seed.height / seed.fall : 2.8
+                const cycle = flying + .33 + seed.delay
+                const t = (age + seed.phase / (Math.PI * 2) * cycle) % cycle
+                const fadeIn = THREE.MathUtils.smoothstep(t, 0, .30)
+                const fadeOut = 1 - THREE.MathUtils.smoothstep(t, flying, cycle)
+                let fade = fadeIn * fadeOut
+                if(seed.roof)
+                {
+                    // These flakes descend toward the parked roof, not into the cabin.
+                    const y = this.snowRoofY + Math.max(0, seed.height - t * seed.fall)
+                    const d = seed.z + .12 * Math.sin(t * 1.9 + seed.phase)
+                    const forward = this.snowForward
+                    flake.position.set(this.snowCar.x + seed.x * forward.x - d * forward.z, y,
+                        this.snowCar.z + seed.x * forward.z + d * forward.x)
+                    if(!stillParked) fade = 0
+                }
+                else
+                {
+                    const y = seed.height - t * seed.fall
+                    flake.position.set(this.snowCenter.x + seed.x + .33 * t + .26 * Math.sin(t * 1.9 + seed.phase), y,
+                        this.snowCenter.z + seed.z + .26 * Math.cos(t + seed.phase))
+                    fade *= THREE.MathUtils.smoothstep(y, .18, .65)
+                }
                 flake.rotation.set(t, seed.phase, t * .65)
                 flake.scale.setScalar(seed.size * fade * envelope)
                 flake.updateMatrix()
@@ -284,7 +292,13 @@ export class RiversideChristmas
     {
         const now = performance.now()
         if(!this.snow.visible) this.snowStart = now
-        this.snowUntil = now + 3000
+        const { position, forward } = this.game.physicalVehicle.renderPose
+        this.snowCar.copy(position)
+        this.snowCenter.set((treePosition[0] + position.x) * .5, 0, (treePosition[2] + position.z) * .5)
+        this.snowForward.set(forward.x, 0, forward.z).normalize()
+        const roof = this.game.vehicles.current.fit.colliders[1]
+        this.snowRoofY = position.y + roof[1] + roof[4] + .10
+        this.snowUntil = now + 4100
         this.snow.visible = true
     }
 
