@@ -98,7 +98,7 @@ export class VisualVehicle
 
         // Chassis
         this.parts.chassis.rotation.reorder('YXZ')
-        this.game.materials.updateObject(this.parts.chassis)
+        this.game.materials.updateVehicleObject(this.parts.chassis)
         this.game.scene.add(this.parts.chassis)
 
         // Blinker left
@@ -118,7 +118,7 @@ export class VisualVehicle
             this.parts.backLights.visible = false
 
         // Wheel
-        this.game.materials.updateObject(this.parts.wheelContainer)
+        this.game.materials.updateVehicleObject(this.parts.wheelContainer)
     }
 
     setPaints()
@@ -305,7 +305,7 @@ export class VisualVehicle
         this.antenna.headAxle = this.antenna.head.children[0]
         this.antenna.headReference = this.antenna.object.getObjectByName('antennaHeadReference')
 
-        this.game.materials.updateObject(this.antenna.head)
+        this.game.materials.updateVehicleObject(this.antenna.head)
         this.game.scene.add(this.antenna.head)
     }
 
