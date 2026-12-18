@@ -109,3 +109,75 @@ test('you can switch to a loaded vehicle while its optional garage render is sti
     assert.equal(ui.garage.action, 'garage.current')
     assert.equal(ui.garage.current, vehicles[1].id)
 })
+
+test('mobile garage opens and browses only posters, deferring full model work to Apply', async () =>
+{
+    const attrs = new Map()
+    const classes = new Set()
+    const poster = {
+        hidden: true,
+        getAttribute: name => attrs.get(name),
+        setAttribute: (name, value) => attrs.set(name, value)
+    }
+    const stage = { hidden: true, classList: { add: n => classes.add(n) }, querySelector: n =>
+    {
+        assert.equal(n, '.garage-poster', 'mobile must not even look up the WebGL canvas')
+        return poster
+    } }
+    const item = {
+        isOpen: true, events: new Events(),
+        previewElement: { querySelector: () => stage },
+        tabs: { element: new EventTarget(), items: { current: { name: 'garage' } } }
+    }
+    const menu = { items: new Map([['options', item]]), events: new Events() }
+    const first = Promise.withResolvers()
+    const calls = []
+    const manager = {
+        current: vehicles[0],
+        load: () => assert.fail('mobile browsing must not call the GLB loader'),
+        async select(vehicle)
+        {
+            calls.push(vehicle)
+            if(calls.length === 1) await first.promise
+            this.current = vehicle
+            return true
+        }
+    }
+    const ui = {}
+    const garage = new VehicleSelector({ menu, vehicles: manager, quality: { mobile: true, level: 0 },
+        i18n: { t: key => key } }, ui, () => {})
+
+    menu.events.trigger('open')
+    assert.equal(stage.hidden, false)
+    assert.equal(classes.has('uses-static-preview'), true)
+    assert.equal(poster.hidden, false)
+    assert.equal(attrs.get('src'), './vehicle/posters/su7-ultra.webp')
+    assert.equal(ui.garage.action, 'garage.current')
+
+    await garage.browse(1)
+    assert.equal(attrs.get('src'), './vehicle/posters/yu7.webp')
+    assert.equal(ui.garage.action, 'garage.use')
+    assert.equal(manager.current, vehicles[0])
+    assert.equal(calls.length, 0)
+    assert.equal(garage.preview, undefined)
+
+    const applying = garage.apply()
+    assert.equal(ui.garage.action, 'garage.switching')
+    await garage.browse(0)
+    await garage.apply()
+    assert.deepEqual(calls, [vehicles[1]])
+    assert.equal(ui.garage.index, 1)
+    assert.equal(manager.current, vehicles[0])
+
+    first.reject(new Error('unavailable'))
+    await applying
+    assert.equal(manager.current, vehicles[0])
+    assert.equal(ui.garage.current, vehicles[0].id)
+    assert.equal(ui.garage.action, 'garage.retry')
+
+    await garage.apply()
+    assert.deepEqual(calls, [vehicles[1], vehicles[1]])
+    assert.equal(ui.garage.current, vehicles[1].id)
+    assert.equal(ui.garage.action, 'garage.current')
+    assert.equal(garage.preview, undefined)
+})

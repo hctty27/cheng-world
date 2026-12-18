@@ -11,6 +11,7 @@ export const su7Ultra = {
     id: 'xiaomi-su7-ultra', name: 'garage.su7Ultra', detail: 'garage.ultraDetail',
     electric: true, fixedPaint: true, separateReverseLights: true,
     mapIcon: 'ui/map/player-su7-ultra.svg',
+    garagePoster: 'vehicle/posters/su7-ultra.webp',
     credit: modelCredit('2025 Xiaomi SU7 Ultra', '2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e', 'SU7-ULTRA-CREDITS.md'),
     // Eye in camera-local coordinates: left-hand seat, behind the actual steering wheel.
     inlineCabin: { profile: 'ultra', eye: [ -0.26, -0.19, 0.08 ], pitch: -0.10 },
@@ -29,6 +30,7 @@ export const yu7 = {
     id: 'xiaomi-yu7-2025', name: 'garage.yu7', detail: 'garage.yu7Detail',
     electric: true, fixedPaint: true, separateReverseLights: true,
     mapIcon: 'ui/map/player-yu7.svg',
+    garagePoster: 'vehicle/posters/yu7.webp',
     credit: modelCredit('2025 Xiaomi YU7', '2025-xiaomi-yu7-3b8daf98bbe54e1389e6bb107575105f', 'YU7-CREDITS.md'),
     inlineCabin: { profile: 'yu7', eye: [ -0.26, -0.16, 0.10 ], pitch: -0.10 },
     fit: {

@@ -10,7 +10,18 @@ export class VehicleSelector
         this.manager = game.vehicles
         const item = game.menu.items.get('options')
         this.stage = item.previewElement.querySelector('.garage-stage')
+        // Mobile uses the existing iOS/iPadOS/Android classification, plus
+        // touch-first devices not identified by their UA. Graphics quality
+        // controls the main scene and is not a safe proxy for memory limits.
+        this.staticPreview = game.quality?.mobile ||
+            globalThis.matchMedia?.('(pointer: coarse) and (hover: none)').matches === true
+        if(this.staticPreview)
+        {
+            this.stage.classList.add('uses-static-preview')
+            this.poster = this.stage.querySelector('.garage-poster')
+        }
         this.revision = 0
+        this.applying = false
 
         const sync = () =>
         {
@@ -45,9 +56,19 @@ export class VehicleSelector
 
     async browse(index)
     {
+        if(this.applying) return
         const revision = ++this.revision
         this.index = (index + vehicles.length) % vehicles.length
         const vehicle = vehicles[this.index]
+        if(this.staticPreview)
+        {
+            const src = `./${vehicle.garagePoster}`
+            if(this.poster.getAttribute('src') !== src) this.poster.setAttribute('src', src)
+            this.poster.alt = this.game.i18n.t(vehicle.name)
+            this.poster.hidden = false
+            this.update(this.manager.current === vehicle ? 'garage.current' : 'garage.use')
+            return
+        }
         this.preview?.stop()
         this.update('garage.loading')
         let template
@@ -81,24 +102,26 @@ export class VehicleSelector
 
     async apply()
     {
-        if(['garage.loading', 'garage.current', 'garage.switching'].includes(this.ui.garage.action))
+        if(this.applying || ['garage.loading', 'garage.current', 'garage.switching'].includes(this.ui.garage.action))
             return
-        if(this.ui.garage.action === 'garage.retry')
+        if(!this.staticPreview && this.ui.garage.action === 'garage.retry')
             return this.browse(this.index)
 
-        const revision = this.revision
+        const vehicle = vehicles[this.index]
+        this.applying = true
         this.update('garage.switching')
         try
         {
-            const selected = await this.manager.select(vehicles[this.index])
-            if(!selected) return
-            if(revision === this.revision) this.update('garage.current')
-            else this.ui.garage = { ...this.ui.garage, current: this.manager.current.id }
+            await this.manager.select(vehicle)
+            this.update(this.manager.current === vehicle ? 'garage.current' : 'garage.use')
         }
         catch
         {
-            if(revision === this.revision)
-                this.update('garage.retry', 'garage.error')
+            this.update('garage.retry', 'garage.error')
+        }
+        finally
+        {
+            this.applying = false
         }
     }
 }

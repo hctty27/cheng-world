@@ -106,13 +106,13 @@ const pad = (n: number) => String(n).padStart(2, '0')
     </Teleport>
     <Teleport to=".js-menu .garage-inner">
         <div v-if="vehicles.length > 1" class="garage-heading">
-            <button class="garage-prev" :aria-label="t('garage.prev')" @click="commands.browse(ui.garage.index - 1)">‹</button>
+            <button class="garage-prev" :disabled="ui.garage.action === 'garage.switching'" :aria-label="t('garage.prev')" @click="commands.browse(ui.garage.index - 1)">‹</button>
             <span class="garage-index">{{ pad(ui.garage.index + 1) }} / {{ pad(vehicles.length) }}</span>
-            <button class="garage-next" :aria-label="t('garage.next')" @click="commands.browse(ui.garage.index + 1)">›</button>
+            <button class="garage-next" :disabled="ui.garage.action === 'garage.switching'" :aria-label="t('garage.next')" @click="commands.browse(ui.garage.index + 1)">›</button>
         </div>
         <div class="garage-list">
             <button v-for="(vehicle,index) in vehicles" :key="vehicle.id" class="garage-choice"
-                :class="{ driving: ui.garage.current === vehicle.id }" :aria-pressed="index === ui.garage.index"
+                :class="{ driving: ui.garage.current === vehicle.id }" :disabled="ui.garage.action === 'garage.switching'" :aria-pressed="index === ui.garage.index"
                 @click="commands.browse(index)">
                 <span>{{ t(vehicle.name) }}</span><small>{{ t(vehicle.detail) }}</small>
             </button>
