@@ -189,6 +189,17 @@
         cursor grab
         &:active
             cursor grabbing
+    .garage-poster:not([hidden])
+        position absolute
+        inset 0
+        margin auto
+        width 94%
+        height 88%
+        object-fit contain
+        pointer-events none
+    &.uses-static-preview
+        canvas, .garage-hint
+            display none
     .garage-hint
         position absolute
         bottom 6%
