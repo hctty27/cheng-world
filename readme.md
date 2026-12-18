@@ -160,3 +160,5 @@ Will do the following
 3. 在游戏菜单的设置 → 车库选择小米 SU7 Ultra。SU7 Pro 仍是默认车。Ultra 使用自己的外观和车轮，沿用通用驾驶视角；SU7 Pro 的专属座舱不会套到 Ultra 上。
 
 本地模型随此分支分发，但不打包到生产构建。模型不适用仓库代码许可证；详情见 [模型许可与署名](local-assets/SU7-ULTRA-CREDITS.md)。来源：[2025 Xiaomi SU7 Ultra](https://sketchfab.com/3d-models/2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e)，作者 Ddiaz Design，许可 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。预览时调整模型比例、朝向和车轮绑定以适配游戏。
+
+Cloudflare Workers Builds 仅在 `feat/su7-ultra` 预览分支启用 Ultra 并随预览打包模型；`main` 和普通生产构建仍不包含 Ultra。

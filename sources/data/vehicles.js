@@ -38,7 +38,9 @@ export const su7Ultra = {
         ]
     }
 }
-// The third-party model is an explicit local opt-in; do not bundle it by default.
-export const vehicles = import.meta.env?.DEV && !import.meta.env.SSR && import.meta.env.VITE_LOCAL_SU7_ULTRA === '1'
-    ? [ su7, su7Ultra, classic ]
-    : [ su7, classic ]
+// The third-party model is available in local opt-in and the dedicated review build.
+const ultraEnabled = !import.meta.env?.SSR && (
+    import.meta.env?.VITE_SU7_ULTRA_REVIEW === '1' ||
+    (import.meta.env?.DEV && import.meta.env.VITE_LOCAL_SU7_ULTRA === '1')
+)
+export const vehicles = ultraEnabled ? [ su7, su7Ultra, classic ] : [ su7, classic ]

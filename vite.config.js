@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import vue from '@vitejs/plugin-vue'
 import { renderProfile } from './scripts/profile.js'
 import 'dotenv/config'
@@ -8,6 +8,23 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 
 const ultraModel = new URL('./local-assets/xiaomi-su7-ultra.glb', import.meta.url)
+
+// Only the dedicated Cloudflare review branch includes the non-commercial asset.
+const ultraReview = process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'feat/su7-ultra'
+const ultraReviewAssets = {
+    name: 'su7-ultra-review-assets',
+    apply: 'build',
+    generateBundle()
+    {
+        if(!ultraReview) return
+        this.emitFile({ type: 'asset', fileName: 'vehicle/xiaomi-su7-ultra.glb', source: readFileSync(ultraModel) })
+        this.emitFile({
+            type: 'asset',
+            fileName: 'vehicle/SU7-ULTRA-CREDITS.md',
+            source: readFileSync(new URL('./local-assets/SU7-ULTRA-CREDITS.md', import.meta.url))
+        })
+    }
+}
 const localUltraVehicle = {
     name: 'local-ultra-vehicle',
     apply: 'serve',
@@ -31,6 +48,7 @@ export default {
     root: 'sources/', // Sources files (typically where index.html is)
     envDir: '../',  // Directory where the env file is located
     publicDir: '../static/', // Path from "root" to static assets (files that are served as they are)
+    define: { 'import.meta.env.VITE_SU7_ULTRA_REVIEW': JSON.stringify(ultraReview ? '1' : '0') },
     base: './', // Public path (what's after the domain)
     server:
     {
@@ -48,6 +66,7 @@ export default {
     [
         { name: 'profile', transformIndexHtml: { order: 'pre', handler: renderProfile } },
         localUltraVehicle,
+        ultraReviewAssets,
         vue(),
         wasm(),
         restart({ restart: [ '../static/**', ] }), // Restart server on static file change
