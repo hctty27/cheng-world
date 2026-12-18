@@ -121,7 +121,7 @@ export default {
     "about.font": "Fonts ⇒ {0} & {1}",
     "circuit.time": "Your time {0}{1}",
     "circuit.missed": "Sorry, you didn't make it to the top 10.",
-    "christmas.openGift": "Open Christmas gift",
+    "christmas.openGift": "Open gift",
     "circuit.lastResult": "View last result",
     "circuit.finishOffline": "This run was timed locally. The leaderboard is offline; the time cannot be submitted.",
     "circuit.finishUnverified": "This run has no valid online timing. Start a new run while connected to submit a score.",

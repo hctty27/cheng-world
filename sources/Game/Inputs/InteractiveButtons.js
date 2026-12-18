@@ -31,7 +31,7 @@ export class InteractiveButtons
             item.element.addEventListener('click', () =>
             {
                 this.events.trigger('click', [ item.name ])
-                this.events.trigger(item.name)
+                this.events.trigger(item.element.dataset.action || item.name)
             })
         }
     }

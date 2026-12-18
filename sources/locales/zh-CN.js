@@ -121,7 +121,7 @@ export default {
     "about.font": "字体 ⇒ {0} 和 {1}",
     "circuit.time": "你的用时{0}{1}",
     "circuit.missed": "很遗憾，这次未能进入前十名。",
-    "christmas.openGift": "打开圣诞礼物",
+    "christmas.openGift": "打开礼物",
     "circuit.lastResult": "查看上次成绩",
     "circuit.finishOffline": "这是本次本地用时。排行榜未连接，无法提交这次成绩。",
     "circuit.finishUnverified": "本次没有有效的联机计时，不能上榜。请联网后重新开赛。",

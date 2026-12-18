@@ -10,7 +10,7 @@ import { createRiversideGift } from './RiversideGift.js'
 // Set back toward the river, with a clear gap between the fir and the interactive present.
 const treePosition = [43.3, 0, 50.15]
 const mainGiftPosition = [40.25, 49.5]
-const giftInteractionRadius = 4.8
+const giftInteractionRadius = 3.8
 const gifts = [
     // x, z, half-width, yaw, wrapping
     [...mainGiftPosition, .52, 0, '#63243e'],
@@ -313,21 +313,17 @@ export class RiversideChristmas
     setGiftInteraction()
     {
         const { inputs, interactivePoints, i18n } = this.game
-        // The label is centered between the decorations, but reachable from the path.
-        const p = new THREE.Vector3(
-            (treePosition[0] + mainGiftPosition[0]) * .5,
-            1.20,
-            (treePosition[2] + mainGiftPosition[1]) * .5
-        )
+        // Place the sign on the path side of the gap, a little closer to the present.
+        const p = new THREE.Vector3(41.35, 1.20, 48.45)
         this.point = interactivePoints.create(
             p,
             () => i18n.t('christmas.openGift'),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () => this.openGift(p),
-            () => inputs.interactiveButtons.addItems(['interact']),
-            () => inputs.interactiveButtons.removeItems(['interact']),
-            () => inputs.interactiveButtons.removeItems(['interact']),
+            () => inputs.interactiveButtons.addItems(['openGift']),
+            () => inputs.interactiveButtons.removeItems(['openGift']),
+            () => inputs.interactiveButtons.removeItems(['openGift']),
             giftInteractionRadius
         )
     }
