@@ -1,15 +1,16 @@
 import * as THREE from 'three/webgpu'
 import { CockpitMap } from './CockpitMap.js'
 import { UltraMirrors } from './UltraMirrors.js'
+import { mountUltraDisplay } from './ultraDisplayMount.js'
 
 const steeringAxis = new THREE.Vector3(-0.914, 0.406, 0).normalize()
 const wheelPivot = [ 0.2323, -0.3682, -0.2567 ]
 
 // Screen dimensions and locations are in the rig's body coordinates (+X forward).
-// The interactive planes sit 8 mm in world units ahead of the baked display faces,
+// The interactive planes sit slightly ahead of the baked display faces,
 // so the raster depth buffer cannot hide text while the steering wheel still can.
 export const ultraScreens = {
-    map: { center: [ 0.34772, -0.34805, 0.0019 ], width: 0.225, height: 0.145, tilt: -0.260 },
+    map: mountUltraDisplay({ center: [ .3569, -.3505, .0019 ], width: .2368, height: .1561, tilt: -.260, inset: .0055, clearance: .0095 }),
     speed: { center: [ 0.40329, -0.33288, -0.2567 ], width: 0.128, height: 0.028, tilt: -0.290 }
 }
 

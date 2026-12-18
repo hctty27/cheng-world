@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
+import { mountUltraDisplay } from './ultraDisplayMount.js'
 
 const up = new THREE.Vector3(0, 1, 0)
-const centerMount = [ .190, -.1384, 0 ]
+const centerMirror = mountUltraDisplay({ center: [ .1932, -.1384, 0 ], width: .1532, height: .0374, inset: .0025, clearance: .0032 })
 
 function feed(kind, glass)
 {
@@ -37,9 +38,9 @@ function cabinMirror(chassis)
         uv.setXY(i, .5 - position.getX(i) / .178, .5 - position.getY(i) / .044)
     const mount = new THREE.Group()
     mount.name = 'ultraInteriorMirror'
-    mount.position.set(...centerMount)
+    mount.position.set(...centerMirror.center)
     mount.rotation.y = -Math.PI / 2
-    mount.scale.set(.143 / .178, .031 / .044, 1)
+    mount.scale.set(centerMirror.width / .178, centerMirror.height / .044, 1)
     mount.visible = false
     chassis.add(mount)
     const glass = new THREE.Mesh(geometry)
