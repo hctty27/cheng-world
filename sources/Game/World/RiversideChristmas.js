@@ -11,8 +11,8 @@ import { createRiversideGift } from './RiversideGift.js'
 const treePosition = [42.8, 0, 48.6]
 const gifts = [
     // x, z, half-width, yaw, wrapping
-    [41.2, 46.1, .52, -.32, '#63243e'],
-    [43.4, 46.3, .39, .24, '#22594c'],
+    [43.7, 44.8, .52, -.32, '#63243e'],
+    [44.15, 46.15, .39, .24, '#22594c'],
     [44.7, 48.0, .34, -.45, '#dcc5a0'],
     [41.1, 49.0, .29, .37, '#22594c']
 ]
@@ -310,8 +310,9 @@ export class RiversideChristmas
     setGiftInteraction()
     {
         const { inputs, interactivePoints, i18n } = this.game
-        // Reach it from the bridge approach before the bumper touches the box.
-        const p = new THREE.Vector3(40.4, 1.20, 45.15)
+        // Keep the prompt centered in the open space between the tree and the gift.
+        const [giftX, giftZ] = gifts[0]
+        const p = new THREE.Vector3((treePosition[0] + giftX) * .5, 1.20, (treePosition[2] + giftZ) * .5)
         this.point = interactivePoints.create(
             p,
             () => i18n.t('christmas.openGift'),
