@@ -1,3 +1,4 @@
+import { tourbillonCabin } from '../Game/Vehicles/tourbillonCabinParts.js'
 import { tourbillonFit } from '../Game/Vehicles/rigTourbillon.js'
 
 const modelCredit = (title, model, notes) => ({
@@ -47,7 +48,7 @@ export const tourbillon = {
     id: 'bugatti-tourbillon', name: 'garage.tourbillon', detail: 'garage.tourbillonDetail',
     electric: false, fixedPaint: true, separateReverseLights: true,
     mapIcon: 'ui/map/player-tourbillon.svg',
-    inlineCabin: null,
+    inlineCabin: tourbillonCabin,
     credit: modelCredit('2026 Bugatti Tourbillon', '2026-bugatti-tourbillon-4f63f5a74611477989cefd9861b9784a', 'TOURBILLON-CREDITS.md'),
     fit: tourbillonFit
 }

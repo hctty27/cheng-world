@@ -4,6 +4,8 @@ import { UltraCockpit } from './UltraCockpit.js'
 import { ultraCabinParts } from './rigSu7Ultra.js'
 import { yu7CabinParts } from './rigYu7.js'
 import { Yu7Steering } from './Yu7Steering.js'
+import { tourbillonCabinParts } from './tourbillonCabinParts.js'
+import { TourbillonSteering } from './TourbillonSteering.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
@@ -259,6 +261,24 @@ export class DrivingView
         this.yu7Steering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
     }
 
+    updateTourbillonSteering(car, show)
+    {
+        const chassis = car?.parts.chassis
+        if(this.tourbillonSteering && this.tourbillonSteering.chassis !== chassis)
+        {
+            this.tourbillonSteering.dispose()
+            this.tourbillonSteering = null
+        }
+        if(!show)
+        {
+            this.tourbillonSteering?.reset()
+            return
+        }
+        this.tourbillonSteering ??= new TourbillonSteering(chassis)
+        const { ticker } = this.game
+        this.tourbillonSteering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
+    }
+
     setDriverWindshield(chassis)
     {
         if(chassis === this.inlineChassis) return
@@ -269,7 +289,7 @@ export class DrivingView
         chassis?.traverse(pane =>
         {
             if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow &&
-                pane.name !== yu7CabinParts.windshield) return
+                pane.name !== yu7CabinParts.windshield && pane.name !== tourbillonCabinParts.windshield) return
             this.inlinePanes.push([ pane, pane.visible ])
             pane.visible = false
         })
@@ -371,6 +391,7 @@ export class DrivingView
         {
             this.updateUltraCockpit(car, false)
             this.updateYu7Steering(car, false)
+            this.updateTourbillonSteering(car, false)
             return
         }
 
@@ -443,5 +464,6 @@ export class DrivingView
         const profile = driver ? game.vehicles.current?.inlineCabin?.profile : undefined
         this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed)
         this.updateYu7Steering(car, profile === 'yu7')
+        this.updateTourbillonSteering(car, profile === 'tourbillon')
     }
 }

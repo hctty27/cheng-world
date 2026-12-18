@@ -7,6 +7,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { rigTourbillon, tourbillonFit } from '../sources/Game/Vehicles/rigTourbillon.js'
+import { tourbillonCabinParts } from '../sources/Game/Vehicles/tourbillonCabinParts.js'
+import { TourbillonSteering } from '../sources/Game/Vehicles/TourbillonSteering.js'
 
 const pieces = ['00','01'].map(n => new URL(`../local-assets/tourbillon/bugatti-tourbillon.glb.${n}`,import.meta.url))
 
@@ -74,6 +76,21 @@ test('compressed Tourbillon keeps its actual authored paint/readable provenance 
     assert.ok(body.some(mesh => /Calliper/.test(mesh.material.name)))
     assert.ok(!body.some(mesh => /3DWheel1A/.test(mesh.material.name)))
     assert.ok(body.filter(mesh => /Window/.test(mesh.material.name)).length >= 2)
+    const panes = chassis.getObjectsByProperty('name',tourbillonCabinParts.windshield)
+    const ring = chassis.getObjectByName(tourbillonCabinParts.steeringWheel)
+    assert.equal(panes.length,2)
+    assert.ok(panes.every(pane => pane.geometry.index.count>100 && pane.parent.geometry.index.count>100))
+    assert.ok(ring.geometry.index.count>1000)
+    assert.match(ring.parent.material.name,/InteriorA_Material1/)
+    const anchor=ring.parent
+    const steering=new TourbillonSteering(chassis)
+    assert.equal(steering.parts.length,1)
+    assert.equal(ring.parent,steering.wheel)
+    steering.update(.4,.1)
+    assert.ok(Math.abs(steering.angle)>.5)
+    assert.equal(anchor.parent.name.includes('Interior'),true)
+    steering.dispose()
+    assert.equal(ring.parent,anchor)
     const wheelCenter = new Box3().setFromObject(wheel).getCenter(new Vector3())
     assert.ok(wheelCenter.length() < .002, `uncentered canonical wheel ${wheelCenter.toArray()}`)
 })

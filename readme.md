@@ -169,4 +169,4 @@ YU7 模型署名与非商业 CC BY-NC-SA 4.0 许可见 [YU7-CREDITS.md](local-as
 
 ## 布加迪 Tourbillon · 分支预览
 
-同一 `feat/yu7` 预览还可选布加迪 Tourbillon。本地可单独用 `VITE_LOCAL_TOURBILLON=1 npm run dev`，或同时开启 YU7 和 Tourbillon。Tourbillon 目前仅提供外观、驾驶和大地图标记。模型作者、非商业 CC BY-NC-SA 4.0 许可及改动见 [TOURBILLON-CREDITS.md](local-assets/TOURBILLON-CREDITS.md)。正式构建不包含此模型。
+同一 `feat/yu7` 预览还可选布加迪 Tourbillon。本地可单独用 `VITE_LOCAL_TOURBILLON=1 npm run dev`，或同时开启 YU7 和 Tourbillon。Tourbillon 可驾驶，带原车座舱第一人称、活动方向盘外圈和大地图标记；仪表盘保留原模型显示，不复用 Ultra 的车机或后视镜画面。模型作者、非商业 CC BY-NC-SA 4.0 许可及改动见 [TOURBILLON-CREDITS.md](local-assets/TOURBILLON-CREDITS.md)。正式构建不包含此模型。

@@ -7,6 +7,7 @@ import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
 import { su7Ultra, yu7, tourbillon } from '../sources/data/vehicles.js'
 import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 import { yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
+import { tourbillonCabinParts } from '../sources/Game/Vehicles/tourbillonCabinParts.js'
 
 function fixture(t, liveInstruments = false)
 {
@@ -409,13 +410,12 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     assert.equal(chassis.getObjectByName('ultraCenterMap'), undefined)
 })
 
-for(const exterior of [tourbillon])
-test(exterior.id + ': exterior-only vehicle leaves first person without replacing the Ultra preference', t =>
+test('exterior-only vehicle leaves first person without replacing the Ultra preference', t =>
 {
     const { game, driving, prefs } = fixture(t)
     driving.set('driver')
     assert.equal(prefs.get('cheng-world.view'), 'driver')
-    game.vehicles.current = exterior
+    game.vehicles.current = { id: 'exterior-only', inlineCabin: null }
     driving.refreshVehicle()
     assert.equal(driving.mode, 'chase')
     assert.equal(prefs.get('cheng-world.view'), 'driver')
@@ -462,4 +462,34 @@ test('YU7 uses its own camera and steering rim, restoring the windshield on chas
     update()
     assert.equal(wheel.wheel.parent, null)
     for(const part of steeringParts) assert.equal(part.parent, chassis)
+})
+
+
+test('Tourbillon isolates both front panes and steers its rim without turning the fixed instrument pod', t =>
+{
+    const {game,driving,chassis,update} = fixture(t,true)
+    game.vehicles.current = tourbillon
+    const panes=[new Group(),new Group()]
+    for(const pane of panes) pane.name=tourbillonCabinParts.windshield
+    const fixed = new Group()
+    const ring = new Group()
+    ring.name=tourbillonCabinParts.steeringWheel
+    fixed.add(ring)
+    chassis.add(fixed,...panes)
+    game.visualVehicle.wheels.steering=.45
+    driving.set('driver')
+    update()
+    assert.equal(driving.mode,'driver')
+    assert.equal(driving.ultraCockpit,undefined)
+    assert.equal(driving.yu7Steering,undefined)
+    assert.equal(ring.parent,driving.tourbillonSteering.wheel)
+    assert.ok(driving.tourbillonSteering.angle>0)
+    assert.ok(fixed.quaternion.w===1 && panes.every(pane=>!pane.visible))
+    driving.set('chase')
+    update()
+    assert.ok(panes.every(pane=>pane.visible))
+    assert.equal(driving.tourbillonSteering.angle,0)
+    game.visualVehicle.parts.chassis = new Group()
+    update()
+    assert.equal(ring.parent,fixed)
 })

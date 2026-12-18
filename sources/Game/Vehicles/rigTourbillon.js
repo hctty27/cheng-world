@@ -1,5 +1,6 @@
 import { Box3, Group, Matrix4, Mesh, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { extractTourbillonCabin } from './tourbillonCabinParts.js'
 
 // Model-space wheel centers measured from the attached asset, following the
 // +Z bonnet convention. Normalize the measured axle span to the game's units.
@@ -113,5 +114,6 @@ export function rigTourbillon(source, fit = tourbillonFit)
     batchOpaque(raw, brakePieces, 'tourbillonStaticCalipers')
     raw.position.x -= centers.reduce((sum, point) => sum + point.x, 0) / 4
     raw.position.y += fit.wheelY - centers.reduce((sum, point) => sum + point.y, 0) / 4
+    extractTourbillonCabin(chassis)
     return scene
 }
