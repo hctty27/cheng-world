@@ -153,10 +153,11 @@ Will do the following
 - https://gltf-transform.dev/cli
 - https://github.com/KhronosGroup/KTX-Software?tab=readme-ov-file
 - https://github.khronos.org/KTX-Software/ktxtools/toktx.html
-## SU7 Ultra
 
-本站只保留小米 SU7 Ultra；旧车辆存档会直接启动 Ultra。车库可查看车型，按 C 切换驾驶视角。车辆文件无法载入时，页面提供重试入口。
+## 车库
 
-本地开发：运行 `npm run dev`。验证和构建：运行 `npm run build`，构建产物包含 Ultra 模型和署名。
+本站默认驾驶小米 SU7 Ultra，也可在「设置 → 车库」切换到小米 YU7。之前保存的旧车型会回到 Ultra；若默认车型无法载入，页面提供重试入口。按 C 切换驾驶视角。
 
-本个人站点以非商业用途展示此模型。模型作者和许可见 [SU7 Ultra 模型署名与许可](local-assets/SU7-ULTRA-CREDITS.md)，模型不适用仓库代码许可证。
+YU7 使用自己的原车座舱，支持第一人称、方向盘联动、中控实时地图和实时后视镜，不复用 Ultra 座舱。普通 `npm run dev` 和 `npm run build` 均包含两台车，不需要预览环境变量。构建会按编号拼接 YU7 的四个模型分片，不重新压缩或替换模型。
+
+本个人站点以非商业用途展示这两款模型。作者、改动及 CC BY-NC-SA 4.0 许可见 [SU7 Ultra 模型署名](local-assets/SU7-ULTRA-CREDITS.md) 和 [YU7 模型署名](local-assets/YU7-CREDITS.md)；模型及贴图不适用仓库代码许可证。

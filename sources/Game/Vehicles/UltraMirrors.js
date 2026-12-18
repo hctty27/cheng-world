@@ -24,15 +24,16 @@ export function splitUltraCabinMirrorGlass(chassis)
     const position = bakedGeometry?.getAttribute('position')
     if(!position) return undefined
 
-    // The glass is part of the asset's interior-frame primitive. Isolate the
-    // measured rear-facing flat surface, excluding the beveled glass sides,
-    // frame and upper mount. Work in the mounted car's (+X-forward) axes.
+    // The glass is part of the asset's interior-frame primitive. Keep its
+    // planar face and the shallow inner bevel. Its outer edge is at x=.19333;
+    // the darker outer bevel, shell and stalk stay factory-finished.
+    // Work in the mounted car's (+X-forward) axes.
     chassis.updateWorldMatrix(true, true)
     const toChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert().multiply(frame.matrixWorld)
     const local = Array.from({ length: position.count }, (_, i) =>
         new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(toChassis))
-    const inside = p => Math.abs(p.x - .193203) < .0006 &&
-        p.y >= -.1566 && p.y <= -.1202 && Math.abs(p.z) < .0762
+    const inside = p => p.x >= .1929 && p.x <= .1936 &&
+        p.y >= -.1564 && p.y <= -.1203 && Math.abs(p.z) < .0760
     const retained = [], lens = []
     const edge = new THREE.Vector3(), normal = new THREE.Vector3()
     const { index } = bakedGeometry
@@ -42,7 +43,7 @@ export function splitUltraCabinMirrorGlass(chassis)
     {
         const a = getIndex(i), b = getIndex(i + 1), c = getIndex(i + 2)
         if(inside(local[a]) && inside(local[b]) && inside(local[c]) &&
-            normal.subVectors(local[b], local[a]).cross(edge.subVectors(local[c], local[a])).normalize().x < -.99)
+            normal.subVectors(local[b], local[a]).cross(edge.subVectors(local[c], local[a])).normalize().x < -.35)
             lens.push(a, b, c)
         else retained.push(a, b, c)
     }

@@ -139,7 +139,7 @@ export class Rendering
     async render()
     {
         const driving = this.game.view.driving
-        if(!driving.entry) driving.ultraCockpit?.mirrors.render(this.game)
+        driving.renderMirrors()
         this.postProcessing.render()
         if(driving.entry) driving.captureEntry()
 

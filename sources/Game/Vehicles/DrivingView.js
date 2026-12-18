@@ -2,6 +2,10 @@ import { Events } from '../Events.js'
 import * as THREE from 'three/webgpu'
 import { UltraCockpit } from './UltraCockpit.js'
 import { ultraCabinParts } from './rigSu7Ultra.js'
+import { yu7CabinParts } from './rigYu7.js'
+import { Yu7Steering } from './Yu7Steering.js'
+import { Yu7Displays } from './Yu7Displays.js'
+import { Yu7Mirrors } from './Yu7Mirrors.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
@@ -44,7 +48,10 @@ export class DrivingView
         try { saved = localStorage.getItem(key) }
         catch { /* Use the default when storage is blocked. */ }
         this.set(modes.includes(saved) ? saved : 'overhead', false)
-        const cycle = () => this.set(modes[(modes.indexOf(this.mode) + 1) % modes.length])
+        const cycle = () => {
+            const available = this.availableModes()
+            this.set(available[(available.indexOf(this.mode) + 1) % available.length])
+        }
         this.button.addEventListener('click', cycle)
         game.inputs.addActions([ { name: 'drivingView', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyC' ] } ])
         game.inputs.events.on('drivingView', action =>
@@ -54,9 +61,21 @@ export class DrivingView
         game.i18n.events.on('change', () => this.label())
     }
 
+    availableModes()
+    {
+        return this.game.vehicles?.current?.inlineCabin ? modes : modes.slice(0, 2)
+    }
+
+    refreshVehicle()
+    {
+        if(this.mode === 'driver' && !this.wantsInlineCabin()) this.set('chase', false)
+        else this.label()
+    }
+
     label()
     {
-        const next = modes[(modes.indexOf(this.mode) + 1) % modes.length]
+        const available = this.availableModes()
+        const next = available[(available.indexOf(this.mode) + 1) % available.length]
         const title = this.game.i18n.t('view.switch') + ' · ' + this.game.i18n.t(`view.${next}`) + ' (C)'
         this.button.title = title
         this.button.setAttribute('aria-label', title)
@@ -64,6 +83,7 @@ export class DrivingView
 
     set(mode, save = true)
     {
+        if(!this.availableModes().includes(mode)) mode = 'chase'
         this.mode = mode
         this.events.trigger('change', [ mode ])
         this.look = 0
@@ -223,6 +243,49 @@ export class DrivingView
         this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
     }
 
+    updateYu7Cockpit(car, show)
+    {
+        const chassis = car?.parts.chassis
+        if(this.yu7Cockpit && this.yu7Cockpit.chassis !== chassis)
+        {
+            const { steering, displays, mirrors } = this.yu7Cockpit
+            steering.dispose()
+            displays.dispose()
+            mirrors.dispose()
+            this.yu7Cockpit = null
+        }
+        if(!show)
+        {
+            if(this.yu7Cockpit)
+            {
+                const { steering, displays, mirrors } = this.yu7Cockpit
+                steering.reset()
+                displays.active = false
+                mirrors.active = false
+            }
+            return
+        }
+        this.yu7Cockpit ??= {
+            chassis,
+            steering: new Yu7Steering(chassis),
+            displays: new Yu7Displays(chassis),
+            mirrors: new Yu7Mirrors(chassis)
+        }
+        const { steering, displays, mirrors } = this.yu7Cockpit
+        const { ticker } = this.game
+        steering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
+        displays.update(this.game, this.yaw)
+        mirrors.active = true
+    }
+
+    renderMirrors()
+    {
+        if(this.entry || this.mode !== 'driver') return
+        const profile = this.game.vehicles.current?.inlineCabin?.profile
+        if(profile === 'ultra') this.ultraCockpit?.mirrors.render(this.game)
+        else if(profile === 'yu7') this.yu7Cockpit?.mirrors.render(this.game)
+    }
+
     setDriverWindshield(chassis)
     {
         if(chassis === this.inlineChassis) return
@@ -232,7 +295,8 @@ export class DrivingView
         this.inlinePanes = []
         chassis?.traverse(pane =>
         {
-            if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow) return
+            if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow &&
+                pane.name !== yu7CabinParts.windshield) return
             this.inlinePanes.push([ pane, pane.visible ])
             pane.visible = false
         })
@@ -333,6 +397,7 @@ export class DrivingView
         if(!active)
         {
             this.updateUltraCockpit(car, false)
+            this.updateYu7Cockpit(car, false)
             return
         }
 
@@ -402,6 +467,8 @@ export class DrivingView
         {
             this.approachSeat(camera, progress)
         }
-        this.updateUltraCockpit(car, driver && this.wantsInlineCabin(), body.xzSpeed)
+        const profile = driver ? game.vehicles.current?.inlineCabin?.profile : undefined
+        this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed)
+        this.updateYu7Cockpit(car, profile === 'yu7')
     }
 }

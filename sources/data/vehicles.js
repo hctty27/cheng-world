@@ -1,9 +1,19 @@
+const modelCredit = (title, model, notes) => ({
+    title,
+    author: 'Ddiaz Design',
+    source: `https://sketchfab.com/3d-models/${model}`,
+    license: 'CC BY-NC-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    notes
+})
+
 export const su7Ultra = {
     id: 'xiaomi-su7-ultra', name: 'garage.su7Ultra', detail: 'garage.ultraDetail',
     electric: true, fixedPaint: true, separateReverseLights: true,
     mapIcon: 'ui/map/player-su7-ultra.svg',
+    credit: modelCredit('2025 Xiaomi SU7 Ultra', '2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e', 'SU7-ULTRA-CREDITS.md'),
     // Eye in camera-local coordinates: left-hand seat, behind the actual steering wheel.
-    inlineCabin: { eye: [ -0.26, -0.19, 0.08 ], pitch: -0.10 },
+    inlineCabin: { profile: 'ultra', eye: [ -0.26, -0.19, 0.08 ], pitch: -0.10 },
     fit: {
         x: 1, z: 0.553, radius: 0.237, wheelY: -0.74, restLength: 1.07,
         closeFenders: true,
@@ -15,4 +25,21 @@ export const su7Ultra = {
         ]
     }
 }
-export const vehicles = [ su7Ultra ]
+export const yu7 = {
+    id: 'xiaomi-yu7-2025', name: 'garage.yu7', detail: 'garage.yu7Detail',
+    electric: true, fixedPaint: true, separateReverseLights: true,
+    mapIcon: 'ui/map/player-yu7.svg',
+    credit: modelCredit('2025 Xiaomi YU7', '2025-xiaomi-yu7-3b8daf98bbe54e1389e6bb107575105f', 'YU7-CREDITS.md'),
+    inlineCabin: { profile: 'yu7', eye: [ -0.26, -0.16, 0.10 ], pitch: -0.10 },
+    fit: {
+        ...su7Ultra.fit, x: 1, z: 0.565, radius: 0.256,
+        trail: [ -1.55, -0.47, 0.48 ],
+        colliders: [
+            [ 1.50, 0.29, 0.66, 0, -0.49 ],
+            [ 0.85, 0.2, 0.58, -0.12, -0.13 ],
+            [ 1.67, 0.18, 0.65, 0, -0.58 ]
+        ]
+    }
+}
+
+export const vehicles = [su7Ultra, yu7]

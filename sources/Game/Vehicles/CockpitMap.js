@@ -118,9 +118,6 @@ export class CockpitMap
         ctx.fillStyle = 'white'
         ctx.fill()
         ctx.restore()
-        ctx.strokeStyle = '#0c1119'
-        ctx.lineWidth = 18
-        ctx.strokeRect(0, 0, 640, 384)
         texture.needsUpdate = true
     }
 }

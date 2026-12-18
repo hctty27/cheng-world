@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import { BoxGeometry, Group, Mesh, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
-import { su7Ultra } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7 } from '../sources/data/vehicles.js'
 import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
+import { yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
 
 function fixture(t, liveInstruments = false)
 {
@@ -335,7 +336,7 @@ test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
     assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).z > 0.5)
 })
 
-test('Ultra’s live instruments and windshield survive the real vehicle template clone', t =>
+function mockCockpitCanvas(t)
 {
     const previousImage = globalThis.Image
     const previousDocument = globalThis.document
@@ -347,7 +348,12 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
             get: (target, key) => target[key] ?? ((...args) => paint.push([key, ...args]))
         }) })
     }
+    return paint
+}
 
+test('Ultra’s live instruments and windshield survive the real vehicle template clone', t =>
+{
+    const paint = mockCockpitCanvas(t)
     const { game, view, driving, update } = fixture(t, true)
     const source = new Group()
     for(let i = 1; i <= 4; i++)
@@ -406,4 +412,61 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     update()
     assert.ok(pane.visible && sidePane.visible && chassis.visible)
     assert.equal(chassis.getObjectByName('ultraCenterMap'), undefined)
+})
+
+test('exterior-only vehicle leaves first person without replacing the Ultra preference', t =>
+{
+    const { game, driving, prefs } = fixture(t)
+    driving.set('driver')
+    assert.equal(prefs.get('cheng-world.view'), 'driver')
+    game.vehicles.current = { id: 'exterior-only', inlineCabin: null }
+    driving.refreshVehicle()
+    assert.equal(driving.mode, 'chase')
+    assert.equal(prefs.get('cheng-world.view'), 'driver')
+    assert.deepEqual(driving.availableModes(), ['overhead', 'chase'])
+    game.vehicles.current = su7Ultra
+    driving.set('driver')
+    assert.equal(driving.mode, 'driver')
+})
+
+test('YU7 uses its own camera and steering rim, restoring the windshield on chase', t =>
+{
+    mockCockpitCanvas(t)
+    const { game, view, driving, chassis, update } = fixture(t, true)
+    game.vehicles.current = yu7
+    const windshield = new Group()
+    windshield.name = yu7CabinParts.windshield
+    const column = new Group()
+    column.name = 'yu7OriginalColumn'
+    const steeringParts = [new Group(), new Group()]
+    for(const part of steeringParts) part.name = yu7CabinParts.steeringWheel
+    chassis.add(windshield, column, ...steeringParts)
+
+    assert.deepEqual(driving.availableModes(), ['overhead','chase','driver'])
+    game.visualVehicle.wheels.steering = .45
+    game.physicalVehicle.renderPose.quaternion = new Quaternion()
+    game.visualVehicle.bodyOffset = () => .05
+    driving.set('driver')
+    update()
+    assert.equal(driving.mode, 'driver')
+    assert.equal(driving.ultraCockpit, undefined)
+    assert.equal(windshield.visible, false)
+    assert.equal(column.parent, chassis)
+    assert.ok(driving.yu7Cockpit.steering.angle > 0)
+    for(const part of steeringParts) assert.equal(part.parent, driving.yu7Cockpit.steering.wheel)
+    assert.ok(view.camera.position.distanceTo(new Vector3(-.10, .89, -.26)) < 1e-6)
+    assert.ok(view.camera.getWorldDirection(new Vector3()).x > .98)
+
+    const { steering: wheel, displays } = driving.yu7Cockpit
+    assert.equal(displays.mapScreen.mesh.visible, true)
+    driving.set('chase')
+    update()
+    assert.equal(windshield.visible, true)
+    assert.equal(displays.mapScreen.mesh.visible, false)
+    assert.equal(wheel.angle, 0)
+    game.vehicles.current = su7Ultra
+    game.visualVehicle.parts.chassis = new Group()
+    update()
+    assert.equal(wheel.wheel.parent, null)
+    for(const part of steeringParts) assert.equal(part.parent, chassis)
 })

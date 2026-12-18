@@ -1,15 +1,29 @@
-import { su7Ultra } from '../../data/vehicles.js'
+import { su7Ultra, yu7, vehicles } from '../../data/vehicles.js'
 import { rigSu7Ultra } from './rigSu7Ultra.js'
+import { rigYu7 } from './rigYu7.js'
+
+const blueprints = new Map([
+    [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
+    [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }]
+])
 
 const storageKey = 'cheng-world.vehicle'
 
 export class VehicleManager
 {
-    constructor(game)
+    constructor(game, catalog = vehicles)
     {
         this.game = game
         this.pending = new Map()
+        this.catalog = catalog
+        this.request = 0
         this.current = su7Ultra
+        try
+        {
+            const saved = localStorage.getItem(storageKey)
+            this.current = catalog.find(vehicle => vehicle.id === saved) ?? su7Ultra
+        }
+        catch { /* Ignore disabled or legacy storage. */ }
     }
 
     // Cache pristine templates only. Both the preview and driving reparent nodes.
@@ -18,11 +32,12 @@ export class VehicleManager
         if(this.pending.has(vehicle))
             return this.pending.get(vehicle)
 
-        if(vehicle !== su7Ultra) throw new Error('Only the SU7 Ultra is available')
-        const path = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
+        const spec = blueprints.get(vehicle)
+        if(!spec || !this.catalog.includes(vehicle)) throw new Error('Vehicle not available in this build')
+        const { path, rig } = spec
         const promise = this.game.resourcesLoader.load([[ 'vehicle', path, 'gltf' ]]).then(({ vehicle: asset }) =>
         {
-            const scene = rigSu7Ultra(asset.scene, su7Ultra.fit)
+            const scene = rig(asset.scene, vehicle.fit)
             for(const [ root, child ] of [ [ 'chassis', 'bodyPainted' ], [ 'wheelContainer', 'wheelCylinder' ] ])
             {
                 const group = scene.children.find(node => node.name.startsWith(root))
@@ -45,20 +60,37 @@ export class VehicleManager
 
     async initial()
     {
-        const model = await this.load(su7Ultra)
+        let model
+        try { model = await this.load(this.current) }
+        catch(error)
+        {
+            if(this.current === su7Ultra) throw error
+            console.warn('Saved vehicle unavailable; using SU7 Ultra', error)
+            this.current = su7Ultra
+            model = await this.load(this.current)
+        }
         this.saveSelection()
         return model
     }
 
     saveSelection()
     {
-        try { localStorage.setItem(storageKey, su7Ultra.id) }
-        catch { /* Storage may be disabled; Ultra is still the only car. */ }
+        try { localStorage.setItem(storageKey, this.current.id) }
+        catch { /* Storage may be disabled; keep the session selection. */ }
     }
 
     async select(vehicle, persist = true)
     {
-        await this.load(vehicle)
+        const request = ++this.request
+        const model = await this.load(vehicle)
+        if(request !== this.request) return false
+        if(vehicle !== this.current)
+        {
+            this.game.visualVehicle.replace(model.clone(), vehicle)
+            this.game.physicalVehicle.fitVehicle(vehicle.fit)
+            this.current = vehicle
+            this.game.view?.driving?.refreshVehicle()
+        }
         if(persist) this.saveSelection()
         return true
     }

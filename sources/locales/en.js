@@ -15,6 +15,8 @@ export default {
     "garage.prev": "Previous vehicle",
     "garage.next": "Next vehicle",
     "garage.ultraStartFailed": "The SU7 Ultra could not start. Please try again.",
+    "garage.yu7": "Xiaomi YU7",
+    "garage.yu7Detail": "2025 · Electric SUV",
     "garage.su7Ultra": "Xiaomi SU7 Ultra",
     "garage.ultraDetail": "2025 · Electric",
     "garage.drag": "Drag to rotate",
