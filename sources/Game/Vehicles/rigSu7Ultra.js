@@ -1,5 +1,11 @@
 import { Box3, Group, Vector3 } from 'three'
 
+// The site's Object3D.clone override copies names, not userData.
+export const ultraCabinParts = {
+    windshield: 'ultraDriverWindshield',
+    steeringWheel: 'ultraFactorySteeringWheel'
+}
+
 // Convert the imported car into the same rigid chassis / animated wheel
 // hierarchy as the garage's other models. The authoring axes are +Z forward.
 export function rigSu7Ultra(source, fit)
@@ -27,9 +33,9 @@ export function rigSu7Ultra(source, fit)
     raw.traverse(node =>
     {
         if(node.isMesh && /carGlass_front_1.*_Windows_0/i.test(node.name))
-            node.userData.driverWindshield = true
+            node.name = ultraCabinParts.windshield
         if(node.isMesh && /carInternal_SteeringWheel/i.test(node.name))
-            node.userData.ultraSteeringWheel = true
+            node.name = ultraCabinParts.steeringWheel
     })
     raw.scale.multiplyScalar(200 / 3)
     raw.rotation.y += Math.PI / 2

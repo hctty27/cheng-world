@@ -2,6 +2,7 @@ import { Events } from '../Events.js'
 import * as THREE from 'three/webgpu'
 import { Cockpit } from './Cockpit.js'
 import { UltraCockpit } from './UltraCockpit.js'
+import { ultraCabinParts } from './rigSu7Ultra.js'
 import { su7 } from '../../data/vehicles.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
@@ -325,12 +326,10 @@ export class DrivingView
             if(this.ultraCockpit) this.ultraCockpit.active = false
             return
         }
-        if(!this.ultraCockpit && this.ultraCockpitChassis !== chassis)
+        if(!this.ultraCockpit)
         {
-            this.ultraCockpitChassis = chassis
-            let steeringWheel
-            chassis.traverse(node => { if(node.userData.ultraSteeringWheel) steeringWheel = node })
-            if(steeringWheel) this.ultraCockpit = new UltraCockpit(chassis, steeringWheel)
+            const steeringWheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
+            this.ultraCockpit = new UltraCockpit(chassis, steeringWheel)
         }
         this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
     }
@@ -344,7 +343,7 @@ export class DrivingView
         this.inlinePanes = []
         chassis?.traverse(pane =>
         {
-            if(!pane.userData.driverWindshield) return
+            if(pane.name !== ultraCabinParts.windshield) return
             this.inlinePanes.push([ pane, pane.visible ])
             pane.visible = false
         })

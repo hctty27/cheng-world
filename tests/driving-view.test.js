@@ -1,11 +1,13 @@
 import test from 'node:test'
+import '../sources/threejs-override.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { Cockpit } from '../sources/Game/Vehicles/Cockpit.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
 import { su7, su7Ultra, classic } from '../sources/data/vehicles.js'
+import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 
 function fixture(t)
 {
@@ -479,15 +481,48 @@ test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
     assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).z > 0.5)
 })
 
-test('Ultra keeps its own interior visible, follows chassis and restores the windshield', t =>
+test('Ultra’s live instruments and windshield survive the real vehicle template clone', t =>
 {
-    const { game, view, driving, chassis, update } = fixture(t)
-    const pane = new Group()
-    pane.userData.driverWindshield = true
-    const dash = new Group()
-    chassis.add(pane, dash)
+    const previousImage = globalThis.Image
+    const previousDocument = globalThis.document
+    t.after(() => { globalThis.Image = previousImage; globalThis.document = previousDocument })
+    const paint = []
+    globalThis.Image = class { complete = true; naturalWidth = 512 }
+    globalThis.document = {
+        createElement: () => ({ getContext: () => new Proxy({}, {
+            get: (target, key) => target[key] ?? ((...args) => paint.push([key, ...args]))
+        }) })
+    }
+
+    const { game, view, driving, update } = fixture(t)
+    const source = new Group()
+    for(let i = 1; i <= 4; i++)
+    {
+        const rim = new Mesh(new BoxGeometry(.003, .007, .007))
+        rim.name = `Rim_${i}`
+        rim.position.set(i % 2 ? .0083 : -.0083, .0035, i <= 2 ? .0154 : -.0146)
+        source.add(rim)
+    }
+    const glass = new Mesh()
+    glass.name = 'carGlass_front_1_su7Pro_Windows_0'
+    const steeringWheel = new Mesh()
+    steeringWheel.name = 'carInternal_SteeringWheel_SW_Texture_0'
+    source.add(glass, steeringWheel)
+    const template = rigSu7Ultra(source, su7Ultra.fit)
+    template.getObjectByName(ultraCabinParts.steeringWheel).userData.droppedByClone = true
+    const chassis = template.clone().getObjectByName('chassis')
+    const pane = chassis.getObjectByName(ultraCabinParts.windshield)
+    const wheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
+    assert.equal(wheel.userData.droppedByClone, undefined)
     game.vehicles.current = su7Ultra
+    game.visualVehicle.parts.chassis = chassis
     game.visualVehicle.bodyOffset = () => 0.08
+    game.visualVehicle.wheels.steering = .4
+    Object.assign(game.physicalVehicle, { xzSpeed: 20, position: new Vector3(5, 0, 10) })
+    game.ticker.elapsed = 1
+    game.map = { textureUrl: 'map.png', worldToMap: p => ({ x: p.x / 100, y: p.z / 100 }) }
+    game.terrain = { size: 100 }
+    game.respawns = { items: new Map() }
     const pose = game.physicalVehicle.renderPose
     pose.quaternion = new Quaternion().setFromEuler(new Euler(0.28, 0.12, -0.16))
     driving.cockpit = Object.assign(Object.create(Cockpit.prototype), { root: new Group(), inset: {} })
@@ -497,10 +532,16 @@ test('Ultra keeps its own interior visible, follows chassis and restores the win
     eye.y += 0.08
     const orientation = driving.cabinOrientation(pose, 0, new Quaternion())
     assert.ok(view.camera.position.distanceTo(eye.applyQuaternion(orientation).add(pose.position)) < 1e-8)
-    assert.ok(chassis.visible && dash.visible && !pane.visible && !driving.cockpit.root.visible)
+    assert.ok(chassis.visible && !pane.visible && !driving.cockpit.root.visible)
+    const ultra = driving.ultraCockpit
+    assert.equal(wheel.parent, ultra.pivot)
+    assert.ok(ultra.wheelAngle > 0 && ultra.cluster.mesh.visible && ultra.mapScreen.mesh.visible)
+    assert.ok(paint.some(([op, value]) => op === 'fillText' && value === '72'))
+    assert.ok(paint.some(([op]) => op === 'drawImage'))
     driving.set('chase')
     update()
     assert.ok(chassis.visible && pane.visible)
+    assert.ok(!ultra.cluster.mesh.visible && !ultra.mapScreen.mesh.visible && ultra.wheelAngle === 0)
     driving.set('driver')
     update()
     assert.ok(!pane.visible)
@@ -508,4 +549,5 @@ test('Ultra keeps its own interior visible, follows chassis and restores the win
     game.visualVehicle.parts.chassis = new Group()
     update()
     assert.ok(pane.visible && chassis.visible)
+    assert.equal(chassis.getObjectByName('ultraCenterMap'), undefined)
 })

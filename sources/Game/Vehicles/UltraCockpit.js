@@ -29,12 +29,12 @@ export class UltraCockpit
     {
         this.chassis = chassis
         this.wheel = steeringWheel
-        this.wheelParent = steeringWheel.parent
+        this.wheelParent = steeringWheel?.parent
         this.pivot = new THREE.Group()
         this.pivot.name = 'ultraSteeringPivot'
         this.pivot.position.set(...wheelPivot)
         chassis.add(this.pivot)
-        this.pivot.attach(steeringWheel)
+        if(steeringWheel) this.pivot.attach(steeringWheel)
 
         this.wheelAngle = 0
         this.mapScreen = this.screen(640, 384, ultraScreens.map, 'ultraCenterMap')
@@ -105,7 +105,7 @@ export class UltraCockpit
     dispose()
     {
         this.active = false
-        this.wheelParent.attach(this.wheel)
+        this.wheelParent?.attach(this.wheel)
         this.pivot.removeFromParent()
         for(const { mesh, texture } of [ this.mapScreen, this.cluster ])
         {
