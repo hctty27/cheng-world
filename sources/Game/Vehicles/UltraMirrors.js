@@ -25,15 +25,15 @@ export function splitUltraCabinMirrorGlass(chassis)
     if(!position) return undefined
 
     // The glass is part of the asset's interior-frame primitive. Keep its
-    // planar face and both shallow, rear-facing lens bevels. Their outer edge
-    // is at x=.19507; the forward-facing shell and stalk stay factory-finished.
+    // planar face and the shallow inner bevel. Its outer edge is at x=.19333;
+    // the darker outer bevel, shell and stalk stay factory-finished.
     // Work in the mounted car's (+X-forward) axes.
     chassis.updateWorldMatrix(true, true)
     const toChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert().multiply(frame.matrixWorld)
     const local = Array.from({ length: position.count }, (_, i) =>
         new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(toChassis))
-    const inside = p => p.x >= .1929 && p.x <= .1953 &&
-        p.y >= -.1573 && p.y <= -.1194 && Math.abs(p.z) < .0769
+    const inside = p => p.x >= .1929 && p.x <= .1936 &&
+        p.y >= -.1564 && p.y <= -.1203 && Math.abs(p.z) < .0760
     const retained = [], lens = []
     const edge = new THREE.Vector3(), normal = new THREE.Vector3()
     const { index } = bakedGeometry

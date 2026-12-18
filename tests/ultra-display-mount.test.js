@@ -10,7 +10,7 @@ import { splitUltraCabinMirrorGlass } from '../sources/Game/Vehicles/UltraMirror
 import { rigSu7Ultra } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 import { su7Ultra } from '../sources/data/vehicles.js'
 
-test('Actual Ultra dashboard clears the display planes and preserves the OEM mirror face and lens bevels', async () =>
+test('Actual Ultra dashboard clears the display planes and preserves the OEM mirror face and its dark outer bezel', async () =>
 {
     const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
         .registerDependencies({ 'draco3d.decoder': await draco.createDecoderModule() })
@@ -42,15 +42,15 @@ test('Actual Ultra dashboard clears the display planes and preserves the OEM mir
     const chassis = model.getObjectByName('chassis')
     const lens = splitUltraCabinMirrorGlass(chassis)
     assert.ok(lens)
-    assert.equal(lens.geometry.getAttribute('position').count / 3, 220)
-    assert.equal(lens.housing.index.count + 660, lens.bakedGeometry.index.count)
+    assert.equal(lens.geometry.getAttribute('position').count / 3, 140)
+    assert.equal(lens.housing.index.count + 420, lens.bakedGeometry.index.count)
     assert.equal(lens.frame.geometry, lens.bakedGeometry)
     lens.geometry.computeBoundingBox()
     const bounds = lens.geometry.boundingBox
     assert.ok(Math.abs(bounds.min.x - .193203) < .0003)
-    assert.ok(Math.abs(bounds.max.x - .19507) < .0003)
-    assert.ok(Math.abs(bounds.min.z - -.07658) < .0005 && Math.abs(bounds.max.z - .07658) < .0005)
-    assert.ok(Math.abs(bounds.min.y - -.15700) < .0005 && Math.abs(bounds.max.y - -.11973) < .0005)
+    assert.ok(Math.abs(bounds.max.x - .19333) < .0003)
+    assert.ok(Math.abs(bounds.min.z - -.07571) < .0005 && Math.abs(bounds.max.z - .07571) < .0005)
+    assert.ok(Math.abs(bounds.min.y - -.15613) < .0005 && Math.abs(bounds.max.y - -.12060) < .0005)
     const uv = lens.geometry.getAttribute('uv')
     const position = lens.geometry.getAttribute('position')
     for(let i = 0; i < uv.count; i++)
