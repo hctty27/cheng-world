@@ -7,5 +7,7 @@ dist
 .autosave
 .wav
 !static/sounds/music/*.wav
-# Locally supplied third-party SU7 Ultra source model
-/local-assets/xiaomi-su7-ultra.glb
+# Keep local assets private except the licensed SU7 Ultra preview asset and credit.
+/local-assets/*
+!/local-assets/xiaomi-su7-ultra.glb
+!/local-assets/SU7-ULTRA-CREDITS.md
