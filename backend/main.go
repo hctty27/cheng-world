@@ -115,7 +115,7 @@ func runMain(migrate bool) error {
 		return nil
 	}
 
-	if _, err := store.top(start, scope{trackID, "xiaomi-su7-ultra"}, currentDay(time.Now())); err != nil {
+	if _, err := store.top(start, trackID, currentDay(time.Now())); err != nil {
 		return errors.New("race schema unavailable; run the explicit -migrate command first")
 	}
 	address := os.Getenv("RACE_LISTEN_ADDR")

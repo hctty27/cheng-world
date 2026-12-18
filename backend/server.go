@@ -258,7 +258,7 @@ func (c *client) subscribe(group scope, token string) bool {
 	day, reset := raceDay(c.srv.clock())
 	ctx, cancel := context.WithTimeout(c.ctx, 3*time.Second)
 	defer cancel()
-	rows, err := c.srv.store.top(ctx, group, day)
+	rows, err := c.srv.store.top(ctx, group.Track, day)
 	if err != nil {
 		return false
 	}
@@ -345,9 +345,9 @@ func (c *client) insert(req request) {
 	c.receipt = &receipt{id: req.RequestID, nonce: req.Nonce, scope: req.scope()}
 	c.run = nil
 	c.ack(req, true, "")
-	rows, err := c.srv.store.top(ctx, result.scope, day)
+	rows, err := c.srv.store.top(ctx, result.Track, day)
 	if err == nil && day == currentDay(c.srv.clock()) {
-		c.srv.publish(result.scope, reset, rows)
+		c.srv.publish(result.Track, reset, rows)
 	}
 }
 
@@ -356,20 +356,28 @@ func currentDay(now time.Time) string {
 	return day
 }
 
-func (s *raceServer) publish(group scope, reset int64, rows []row) {
-	p, err := msgpack.Marshal(rowsPacket("circuitUpdate", group, reset, rows))
-	if err != nil {
-		return
-	}
+func (s *raceServer) publish(track string, reset int64, rows []row) {
 	s.mu.Lock()
-	var targets []*client
-	for c, scope := range s.clients {
-		if scope == group {
-			targets = append(targets, c)
+	targets := make(map[*client]scope)
+	for c, group := range s.clients {
+		if group.Track == track {
+			targets[c] = group
 		}
 	}
 	s.mu.Unlock()
-	for _, c := range targets {
+	// Same standings for the track; retain the connection's car in the
+	// routing envelope for browser compatibility, not in the ranked rows.
+	packets := make(map[scope][]byte)
+	for c, group := range targets {
+		p, ok := packets[group]
+		if !ok {
+			var err error
+			p, err = msgpack.Marshal(rowsPacket("circuitUpdate", group, reset, rows))
+			if err != nil {
+				continue
+			}
+			packets[group] = p
+		}
 		c.enqueue(p)
 	}
 }
@@ -378,14 +386,11 @@ func (s *raceServer) updateDay(ctx context.Context) {
 	s.resultsMu.Lock()
 	defer s.resultsMu.Unlock()
 	day, reset := raceDay(s.clock())
-	for _, car := range []string{"xiaomi-su7-ultra", "xiaomi-yu7-2025"} {
-		group := scope{trackID, car}
-		read, cancel := context.WithTimeout(ctx, 3*time.Second)
-		rows, err := s.store.top(read, group, day)
-		cancel()
-		if err == nil {
-			s.publish(group, reset, rows)
-		}
+	read, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	rows, err := s.store.top(read, trackID, day)
+	if err == nil {
+		s.publish(trackID, reset, rows)
 	}
 }
 

@@ -66,27 +66,24 @@ func TestPostgreSQLLeaderboard(t *testing.T) {
 	save(ultra, d1, "a", "TIE", 5000)
 	save(ultra, d1, "a", "NEW", 4900)
 	save(yu7, d1, "a", "YU7", 4300)
+	save(ultra, d1, "a", "OLD", 4600)
 	save(ultra, d2, "a", "DAY", 4400)
 	for i := range 12 {
 		save(ultra, d1, randomID(8), "CAR", int32(5100+i*100))
 	}
-	board, err := store.top(ctx, ultra, d1)
-	if err != nil || len(board) != 10 || board[0] != (row{"NEW", "cn", int32(4900)}) || board[9][2] != int32(5900) {
+	board, err := store.top(ctx, trackID, d1)
+	if err != nil || len(board) != 10 || board[0] != (row{"YU7", "cn", int32(4300)}) || board[9][2] != int32(5900) {
 		t.Fatalf("top ten / best time: %v %v", board, err)
 	}
-	for _, item := range []struct {
-		group scope
-		day   string
-		tag   string
-	}{
-		{yu7, d1, "YU7"}, {ultra, d2, "DAY"},
-	} {
-		got, err := store.top(ctx, item.group, item.day)
-		if err != nil || len(got) != 1 || got[0][0] != item.tag {
-			t.Fatalf("unexpected board scope for %v: %v %v", item, got, err)
-		}
+	var savedCar string
+	if err := db.QueryRow(ctx, "SELECT car FROM cheng_race_scores WHERE track=$1 AND race_day=$2::date AND visitor='a'", trackID, d1).Scan(&savedCar); err != nil || savedCar != yu7.Car {
+		t.Fatalf("best time stored wrong car: %q %v", savedCar, err)
 	}
-	empty, err := store.top(ctx, yu7, d2)
+	next, err := store.top(ctx, trackID, d2)
+	if err != nil || len(next) != 1 || next[0] != (row{"DAY", "cn", int32(4400)}) {
+		t.Fatalf("unexpected next day board: %v %v", next, err)
+	}
+	empty, err := store.top(ctx, trackID, "2026-12-20")
 	if err != nil || empty == nil || len(empty) != 0 {
 		t.Fatalf("expected populated empty list, got %v %v", empty, err)
 	}

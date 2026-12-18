@@ -118,12 +118,12 @@ type fakeStore struct {
 	fail    bool
 }
 
-func (m *fakeStore) top(_ context.Context, group scope, day string) ([]row, error) {
+func (m *fakeStore) top(_ context.Context, track string, day string) ([]row, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rows := make([]row, 0)
 	for _, item := range m.results {
-		if item.scope == group && item.Day == day {
+		if item.Track == track && item.Day == day {
 			rows = append(rows, row{item.Tag, item.Country, item.Duration})
 		}
 	}
@@ -135,6 +135,14 @@ func (m *fakeStore) insert(_ context.Context, result score) error {
 	defer m.mu.Unlock()
 	if m.fail {
 		return errors.New("test PG unavailable")
+	}
+	for i, item := range m.results {
+		if item.Track == result.Track && item.Day == result.Day && item.Visitor == result.Visitor {
+			if result.Duration < item.Duration {
+				m.results[i] = result
+			}
+			return nil
+		}
 	}
 	m.results = append(m.results, result)
 	return nil
@@ -257,22 +265,58 @@ func TestRaceWebSocket(t *testing.T) {
 	}
 	wsSend(t, conn, map[string]any{"type": "circuitRead", "track": trackID, "car": yu7})
 	if board := wsRecv(t, conn, "circuitUpdate"); board["car"] != yu7 ||
-		len(board["circuitLeaderboard"].([]any)) != 0 {
+		len(board["circuitLeaderboard"].([]any)) != 1 {
 		t.Fatal(board)
 	}
+	// Keep the original client on Ultra while the same visitor opens YU7.
+	wsSend(t, conn, map[string]any{"type": "circuitRead", "track": trackID, "car": ultra})
+	ultraBoard := wsRecv(t, conn, "circuitUpdate")
 	another, _, err := dial(goodOrigin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer another.CloseNow()
 	hello["token"] = token
+	hello["car"] = yu7
 	wsSend(t, another, hello)
-	if reconnect := wsRecv(t, another, "circuitInit"); reconnect["token"] != token {
+	if reconnect := wsRecv(t, another, "circuitInit"); reconnect["token"] != token || reconnect["car"] != yu7 ||
+		!reflect.DeepEqual(reconnect["circuitLeaderboard"], ultraBoard["circuitLeaderboard"]) {
 		t.Fatal(reconnect)
+	}
+	for i, ms := range []int32{7200, 9000} {
+		seconds.Add(10)
+		wsSend(t, another, map[string]any{"type": "circuitRunStart", "requestId": "yu7-run", "track": trackID, "car": yu7})
+		yu7Run := wsRecv(t, another, "circuitRun")
+		seconds.Add(10)
+		tag := []string{"NEW", "OLD"}[i]
+		wsSend(t, another, map[string]any{
+			"type": "circuitInsert", "requestId": "yu7-result", "track": trackID, "car": yu7,
+			"nonce": yu7Run["nonce"], "tag": tag, "countryCode": "CN", "duration": ms,
+			"checkpointTimings": []int32{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, ms},
+		})
+		if ack := wsRecv(t, another, "circuitAck"); ack["ok"] != true {
+			t.Fatal(ack)
+		}
+		left, right := wsRecv(t, conn, "circuitUpdate"), wsRecv(t, another, "circuitUpdate")
+		rows := left["circuitLeaderboard"].([]any)
+		if left["car"] != ultra || right["car"] != yu7 || len(rows) != 1 || rows[0].([]any)[0] != "NEW" ||
+			!reflect.DeepEqual(rows, right["circuitLeaderboard"]) {
+			t.Fatalf("cars should see one shared personal best: %v %v", left, right)
+		}
+	}
+	seconds.Add(86400)
+	server.updateDay(context.Background())
+	_, midnight := raceDay(server.clock())
+	for c, car := range map[*websocket.Conn]string{conn: ultra, another: yu7} {
+		payload := wsRecv(t, c, "circuitUpdate")
+		if payload["car"] != car || payload["circuitResetTime"] != midnight || len(payload["circuitLeaderboard"].([]any)) != 0 {
+			t.Fatalf("shared rollover: %v", payload)
+		}
 	}
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	if len(db.results) != 1 || db.results[0].Tag != "ABC" || db.results[0].Country != "cn" {
+	if len(db.results) != 1 || db.results[0].Tag != "NEW" || db.results[0].Car != yu7 ||
+		db.results[0].Country != "cn" || db.results[0].Duration != 7200 {
 		t.Fatalf("invalid, duplicate or unnormalized save: %v", db.results)
 	}
 }

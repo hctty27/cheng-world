@@ -42,7 +42,7 @@ type score struct {
 type row [3]any // Browser wire: [tag, country code, duration in ms]
 
 type scoreStore interface {
-	top(ctx context.Context, scope scope, day string) ([]row, error)
+	top(ctx context.Context, track string, day string) ([]row, error)
 	insert(ctx context.Context, result score) error
 }
 
@@ -58,8 +58,8 @@ func (s postgresStore) insert(ctx context.Context, result score) error {
 		INSERT INTO cheng_race_scores
 			(track, car, race_day, visitor, tag, country, duration_ms, checkpoint_ms)
 		VALUES ($1,$2,$3::date,$4,$5,$6,$7,$8)
-		ON CONFLICT (track, car, race_day, visitor) DO UPDATE
-		SET tag = EXCLUDED.tag, country = EXCLUDED.country,
+		ON CONFLICT (track, race_day, visitor) DO UPDATE
+		SET car = EXCLUDED.car, tag = EXCLUDED.tag, country = EXCLUDED.country,
 			duration_ms = EXCLUDED.duration_ms, checkpoint_ms = EXCLUDED.checkpoint_ms,
 			recorded_at = now()
 		WHERE EXCLUDED.duration_ms < cheng_race_scores.duration_ms
@@ -68,13 +68,13 @@ func (s postgresStore) insert(ctx context.Context, result score) error {
 	return err
 }
 
-func (s postgresStore) top(ctx context.Context, scope scope, day string) ([]row, error) {
+func (s postgresStore) top(ctx context.Context, track string, day string) ([]row, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT tag, country, duration_ms FROM cheng_race_scores
-		WHERE track = $1 AND car = $2 AND race_day = $3::date
+		WHERE track = $1 AND race_day = $2::date
 		ORDER BY duration_ms, recorded_at, visitor
 		LIMIT 10
-	`, scope.Track, scope.Car, day)
+	`, track, day)
 	if err != nil {
 		return nil, err
 	}
