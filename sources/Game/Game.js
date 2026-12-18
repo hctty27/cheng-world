@@ -191,6 +191,7 @@ export class Game
         })
 
         const [ newResources, RAPIER, vehicle ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial() ])
+        this.view.driving.refreshVehicle()
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources }
 

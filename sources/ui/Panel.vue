@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { usePanel } from './store.ts'
 import { translate } from '../Game/I18n.js'
 import { vehicles } from '../data/vehicles.js'
@@ -15,6 +16,11 @@ defineProps<{ commands: {
     apply(): void
 } }>()
 const ui = usePanel()
+const garageCredit = computed(() => vehicles[ui.garage.index]?.credit)
+const cameraModes = computed(() => {
+    const active = vehicles.find(vehicle => vehicle.id === ui.garage.current)
+    return active && !active.inlineCabin ? ['overhead', 'chase'] : ['overhead', 'chase', 'driver']
+})
 const t = (key: string) => translate(ui.language, key)
 const nav = [
     ['home','home.title','home'],
@@ -52,7 +58,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
             <td><label for="driving-view">{{ t('view.label') }}</label></td>
             <td><select id="driving-view" class="js-driving-view button is-small" :disabled="!ui.ready"
                 :value="ui.view" @change="commands.view(value($event))">
-                <option v-for="mode in ['overhead','chase','driver']" :key="mode" :value="mode">{{ t('view.' + mode) }}</option>
+                <option v-for="mode in cameraModes" :key="mode" :value="mode">{{ t('view.' + mode) }}</option>
             </select></td>
         </tr>
         <tr>
@@ -114,6 +120,10 @@ const pad = (n: number) => String(n).padStart(2, '0')
         <button class="garage-use button" aria-live="polite" :disabled="!ui.ready || ['garage.current','garage.loading'].includes(ui.garage.action)"
             @click="commands.apply()">{{ t(ui.garage.action) }}</button>
         <div class="garage-status" role="status">{{ ui.garage.message ? t(ui.garage.message) : '' }}</div>
-        <small v-if="vehicles[ui.garage.index]?.id === 'xiaomi-su7-ultra'" class="garage-credit"><a href="https://sketchfab.com/3d-models/2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e" target="_blank" rel="noopener noreferrer">2025 Xiaomi SU7 Ultra · Ddiaz Design</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a> · <a href="./vehicle/SU7-ULTRA-CREDITS.md" target="_blank" rel="noopener noreferrer">{{ t('garage.changes') }}</a></small>
+        <small v-if="garageCredit" class="garage-credit">
+            <a :href="garageCredit.source" target="_blank" rel="noopener noreferrer">{{ garageCredit.title }} · {{ garageCredit.author }}</a> ·
+            <a :href="garageCredit.licenseUrl" target="_blank" rel="noopener noreferrer">{{ garageCredit.license }}</a> ·
+            <a :href="'./vehicle/' + garageCredit.notes" target="_blank" rel="noopener noreferrer">{{ t('garage.changes') }}</a>
+        </small>
     </Teleport>
 </template>

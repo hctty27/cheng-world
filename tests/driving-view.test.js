@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { BoxGeometry, Group, Mesh, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
-import { su7Ultra } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7, tourbillon } from '../sources/data/vehicles.js'
 import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 
 function fixture(t, liveInstruments = false)
@@ -406,4 +406,20 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     update()
     assert.ok(pane.visible && sidePane.visible && chassis.visible)
     assert.equal(chassis.getObjectByName('ultraCenterMap'), undefined)
+})
+
+for(const exterior of [yu7, tourbillon])
+test(exterior.id + ': exterior-only vehicle leaves first person without replacing the Ultra preference', t =>
+{
+    const { game, driving, prefs } = fixture(t)
+    driving.set('driver')
+    assert.equal(prefs.get('cheng-world.view'), 'driver')
+    game.vehicles.current = exterior
+    driving.refreshVehicle()
+    assert.equal(driving.mode, 'chase')
+    assert.equal(prefs.get('cheng-world.view'), 'driver')
+    assert.deepEqual(driving.availableModes(), ['overhead', 'chase'])
+    game.vehicles.current = su7Ultra
+    driving.set('driver')
+    assert.equal(driving.mode, 'driver')
 })

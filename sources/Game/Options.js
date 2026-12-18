@@ -47,6 +47,7 @@ export class Options
         {
             ui.renderer = game.rendering.renderer.backend.isWebGLBackend ? 'WebGL' : 'WebGPU'
             ui.view = game.view.driving.mode
+            ui.garage.current = game.vehicles.current.id
             this.listen(game.view.driving.events, 'change', mode => ui.view = mode)
             this.listen(game.menu.events, 'open', () => ui.page = game.menu.current.name)
             this.garage = new VehicleSelector(game, ui, onDispose)

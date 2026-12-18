@@ -1,4 +1,5 @@
 import { createReadStream, existsSync, readFileSync } from 'node:fs'
+import { Readable } from 'node:stream'
 import vue from '@vitejs/plugin-vue'
 import { renderProfile } from './scripts/profile.js'
 import 'dotenv/config'
@@ -20,27 +21,82 @@ const ultraAssets = [
     }
 ]
 
+const vehicleReview = process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'feat/yu7'
+const yu7Parts = [ '00', '01', '02', '03' ].map(part =>
+    new URL(`./local-assets/yu7/xiaomi-yu7-2025.glb.${part}`, import.meta.url)
+)
+const assetSources = (asset, preferWhole = false) =>
+    asset.parts && !(preferWhole && existsSync(asset.source)) ? asset.parts : [asset.source]
+const yu7Assets = [
+    {
+        fileName: 'vehicle/xiaomi-yu7-2025.glb',
+        source: new URL('./local-assets/xiaomi-yu7-2025.glb', import.meta.url),
+        parts: yu7Parts,
+        contentType: 'model/gltf-binary'
+    },
+    {
+        fileName: 'vehicle/YU7-CREDITS.md',
+        source: new URL('./local-assets/YU7-CREDITS.md', import.meta.url),
+        contentType: 'text/plain; charset=utf-8'
+    },
+    {
+        fileName: 'ui/map/player-yu7.svg',
+        source: new URL('./local-assets/player-yu7.svg', import.meta.url),
+        contentType: 'image/svg+xml'
+    }
+]
+const tourbillonParts = [ '00', '01' ].map(part =>
+    new URL(`./local-assets/tourbillon/bugatti-tourbillon.glb.${part}`, import.meta.url)
+)
+const tourbillonAssets = [
+    {
+        fileName: 'vehicle/bugatti-tourbillon.glb',
+        source: new URL('./local-assets/bugatti-tourbillon.glb', import.meta.url),
+        parts: tourbillonParts,
+        contentType: 'model/gltf-binary'
+    },
+    {
+        fileName: 'vehicle/TOURBILLON-CREDITS.md',
+        source: new URL('./local-assets/TOURBILLON-CREDITS.md', import.meta.url),
+        contentType: 'text/plain; charset=utf-8'
+    },
+    {
+        fileName: 'ui/map/player-tourbillon.svg',
+        source: new URL('./local-assets/player-tourbillon.svg', import.meta.url),
+        contentType: 'image/svg+xml'
+    }
+]
 const ultraVehicleAssets = {
-    name: 'su7-ultra-assets',
+    name: 'vehicle-assets',
     generateBundle()
     {
         // Keep the credited source at one path and fail the release if either
         // the only driveable vehicle or its attribution is missing.
-        for(const { fileName, source } of ultraAssets)
-            this.emitFile({ type: 'asset', fileName, source: readFileSync(source) })
+        for(const asset of vehicleReview ? [...ultraAssets, ...yu7Assets, ...tourbillonAssets] : ultraAssets)
+        {
+            const bytes = assetSources(asset).map(source => readFileSync(source))
+            this.emitFile({ type: 'asset', fileName: asset.fileName, source: bytes.length === 1 ? bytes[0] : Buffer.concat(bytes) })
+        }
     },
     configureServer(server)
     {
-        for(const { fileName, source, contentType } of ultraAssets)
+        const devAssets = [
+            ...ultraAssets,
+            ...(server.config.env.VITE_LOCAL_YU7 === '1' ? yu7Assets : []),
+            ...(server.config.env.VITE_LOCAL_TOURBILLON === '1' ? tourbillonAssets : [])
+        ]
+        for(const asset of devAssets)
         {
+            const { fileName, contentType } = asset
             server.middlewares.use(`/${fileName}`, (req, res, next) =>
             {
                 if(!['GET', 'HEAD'].includes(req.method) || (req.url !== '/' && !/^\/\?cb=\d+$/.test(req.url)))
                     return next()
-                if(!existsSync(source))
+                const sources = assetSources(asset, true)
+                if(!sources.every(source => existsSync(source)))
                 {
                     res.statusCode = 404
-                    res.end('SU7 Ultra asset unavailable')
+                    res.end('Vehicle asset unavailable')
                     return
                 }
                 res.setHeader('Content-Type', contentType)
@@ -49,7 +105,11 @@ const ultraVehicleAssets = {
                     res.end()
                     return
                 }
-                const stream = createReadStream(source)
+                const stream = Readable.from((async function*()
+                {
+                    for(const source of sources)
+                        yield* createReadStream(source)
+                })())
                 stream.on('error', next)
                 stream.pipe(res)
             })
@@ -61,6 +121,7 @@ export default {
     root: 'sources/', // Sources files (typically where index.html is)
     envDir: '../',  // Directory where the env file is located
     publicDir: '../static/', // Path from "root" to static assets (files that are served as they are)
+    define: { 'import.meta.env.VITE_VEHICLES_REVIEW': JSON.stringify(vehicleReview ? '1' : '0') },
     base: './', // Public path (what's after the domain)
     server:
     {

@@ -160,3 +160,13 @@ Will do the following
 本地开发：运行 `npm run dev`。验证和构建：运行 `npm run build`，构建产物包含 Ultra 模型和署名。
 
 本个人站点以非商业用途展示此模型。模型作者和许可见 [SU7 Ultra 模型署名与许可](local-assets/SU7-ULTRA-CREDITS.md)，模型不适用仓库代码许可证。
+
+## 小米 YU7 · 分支预览
+
+正式站仍默认 SU7 Ultra。YU7 在 `feat/yu7` 的 Cloudflare 预览启用，本地运行 `VITE_LOCAL_YU7=1 npm run dev` 也可在设置 → 车库试车（PowerShell 先执行 `$env:VITE_LOCAL_YU7 = "1"`）。YU7 当前提供外观和驾驶，不复用 Ultra 的第一人称座舱。
+
+YU7 模型署名与非商业 CC BY-NC-SA 4.0 许可见 [YU7-CREDITS.md](local-assets/YU7-CREDITS.md)；普通正式构建不含 YU7 模型。
+
+## 布加迪 Tourbillon · 分支预览
+
+同一 `feat/yu7` 预览还可选布加迪 Tourbillon。本地可单独用 `VITE_LOCAL_TOURBILLON=1 npm run dev`，或同时开启 YU7 和 Tourbillon。Tourbillon 目前仅提供外观、驾驶和大地图标记。模型作者、非商业 CC BY-NC-SA 4.0 许可及改动见 [TOURBILLON-CREDITS.md](local-assets/TOURBILLON-CREDITS.md)。正式构建不包含此模型。

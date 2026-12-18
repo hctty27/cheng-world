@@ -3,17 +3,18 @@ import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { BoxGeometry, Group, Mesh } from 'three'
 import { VehicleManager } from '../sources/Game/Vehicles/VehicleManager.js'
-import { su7Ultra, vehicles } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7, vehicles } from '../sources/data/vehicles.js'
 
 const storageKey = 'cheng-world.vehicle'
 const ultraPath = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
 
-function fixture(t, saved)
+function fixture(t, saved, catalog)
 {
     const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     t.after(() => previous ? Object.defineProperty(globalThis, 'localStorage', previous) : delete globalThis.localStorage)
     const preferences = new Map(saved ? [[ storageKey, saved ]] : [])
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+        getItem: key => preferences.get(key),
         setItem: (key, value) => preferences.set(key, value)
     } })
     const scene = new Group()
@@ -32,7 +33,7 @@ function fixture(t, saved)
             return { vehicle: { scene } }
         }
     } }
-    return { manager: new VehicleManager(game), game, scene, paths, preferences }
+    return { manager: new VehicleManager(game, catalog), game, scene, paths, preferences }
 }
 
 test('Ultra-only garage has no classic, retro, or Pro model assets', () =>
@@ -74,6 +75,67 @@ test('A missing or malformed Ultra fails rather than loading a substitute and ca
     await manager.initial()
     assert.deepEqual(paths, [ultraPath, ultraPath, ultraPath])
     assert.equal(preferences.get(storageKey), su7Ultra.id)
-    await assert.rejects(manager.select({ id: 'default' }), /Only the SU7 Ultra/)
+    await assert.rejects(manager.select({ id: 'default' }), /Vehicle not available/)
     assert.deepEqual(paths, [ultraPath, ultraPath, ultraPath])
+})
+
+function yu7Fixture()
+{
+    const raw = new Group()
+    for(const x of [ -.008, .008 ])
+    for(const z of [ -.01406, .01432 ])
+    {
+        for(const name of ['carTyre_02', 'carWheelHub_ACAL09', 'carWheelRim_ACAL09'])
+        {
+            const assembly = new Group()
+            assembly.name = name
+            assembly.position.set(x, .00407, z)
+            assembly.add(new Mesh(new BoxGeometry(.002, .007, .007)))
+            raw.add(assembly)
+        }
+    }
+    return raw
+}
+
+test('Preview defaults to Ultra, switches YU7 in both directions and restores the last choice', async t =>
+{
+    const { manager, game, scene, preferences } = fixture(t, undefined, [su7Ultra, yu7])
+    const changes = []
+    const yu7Source = yu7Fixture()
+    game.visualVehicle = { replace: (model, next) => changes.push([model, next]) }
+    game.physicalVehicle = { fitVehicle: fit => changes.push(fit) }
+    game.resourcesLoader.load = async ([[, path]]) => ({vehicle: {scene: path === ultraPath ? scene : yu7Source}})
+    await manager.initial()
+    assert.equal(manager.current, su7Ultra)
+    await manager.select(yu7)
+    assert.equal(manager.current, yu7)
+    assert.equal(preferences.get(storageKey), yu7.id)
+    assert.equal(changes[0][0].getObjectByName('wheelCylinder').children.length, 3)
+    assert.equal(changes[0][1], yu7)
+    assert.equal(changes[1], yu7.fit)
+    assert.equal(new VehicleManager(game, [su7Ultra, yu7]).current, yu7)
+    assert.equal(new VehicleManager(game).current, su7Ultra)
+    await manager.select(su7Ultra)
+    assert.equal(manager.current, su7Ultra)
+    assert.equal(changes[3], su7Ultra.fit)
+})
+
+test('If the private saved YU7 model is absent, preview returns to Ultra without deleting either choice', async t =>
+{
+    const { manager, game, scene, preferences } = fixture(t, yu7.id, [su7Ultra, yu7])
+    t.mock.method(console, 'warn', () => {})
+    const paths = []
+    game.resourcesLoader.load = async ([[, path]]) =>
+    {
+        paths.push(path)
+        if(path !== ultraPath) throw new Error('missing YU7')
+        return {vehicle: {scene}}
+    }
+    assert.equal(manager.current, yu7)
+    await manager.initial()
+    assert.equal(manager.current, su7Ultra)
+    assert.equal(preferences.get(storageKey), su7Ultra.id)
+    assert.deepEqual(paths, [ 'vehicle/xiaomi-yu7-2025.glb?cb=2', ultraPath ])
+    await assert.rejects(manager.select(yu7), /missing YU7/)
+    assert.equal(manager.current, su7Ultra)
 })

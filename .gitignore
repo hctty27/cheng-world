@@ -7,7 +7,23 @@ dist
 .autosave
 .wav
 !static/sounds/music/*.wav
-# Keep local assets private except the licensed SU7 Ultra preview asset and credit.
+# Keep local assets private except specifically licensed model assets and credits.
 /local-assets/*
 !/local-assets/xiaomi-su7-ultra.glb
 !/local-assets/SU7-ULTRA-CREDITS.md
+
+!/local-assets/YU7-CREDITS.md
+!/local-assets/player-yu7.svg
+!/local-assets/yu7/
+/local-assets/yu7/*
+!/local-assets/yu7/xiaomi-yu7-2025.glb.00
+!/local-assets/yu7/xiaomi-yu7-2025.glb.01
+!/local-assets/yu7/xiaomi-yu7-2025.glb.02
+!/local-assets/yu7/xiaomi-yu7-2025.glb.03
+
+!/local-assets/TOURBILLON-CREDITS.md
+!/local-assets/player-tourbillon.svg
+!/local-assets/tourbillon/
+/local-assets/tourbillon/*
+!/local-assets/tourbillon/bugatti-tourbillon.glb.00
+!/local-assets/tourbillon/bugatti-tourbillon.glb.01

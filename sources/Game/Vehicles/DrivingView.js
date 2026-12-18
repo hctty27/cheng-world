@@ -44,7 +44,10 @@ export class DrivingView
         try { saved = localStorage.getItem(key) }
         catch { /* Use the default when storage is blocked. */ }
         this.set(modes.includes(saved) ? saved : 'overhead', false)
-        const cycle = () => this.set(modes[(modes.indexOf(this.mode) + 1) % modes.length])
+        const cycle = () => {
+            const available = this.availableModes()
+            this.set(available[(available.indexOf(this.mode) + 1) % available.length])
+        }
         this.button.addEventListener('click', cycle)
         game.inputs.addActions([ { name: 'drivingView', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyC' ] } ])
         game.inputs.events.on('drivingView', action =>
@@ -54,9 +57,21 @@ export class DrivingView
         game.i18n.events.on('change', () => this.label())
     }
 
+    availableModes()
+    {
+        return this.game.vehicles?.current?.inlineCabin ? modes : modes.slice(0, 2)
+    }
+
+    refreshVehicle()
+    {
+        if(this.mode === 'driver' && !this.wantsInlineCabin()) this.set('chase', false)
+        else this.label()
+    }
+
     label()
     {
-        const next = modes[(modes.indexOf(this.mode) + 1) % modes.length]
+        const available = this.availableModes()
+        const next = available[(available.indexOf(this.mode) + 1) % available.length]
         const title = this.game.i18n.t('view.switch') + ' · ' + this.game.i18n.t(`view.${next}`) + ' (C)'
         this.button.title = title
         this.button.setAttribute('aria-label', title)
@@ -64,6 +79,7 @@ export class DrivingView
 
     set(mode, save = true)
     {
+        if(!this.availableModes().includes(mode)) mode = 'chase'
         this.mode = mode
         this.events.trigger('change', [ mode ])
         this.look = 0
