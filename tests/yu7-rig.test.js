@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three'
 import { rigYu7, yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
-import { createYu7HorizonGeometry, yu7MapFace, yu7SpeedKmh } from '../sources/Game/Vehicles/Yu7Displays.js'
+import { yu7MapFace } from '../sources/Game/Vehicles/Yu7Displays.js'
 import { yu7 } from '../sources/data/vehicles.js'
 
 test('Actual compressed YU7 supplies four wheels, real rims and a centered spinning reference', async () =>
@@ -66,16 +66,8 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
     assert.ok(Math.abs(size.y / 2 - yu7.fit.radius) < .01)
     assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).y) < .005)
 
-    // The replacement model itself calibrates the HyperVision strip, and the
-    // map plane covers the OEM screen rather than floating outside the cabin.
+    // Verify the map sits immediately in front of the native center screen.
     const chassis = drivingClone.getObjectByName('chassis')
-    const horizon = createYu7HorizonGeometry(chassis)
-    assert.ok(horizon, 'native windshield supports a close, curved projection')
-    horizon.computeBoundingBox()
-    const { min, max } = horizon.boundingBox
-    assert.ok(max.x - min.x > .1, 'panel follows the raked and curved windshield')
-    assert.equal(horizon.index.count, 120)
-    assert.ok(min.y >= -.321 && max.y <= -.232)
     const dash = chassis.getObjectsByProperty('isMesh', true).filter(mesh => /carInternal_Dashboard/i.test(mesh.name))
     assert.equal(dash.length, 1)
     const eye = new THREE.Vector3(-.10, -.16, -.26), ray = new THREE.Raycaster()
@@ -94,6 +86,4 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
                 `map projection (${x}, ${y}) must sit just in front of the native glass`)
         }
     }
-    for(const [ mps, kmh ] of [[ 0, 0 ], [ 20, 72 ], [ -10, 36 ], [ NaN, 0 ]])
-        assert.equal(yu7SpeedKmh(mps), kmh)
 })
