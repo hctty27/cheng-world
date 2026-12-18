@@ -1,9 +1,12 @@
 import msgpack from 'msgpack-lite'
 import { Events } from '../Events.js'
+import { validRaceTimings } from './raceResult.js'
 
 const track = 'circuit-main'
 const tokenKey = 'cheng-world.race-token'
 const day = 24 * 60 * 60 * 1000
+// Strictly inside the server’s 3-second elapsed-time tolerance.
+const registrationGrace = 1200
 const cars = new Set(['xiaomi-su7-ultra', 'xiaomi-yu7-2025'])
 const tagPattern = /^[A-Z0-9]{3}$/
 const flagPattern = /^(?:[a-z]{2})?$/
@@ -50,7 +53,8 @@ export class RaceLeaderboardClient
         if(this.url) globalThis.document?.addEventListener('visibilitychange', this.onVisible)
     }
 
-    get available() { return Boolean(this.table && this.socket?.readyState === 1) }
+    get connected() { return Boolean(this.authenticated && this.socket?.readyState === 1) }
+    get available() { return Boolean(this.table && this.connected) }
 
     setCar(car)
     {
@@ -128,7 +132,11 @@ export class RaceLeaderboardClient
         clearTimeout(this.boardTimeout)
         this.socket = null
         this.authenticated = false
+        // A proof issued (or requested) on an old socket cannot be restored.
+        // Unsent starts may still use the short, original registration window.
+        const unsent = this.run && !this.run.sent && this.now() <= this.run.registerBy ? this.run : null
         this.endRun()
+        this.run = unsent
         this.setTable(null)
         try { socket.close() }
         catch { /* A broken socket is already unusable. */ }
@@ -171,6 +179,7 @@ export class RaceLeaderboardClient
             catch { /* Storage is optional. */ }
             if(data.car === this.car) this.setTable(table)
             else this.readTable()
+            this.registerRun()
         }
         else if(!this.authenticated || data.car !== this.car) return
         else if(data.type === 'circuitUpdate')
@@ -180,13 +189,14 @@ export class RaceLeaderboardClient
         }
         else if(data.type === 'circuitRun')
         {
-            if(data.requestId !== this.run?.requestId || !this.run || !bounded(data.nonce, 256)) return
+            if(!this.run?.sent || data.requestId !== this.run.requestId || !bounded(data.nonce, 256)) return
             this.run.nonce = data.nonce
             this.events.trigger('state')
         }
         else if(data.type === 'circuitAck')
         {
             if(!this.pending || data.requestId !== this.pending.requestId || typeof data.ok !== 'boolean') return
+            if(!data.ok && data.error === 'invalid_run') this.run = null
             this.finishPending(data.ok ? 'saved' : 'rejected')
         }
     }
@@ -194,27 +204,37 @@ export class RaceLeaderboardClient
     beginRun()
     {
         this.endRun()
-        if(!this.available) return null
-        const run = { requestId: this.id(), car: this.car, nonce: null }
-        if(!this.send({ type: 'circuitRunStart', requestId: run.requestId })) return null
+        if(!this.url || !this.car) return null
+        const run = { requestId: this.id(), car: this.car, nonce: null, sent: false,
+            registerBy: this.now() + registrationGrace }
         this.run = run
+        this.registerRun()
         return run
+    }
+
+    registerRun()
+    {
+        const run = this.run
+        if(!this.connected || !run || run.sent || run.car !== this.car || this.now() > run.registerBy) return
+        run.sent = this.send({ type: 'circuitRunStart', requestId: run.requestId })
+    }
+
+    hasProof(run)
+    {
+        return Boolean(this.connected && run && run === this.run && run.nonce)
     }
 
     canSubmit(run)
     {
-        return Boolean(this.available && run && run === this.run && run.nonce && !this.pending)
+        return this.hasProof(run) && !this.pending
     }
 
     submit(run, tag, countryCode, timings)
     {
-        if(!this.canSubmit(run) || !tagPattern.test(tag) || !flagPattern.test(countryCode) ||
-            !Array.isArray(timings) || timings.length !== 9 ||
-            !timings.every((value, i) => Number.isSafeInteger(value) && value >= 0 && (!i || value > timings[i - 1])))
+        if(!this.canSubmit(run) || !tagPattern.test(tag) || !flagPattern.test(countryCode) || !validRaceTimings(timings))
             return Promise.resolve('rejected')
 
         const duration = timings.at(-1)
-        if(duration < 3500 || duration > 600000) return Promise.resolve('rejected')
         const fingerprint = JSON.stringify([tag, countryCode, timings])
         if(run.submission?.fingerprint !== fingerprint) run.submission = { fingerprint, requestId: this.id() }
         const { requestId } = run.submission

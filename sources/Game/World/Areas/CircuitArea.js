@@ -11,6 +11,7 @@ import { alea } from 'seedrandom'
 import { InputFlag } from '../../InputFlag.js'
 import { Area } from './Area.js'
 import { RaceLeaderboardClient } from '../../Racing/RaceLeaderboardClient.js'
+import { raceResultPresentation } from '../../Racing/raceResult.js'
 import { timeToRaceString, timeToReadableString } from '../../utilities/time.js'
 
 export class CircuitArea extends Area
@@ -285,8 +286,6 @@ export class CircuitArea extends Area
             const formatedTime = timeToRaceString(this.timer.elapsedTime)
             this.timer.write(formatedTime)
 
-            // End modal
-            this.endModal.timeElement.textContent = formatedTime
         }
 
         // Update
@@ -1161,6 +1160,8 @@ export class CircuitArea extends Area
         this.menu.leaderboardContainerElement = this.menu.instance.contentElement.querySelector('.js-leaderboard-container')
         this.menu.leaderboardElement = this.menu.leaderboardContainerElement.querySelector('.js-leaderboard tbody')
         this.menu.racingButtons = this.menu.instance.contentElement.querySelector('.js-racing-buttons')
+        this.menu.lastResult = this.menu.instance.contentElement.querySelector('.js-last-circuit-result')
+        this.menu.lastResult.addEventListener('click', () => this.openFinishResult())
         this.menu.leaderboardNeedsUpdate = false
 
         this.menu.instance.events.on('open', () =>
@@ -1292,45 +1293,43 @@ export class CircuitArea extends Area
 
         const submitButton = this.menu.inputGroup.querySelector('button[type="submit"]')
         const status = this.endModal.instance.element.querySelector('.js-race-submit-status')
-        let statusKey = null
-        const updateStatus = (key = statusKey) =>
+        this.endModal.update = () =>
         {
-            statusKey = key
+            const result = this.finishedRace
+            const { form, status: key } = raceResultPresentation(result, {
+                connected: this.race.connected,
+                verified: this.race.hasProof(result?.run),
+                scores: this.leaderboard?.scores,
+                maxTime: this.leaderboard?.maxTime
+            })
+            this.endModal.instance.element.classList.toggle('is-top-10', form)
+            const enabled = form && result?.submission !== 'saving' && this.menu.input.value.length === 3 && this.race.canSubmit(result?.run)
+            this.menu.inputGroup.classList.toggle('is-valide', enabled)
+            submitButton.disabled = !enabled
             status.hidden = !key
             status.textContent = key ? this.game.i18n.t(key) : ''
-        }
-        const updateGroup = () =>
-        {
-            const canSubmit = this.menu.input.value.length === 3 && this.race.canSubmit(this.finishedRace?.run)
-            this.menu.inputGroup.classList.toggle('is-valide', canSubmit)
-            submitButton.disabled = !canSubmit
         }
         const submit = async () =>
         {
             const tag = sanatize(this.menu.input.value, true, true, true, true)
             const result = this.finishedRace
-            if(tag.length !== 3 || !this.race.canSubmit(result?.run)) return
+            if(tag.length !== 3 || submitButton.disabled || !this.race.canSubmit(result?.run)) return
 
-            updateStatus('circuit.saving')
+            result.submission = 'saving'
+            this.endModal.update()
             const saved = await this.race.submit(result.run, tag, this.menu.inputFlag.country?.code ?? '', result.timings)
+            result.submission = saved
             if(saved === 'saved') this.game.achievements.setProgress('circuitLeaderboard', 1)
-
-            // A late reply must not update a newer result or close another modal.
-            if(this.finishedRace !== result || this.game.modals.current !== this.endModal.instance) return
-            if(saved === 'saved')
-            {
-                updateStatus('circuit.saved')
-                this.game.modals.close()
-            }
-            else
-                updateStatus(saved === 'unknown' ? 'circuit.saveUnknown' : 'circuit.saveRejected')
+            // Keep the confirmation (or failure) visible and available when reopened.
+            if(this.finishedRace === result) this.endModal.update()
         }
 
         this.menu.input.addEventListener('input', () =>
         {
-            const sanatized = sanatize(this.menu.input.value, false, true, true, true)
-            this.menu.input.value = sanatized
-            updateGroup()
+            const tag = sanatize(this.menu.input.value, false, true, true, true)
+            this.menu.input.value = tag
+            if(this.finishedRace) this.finishedRace.tag = tag
+            this.endModal.update()
         })
 
         this.menu.inputGroup.addEventListener('submit', (event) =>
@@ -1340,15 +1339,9 @@ export class CircuitArea extends Area
             submit()
         })
 
-        this.endModal.instance.events.on('closed', () =>
-        {
-            this.menu.input.value = ''
-            updateGroup()
-            updateStatus(null)
-            this.menu.inputFlag.close()
-        })
-        this.race.events.on('state', updateGroup)
-        this.game.i18n.events.on('change', () => updateStatus())
+        this.endModal.instance.events.on('closed', () => this.menu.inputFlag.close())
+        this.race.events.on('state', this.endModal.update)
+        this.game.i18n.events.on('change', this.endModal.update)
 
         /**
          * Flag
@@ -1356,12 +1349,22 @@ export class CircuitArea extends Area
         this.menu.inputFlag = new InputFlag(this.menu.inputGroup.querySelector('.js-input-flag'), this.game.i18n)
     }
 
+    openFinishResult()
+    {
+        if(this.state !== CircuitArea.STATE_PENDING || !this.finishedRace) return
+        this.endModal.timeElement.textContent = timeToRaceString(this.finishedRace.seconds)
+        this.menu.input.value = this.finishedRace.tag ?? ''
+        this.endModal.update()
+        this.game.menu.close()
+        this.game.modals.open('circuit-end')
+    }
+
     restart()
     {
         if(this.state === CircuitArea.STATE_STARTING)
             return
 
-        this.finishedRace = null
+        this.menu.lastResult.hidden = true
         this.race.endRun()
         this.activeRace = null
 
@@ -1517,8 +1520,8 @@ export class CircuitArea extends Area
             this.race.endRun()
             this.timer.hide()
         }
-        const finishedRace = forced ? null : { run: this.activeRace, timings: [...this.checkpoints.timings] }
-        this.finishedRace = finishedRace
+        if(!forced)
+            this.finishedRace = { run: this.activeRace, seconds: this.timer.elapsedTime, timings: [...this.checkpoints.timings] }
 
         // Checkpoints
         this.checkpoints.target = null
@@ -1601,28 +1604,12 @@ export class CircuitArea extends Area
                     })
                 }
 
-                // Local timing and finish achievements are independent of online scoring.
-                if(this.race.canSubmit(finishedRace?.run))
-                {
-                    gsap.delayedCall(1, () =>
-                    {
-                        if(this.finishedRace !== finishedRace || !this.race.canSubmit(finishedRace.run)) return
-                        // In top 10
-                        if(this.leaderboard.scores === null || this.leaderboard.scores.length < 10 || this.timer.elapsedTime * 1000 < this.leaderboard.maxTime)
-                            this.endModal.instance.element.classList.add('is-top-10')
-                        else
-                            this.endModal.instance.element.classList.remove('is-top-10')
-                        
-                        this.game.modals.open('circuit-end')
-                    })
-                }
+                // The result belongs to the completed local race, not the online service.
+                this.menu.lastResult.hidden = !this.finishedRace
+                if(!forced) this.openFinishResult()
 
                 // Overlay > Hide
-                this.game.overlay.hide(() =>
-                {
-                    // State
-                    this.state = CircuitArea.STATE_PENDING
-                })
+                this.game.overlay.hide()
             })
         })
     }
