@@ -68,6 +68,7 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
 
     // Verify the map sits immediately in front of the native center screen.
     const chassis = drivingClone.getObjectByName('chassis')
+    chassis.updateWorldMatrix(true, true)
     const dash = chassis.getObjectsByProperty('isMesh', true).filter(mesh => /carInternal_Dashboard/i.test(mesh.name))
     assert.equal(dash.length, 1)
     const eye = new THREE.Vector3(-.10, -.16, -.26), ray = new THREE.Raycaster()
