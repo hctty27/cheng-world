@@ -10,7 +10,7 @@ const wheelPivot = [ 0.2323, -0.3682, -0.2567 ]
 // The interactive planes sit slightly ahead of the baked display faces,
 // so the raster depth buffer cannot hide text while the steering wheel still can.
 export const ultraScreens = {
-    map: mountUltraDisplay({ center: [ .3569, -.3505, .0019 ], width: .2368, height: .1561, tilt: -.260, inset: .0055, clearance: .0095 }),
+    map: mountUltraDisplay({ center: [ .3569, -.3505, .0019 ], width: .2368, height: .1561, tilt: -.260, inset: .002, clearance: .0095 }),
     speed: { center: [ 0.40329, -0.33288, -0.2567 ], width: 0.128, height: 0.028, tilt: -0.290 }
 }
 
