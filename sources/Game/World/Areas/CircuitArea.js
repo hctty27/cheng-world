@@ -1112,9 +1112,13 @@ export class CircuitArea extends Area
             // Object
             this.game.objects.enable(this.podium.object)
 
-            // View
-            this.game.view.focusPoint.isTracking = false
-            this.game.view.focusPoint.position.copy(this.podium.viewFocusPosition)
+            // Use the regular overhead mode so camera controls still work.
+            // Don't overwrite the player's saved preference for the next visit.
+            const view = this.game.view
+            if(view.driving.mode !== 'overhead')
+                view.driving.set('overhead', false)
+            view.focusPoint.isTracking = false
+            view.focusPoint.position.copy(this.podium.viewFocusPosition)
 
             // Confetti
             this.podium.popConfetti()
