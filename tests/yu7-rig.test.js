@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three'
 import { rigYu7, yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
+import { Yu7AmbientTrim } from '../sources/Game/Vehicles/Yu7AmbientTrim.js'
 import { Yu7Steering, yu7SteeringAxis, yu7SteeringCenter } from '../sources/Game/Vehicles/Yu7Steering.js'
 import { yu7MapFace } from '../sources/Game/Vehicles/Yu7Displays.js'
 import { yu7 } from '../sources/data/vehicles.js'
@@ -128,4 +129,34 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
                 `map projection (${x}, ${y}) must sit just in front of the native glass`)
         }
     }
+
+    const ambient = new Yu7AmbientTrim(chassis)
+    assert.deepEqual(ambient.strips.map(strip => strip.name), ['yu7AmbientDashboard', 'yu7AmbientDriverDoor', 'yu7AmbientPassengerDoor'])
+    assert.equal(ambient.material.depthTest, true)
+    assert.equal(ambient.material.depthWrite, false)
+    assert.ok(Math.max(...ambient.material.color.toArray()) <= 1)
+    const doorMeshes = chassis.getObjectsByProperty('isMesh', true)
+        .filter(mesh => /carInternal_DoorFront.*Int_DoorF/i.test(mesh.name))
+    for(const [j, strip] of ambient.strips.entries())
+    {
+        const verts = strip.geometry.getAttribute('position')
+        const normal = j === 0 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, j === 1 ? -1 : 1)
+        const native = j === 0 ? dash : doorMeshes
+        for(let i = 0; i < verts.count; i++)
+        {
+            const p = new THREE.Vector3().fromBufferAttribute(verts, i)
+            ray.set(p, normal)
+            ray.far = .0025
+            assert.equal(ray.intersectObjects(native, false).length > 0, true, `${strip.name} follows the native face at sample ${i}`)
+        }
+    }
+    ambient.update(.5)
+    assert.ok(ambient.strips.every(strip => strip.visible))
+    assert.equal(ambient.material.opacity, .54)
+    ambient.update(.2875)
+    assert.ok(Math.abs(ambient.material.opacity - .27) < 1e-10)
+    ambient.update(.1)
+    assert.ok(ambient.strips.every(strip => !strip.visible))
+    ambient.dispose()
+    assert.ok(ambient.strips.every(strip => strip.parent === null))
 })
