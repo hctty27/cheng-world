@@ -7,3 +7,5 @@ dist
 .autosave
 .wav
 !static/sounds/music/*.wav
+# Locally supplied third-party SU7 Ultra source model
+/local-assets/xiaomi-su7-ultra.glb

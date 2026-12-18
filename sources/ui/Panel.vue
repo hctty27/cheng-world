@@ -114,6 +114,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
         <button class="garage-use button" aria-live="polite" :disabled="!ui.ready || ['garage.current','garage.loading'].includes(ui.garage.action)"
             @click="commands.apply()">{{ t(ui.garage.action) }}</button>
         <div class="garage-status" role="status">{{ ui.garage.message ? t(ui.garage.message) : '' }}</div>
-        <small class="garage-credit"><a href="https://sketchfab.com/3d-models/su7-7296a91633d74c6eb113010e2ed75eda" target="_blank" rel="noopener noreferrer">SU7 · s1657270997</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="./vehicle/SU7-CREDITS.txt" target="_blank" rel="noopener noreferrer">{{ t('garage.changes') }}</a></small>
+        <small v-if="vehicles[ui.garage.index]?.id === 'xiaomi-su7-ultra'" class="garage-credit"><a href="https://sketchfab.com/3d-models/2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e" target="_blank" rel="noopener noreferrer">2025 Xiaomi SU7 Ultra · Ddiaz Design</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a></small>
+        <small v-else class="garage-credit"><a href="https://sketchfab.com/3d-models/su7-7296a91633d74c6eb113010e2ed75eda" target="_blank" rel="noopener noreferrer">SU7 · s1657270997</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="./vehicle/SU7-CREDITS.txt" target="_blank" rel="noopener noreferrer">{{ t('garage.changes') }}</a></small>
     </Teleport>
 </template>

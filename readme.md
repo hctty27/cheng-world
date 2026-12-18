@@ -153,3 +153,10 @@ Will do the following
 - https://gltf-transform.dev/cli
 - https://github.com/KhronosGroup/KTX-Software?tab=readme-ov-file
 - https://github.khronos.org/KTX-Software/ktxtools/toktx.html
+## 本地预览 SU7 Ultra
+
+1. 将自己的原始 GLB 放到 `local-assets/xiaomi-su7-ultra.glb`。
+2. 运行 `VITE_LOCAL_SU7_ULTRA=1 npm run dev -- --host 127.0.0.1`（PowerShell：先运行 `$env:VITE_LOCAL_SU7_ULTRA = "1"`）。
+3. 在游戏菜单的设置 → 车库选择小米 SU7 Ultra。SU7 Pro 仍是默认车。Ultra 使用自己的外观和车轮，沿用通用驾驶视角；SU7 Pro 的专属座舱不会套到 Ultra 上。
+
+本地模型不会提交到仓库或打包到生产构建。来源：[2025 Xiaomi SU7 Ultra](https://sketchfab.com/3d-models/2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e)，作者 Ddiaz Design，许可 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。预览时调整模型比例、朝向和车轮绑定以适配游戏。

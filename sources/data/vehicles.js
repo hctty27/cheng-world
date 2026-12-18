@@ -27,4 +27,18 @@ export const su7 = {
 }
 export const classic = { id: 'default', name: 'garage.classic', detail: 'garage.rewards', mapIcon: 'ui/map/player.webp', fit: original }
 export const retro = { id: 'oldSchool', mapIcon: 'ui/map/player-retro.webp', fit: original }
-export const vehicles = [ su7, classic ]
+export const su7Ultra = {
+    ...su7, id: 'xiaomi-su7-ultra', name: 'garage.su7Ultra', detail: 'garage.ultraDetail',
+    fit: {
+        ...su7.fit, z: 0.553, radius: 0.237,
+        colliders: [
+            [ 1.49, 0.24, 0.65, 0, -0.55 ],
+            [ 0.68, 0.16, 0.52, -0.12, -0.17 ],
+            [ 1.71, 0.2, 0.64, 0, -0.6 ]
+        ]
+    }
+}
+// The third-party model is an explicit local opt-in; do not bundle it by default.
+export const vehicles = import.meta.env?.DEV && !import.meta.env.SSR && import.meta.env.VITE_LOCAL_SU7_ULTRA === '1'
+    ? [ su7, su7Ultra, classic ]
+    : [ su7, classic ]

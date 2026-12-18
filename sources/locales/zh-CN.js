@@ -17,6 +17,8 @@ export default {
     "garage.prev": "上一辆",
     "garage.next": "下一辆",
     "garage.su7": "小米 SU7 Pro",
+    "garage.su7Ultra": "小米 SU7 Ultra",
+    "garage.ultraDetail": "2025 款 · 纯电",
     "garage.jadeGrey": "2024 款 · 雅灰 · 纯电",
     "garage.classic": "原版小车",
     "garage.rewards": "经典款 · 支持成就涂装",

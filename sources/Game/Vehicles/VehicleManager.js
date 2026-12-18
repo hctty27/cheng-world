@@ -1,4 +1,5 @@
-import { classic, su7, vehicles } from '../../data/vehicles.js'
+import { classic, su7, su7Ultra, vehicles } from '../../data/vehicles.js'
+import { rigSu7Ultra } from './rigSu7Ultra.js'
 
 const storageKey = 'cheng-world.vehicle'
 
@@ -26,10 +27,11 @@ export class VehicleManager
             return this.pending.get(vehicle)
 
         const revision = vehicle === su7 ? 5 : 3
-        const path = `vehicle/${vehicle.id}${this.suffix}.glb?cb=${revision}`
+        const suffix = vehicle === su7Ultra ? '' : this.suffix
+        const path = `vehicle/${vehicle.id}${suffix}.glb?cb=${revision}`
         const promise = this.game.resourcesLoader.load([[ 'vehicle', path, 'gltf' ]]).then(({ vehicle: asset }) =>
         {
-            const scene = asset.scene
+            const scene = vehicle === su7Ultra ? rigSu7Ultra(asset.scene, su7Ultra.fit) : asset.scene
             for(const [ root, child ] of [ [ 'chassis', 'bodyPainted' ], [ 'wheelContainer', 'wheelCylinder' ] ])
             {
                 const group = scene.children.find(node => node.name.startsWith(root))
@@ -57,6 +59,12 @@ export class VehicleManager
         {
             if(this.current === classic)
                 throw error
+            if(this.current === su7Ultra)
+            {
+                console.warn('SU7 Ultra unavailable, trying SU7 Pro', error)
+                this.current = su7
+                return this.initial()
+            }
             console.warn('Vehicle unavailable, using original car', error)
             this.current = classic
             return this.load(classic)

@@ -17,6 +17,8 @@ export default {
     "garage.prev": "Previous vehicle",
     "garage.next": "Next vehicle",
     "garage.su7": "Xiaomi SU7 Pro",
+    "garage.su7Ultra": "Xiaomi SU7 Ultra",
+    "garage.ultraDetail": "2025 · Electric",
     "garage.jadeGrey": "2024 · Elegant Gray · Electric",
     "garage.classic": "Original car",
     "garage.rewards": "Classic · Achievement paints",

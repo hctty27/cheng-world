@@ -140,3 +140,46 @@ test('Blocked storage still allows switching in memory', async t =>
     await manager.select(classic)
     assert.equal(manager.current, classic)
 })
+
+test('Optional Ultra rig removes baked-in wheel sets and centers the reusable wheel', async () => {
+    const THREE = await import('three')
+    const { rigSu7Ultra } = await import('../sources/Game/Vehicles/rigSu7Ultra.js')
+    const { su7Ultra } = await import('../sources/data/vehicles.js')
+    assert.ok(!vehicles.includes(su7Ultra))
+    const raw = new Group()
+    for(let i = 0; i < 4; i++)
+    {
+        const wheel = new THREE.Mesh(new THREE.BoxGeometry(.003, .007, .007))
+        wheel.name = `Rim_${i + 1}`
+        wheel.position.set(i % 2 ? -.0083 : .0083, .0035, i < 2 ? .0154 : -.0146)
+        raw.add(wheel)
+    }
+    const rig = rigSu7Ultra(raw, su7Ultra.fit)
+    assert.equal(raw.children.length, 4)
+    assert.ok(!rig.getObjectByName('chassis').getObjectByName('Rim_1'))
+    assert.ok(!rig.getObjectByName('Rim_2'))
+    const center = new THREE.Box3().setFromObject(rig.getObjectByName('wheelCylinder')).getCenter(new THREE.Vector3())
+    assert.ok(center.length() < 1e-8)
+    raw.children[1].name = 'missing'
+    assert.throws(() => rigSu7Ultra(raw, su7Ultra.fit), /Incomplete/)
+})
+
+test('A saved Ultra falls back to the default SU7 Pro when the local opt-in is disabled', t => {
+    const { manager } = fixture(t, 'xiaomi-su7-ultra')
+    assert.equal(manager.current, su7)
+})
+
+test('If an enabled Ultra is missing, starting preserves SU7 Pro as the first fallback', async t => {
+    const { su7Ultra } = await import('../sources/data/vehicles.js')
+    const { manager, game, scene } = fixture(t, su7Ultra.id)
+    manager.current = su7Ultra
+    const paths = []
+    game.resourcesLoader.load = async ([[, path]]) => {
+        paths.push(path)
+        if(path.includes('ultra')) throw new Error('local asset missing')
+        return { vehicle: { scene } }
+    }
+    assert.equal(await manager.initial(), scene)
+    assert.equal(manager.current, su7)
+    assert.deepEqual(paths, ['vehicle/xiaomi-su7-ultra.glb?cb=3', 'vehicle/xiaomi-su7-pro-2024-compressed.glb?cb=5'])
+})
