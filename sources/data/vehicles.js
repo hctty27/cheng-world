@@ -1,6 +1,3 @@
-import { tourbillonCabin } from '../Game/Vehicles/tourbillonCabinParts.js'
-import { tourbillonFit } from '../Game/Vehicles/rigTourbillon.js'
-
 const modelCredit = (title, model, notes) => ({
     title,
     author: 'Ddiaz Design',
@@ -44,17 +41,5 @@ export const yu7 = {
         ]
     }
 }
-export const tourbillon = {
-    id: 'bugatti-tourbillon', name: 'garage.tourbillon', detail: 'garage.tourbillonDetail',
-    electric: false, fixedPaint: true, separateReverseLights: true,
-    mapIcon: 'ui/map/player-tourbillon.svg',
-    inlineCabin: tourbillonCabin,
-    credit: modelCredit('2026 Bugatti Tourbillon', '2026-bugatti-tourbillon-4f63f5a74611477989cefd9861b9784a', 'TOURBILLON-CREDITS.md'),
-    fit: tourbillonFit
-}
 
-// Only the dedicated review deployment and local opt-ins expose new models.
-const preview = !import.meta.env?.SSR && import.meta.env?.VITE_VEHICLES_REVIEW === '1'
-const yu7Enabled = preview || (import.meta.env?.DEV && !import.meta.env.SSR && import.meta.env.VITE_LOCAL_YU7 === '1')
-const tourbillonEnabled = preview || (import.meta.env?.DEV && !import.meta.env.SSR && import.meta.env.VITE_LOCAL_TOURBILLON === '1')
-export const vehicles = [su7Ultra, ...(yu7Enabled ? [yu7] : []), ...(tourbillonEnabled ? [tourbillon] : [])]
+export const vehicles = [su7Ultra, yu7]

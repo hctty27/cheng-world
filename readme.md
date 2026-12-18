@@ -153,20 +153,11 @@ Will do the following
 - https://gltf-transform.dev/cli
 - https://github.com/KhronosGroup/KTX-Software?tab=readme-ov-file
 - https://github.khronos.org/KTX-Software/ktxtools/toktx.html
-## SU7 Ultra
 
-本站只保留小米 SU7 Ultra；旧车辆存档会直接启动 Ultra。车库可查看车型，按 C 切换驾驶视角。车辆文件无法载入时，页面提供重试入口。
+## 车库
 
-本地开发：运行 `npm run dev`。验证和构建：运行 `npm run build`，构建产物包含 Ultra 模型和署名。
+本站默认驾驶小米 SU7 Ultra，也可在「设置 → 车库」切换到小米 YU7。之前保存的旧车型会回到 Ultra；若默认车型无法载入，页面提供重试入口。按 C 切换驾驶视角。
 
-本个人站点以非商业用途展示此模型。模型作者和许可见 [SU7 Ultra 模型署名与许可](local-assets/SU7-ULTRA-CREDITS.md)，模型不适用仓库代码许可证。
+YU7 使用自己的原车座舱，支持第一人称、方向盘联动、中控实时地图和实时后视镜，不复用 Ultra 座舱。普通 `npm run dev` 和 `npm run build` 均包含两台车，不需要预览环境变量。构建会按编号拼接 YU7 的四个模型分片，不重新压缩或替换模型。
 
-## 小米 YU7 · 分支预览
-
-正式站仍默认 SU7 Ultra。YU7 在 `feat/yu7` 的 Cloudflare 预览启用，本地运行 `VITE_LOCAL_YU7=1 npm run dev` 也可在设置 → 车库试车（PowerShell 先执行 `$env:VITE_LOCAL_YU7 = "1"`）。YU7 使用原模型的座舱和独立驾驶视角，支持第一人称与方向盘联动，不复用 Ultra 的座舱、车机或后视镜画面。
-
-YU7 模型署名与非商业 CC BY-NC-SA 4.0 许可见 [YU7-CREDITS.md](local-assets/YU7-CREDITS.md)；普通正式构建不含 YU7 模型。
-
-## 布加迪 Tourbillon · 分支预览
-
-同一 `feat/yu7` 预览还可选布加迪 Tourbillon。本地可单独用 `VITE_LOCAL_TOURBILLON=1 npm run dev`，或同时开启 YU7 和 Tourbillon。Tourbillon 可驾驶，带原车座舱第一人称、活动方向盘外圈和大地图标记；仪表盘保留原模型显示，不复用 Ultra 的车机或后视镜画面。模型作者、非商业 CC BY-NC-SA 4.0 许可及改动见 [TOURBILLON-CREDITS.md](local-assets/TOURBILLON-CREDITS.md)。正式构建不包含此模型。
+本个人站点以非商业用途展示这两款模型。作者、改动及 CC BY-NC-SA 4.0 许可见 [SU7 Ultra 模型署名](local-assets/SU7-ULTRA-CREDITS.md) 和 [YU7 模型署名](local-assets/YU7-CREDITS.md)；模型及贴图不适用仓库代码许可证。

@@ -36,16 +36,17 @@ function fixture(t, saved, catalog)
     return { manager: new VehicleManager(game, catalog), game, scene, paths, preferences }
 }
 
-test('Ultra-only garage has no classic, retro, or Pro model assets', () =>
+test('Production garage has only Ultra and YU7, with Ultra first', () =>
 {
-    assert.deepEqual(vehicles, [ su7Ultra ])
+    assert.deepEqual(vehicles, [ su7Ultra, yu7 ])
+    assert.equal(yu7.mapIcon, 'ui/map/player-yu7.svg')
     assert.equal(su7Ultra.mapIcon, 'ui/map/player-su7-ultra.svg')
     assert.ok(existsSync(new URL('../local-assets/xiaomi-su7-ultra.glb', import.meta.url)))
     for(const path of ['vehicle/default.glb','vehicle/oldSchool.glb','vehicle/xiaomi-su7-pro-2024.glb','vehicle/su7-cockpit.glb','ui/map/player-su7.webp'])
         assert.ok(!existsSync(new URL(`../static/${path}`, import.meta.url)), path)
 })
 
-for(const saved of [ undefined, 'xiaomi-su7-pro-2024', 'default', 'oldSchool', 'xiaomi-su7-ultra' ])
+for(const saved of [ undefined, 'xiaomi-su7-pro-2024', 'default', 'oldSchool', 'bugatti-tourbillon', 'xiaomi-su7-ultra' ])
 test(`An empty or saved ${saved} profile loads and records Ultra only`, async t =>
 {
     const { manager, scene, paths, preferences } = fixture(t, saved)
@@ -97,9 +98,9 @@ function yu7Fixture()
     return raw
 }
 
-test('Preview defaults to Ultra, switches YU7 in both directions and restores the last choice', async t =>
+test('Production defaults to Ultra, switches YU7 in both directions and restores the last choice', async t =>
 {
-    const { manager, game, scene, preferences } = fixture(t, undefined, [su7Ultra, yu7])
+    const { manager, game, scene, preferences } = fixture(t)
     const changes = []
     const yu7Source = yu7Fixture()
     game.visualVehicle = { replace: (model, next) => changes.push([model, next]) }
@@ -113,16 +114,15 @@ test('Preview defaults to Ultra, switches YU7 in both directions and restores th
     assert.equal(changes[0][0].getObjectByName('wheelCylinder').children.length, 3)
     assert.equal(changes[0][1], yu7)
     assert.equal(changes[1], yu7.fit)
-    assert.equal(new VehicleManager(game, [su7Ultra, yu7]).current, yu7)
-    assert.equal(new VehicleManager(game).current, su7Ultra)
+    assert.equal(new VehicleManager(game).current, yu7)
     await manager.select(su7Ultra)
     assert.equal(manager.current, su7Ultra)
     assert.equal(changes[3], su7Ultra.fit)
 })
 
-test('If the private saved YU7 model is absent, preview returns to Ultra without deleting either choice', async t =>
+test('If the saved YU7 model is absent, the game returns to Ultra without deleting either choice', async t =>
 {
-    const { manager, game, scene, preferences } = fixture(t, yu7.id, [su7Ultra, yu7])
+    const { manager, game, scene, preferences } = fixture(t, yu7.id)
     t.mock.method(console, 'warn', () => {})
     const paths = []
     game.resourcesLoader.load = async ([[, path]]) =>

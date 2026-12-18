@@ -15,8 +15,6 @@ export default {
     "garage.prev": "上一輛",
     "garage.next": "下一輛",
     "garage.ultraStartFailed": "SU7 Ultra 啟動失敗。請重試。",
-    "garage.tourbillon": "布加迪 Tourbillon",
-    "garage.tourbillonDetail": "2026 年式 · 混合動力超跑",
     "garage.yu7": "小米 YU7",
     "garage.yu7Detail": "2025 年式 · 純電 SUV",
     "garage.su7Ultra": "小米 SU7 Ultra",

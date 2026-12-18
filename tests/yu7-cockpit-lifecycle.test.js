@@ -21,7 +21,7 @@ test('Driver mirror dispatch renders only the selected vehicle, outside seat tra
     instance.entry = {}
     render()
     instance.entry = undefined
-    instance.game.vehicles.current.inlineCabin.profile = 'tourbillon'
+    instance.game.vehicles.current.inlineCabin.profile = 'unsupported'
     render()
     assert.deepEqual(invoked, [ 'yu7', 'ultra' ])
 })

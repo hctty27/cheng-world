@@ -4,10 +4,9 @@ import assert from 'node:assert/strict'
 import { BoxGeometry, Group, Mesh, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
-import { su7Ultra, yu7, tourbillon } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7 } from '../sources/data/vehicles.js'
 import { rigSu7Ultra, ultraCabinParts } from '../sources/Game/Vehicles/rigSu7Ultra.js'
 import { yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
-import { tourbillonCabinParts } from '../sources/Game/Vehicles/tourbillonCabinParts.js'
 
 function fixture(t, liveInstruments = false)
 {
@@ -465,39 +464,9 @@ test('YU7 uses its own camera and steering rim, restoring the windshield on chas
     assert.equal(windshield.visible, true)
     assert.equal(displays.mapScreen.mesh.visible, false)
     assert.equal(wheel.angle, 0)
-    game.vehicles.current = tourbillon
+    game.vehicles.current = su7Ultra
     game.visualVehicle.parts.chassis = new Group()
     update()
     assert.equal(wheel.wheel.parent, null)
     for(const part of steeringParts) assert.equal(part.parent, chassis)
-})
-
-
-test('Tourbillon isolates both front panes and steers its rim without turning the fixed instrument pod', t =>
-{
-    const {game,driving,chassis,update} = fixture(t,true)
-    game.vehicles.current = tourbillon
-    const panes=[new Group(),new Group()]
-    for(const pane of panes) pane.name=tourbillonCabinParts.windshield
-    const fixed = new Group()
-    const ring = new Group()
-    ring.name=tourbillonCabinParts.steeringWheel
-    fixed.add(ring)
-    chassis.add(fixed,...panes)
-    game.visualVehicle.wheels.steering=.45
-    driving.set('driver')
-    update()
-    assert.equal(driving.mode,'driver')
-    assert.equal(driving.ultraCockpit,undefined)
-    assert.equal(driving.yu7Cockpit,undefined)
-    assert.equal(ring.parent,driving.tourbillonSteering.wheel)
-    assert.ok(driving.tourbillonSteering.angle>0)
-    assert.ok(fixed.quaternion.w===1 && panes.every(pane=>!pane.visible))
-    driving.set('chase')
-    update()
-    assert.ok(panes.every(pane=>pane.visible))
-    assert.equal(driving.tourbillonSteering.angle,0)
-    game.visualVehicle.parts.chassis = new Group()
-    update()
-    assert.equal(ring.parent,fixed)
 })
