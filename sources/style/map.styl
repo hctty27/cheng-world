@@ -266,16 +266,10 @@
             content ''
             position absolute
             inset 0
-            background-image url('../ui/map/player-su7.webp')
+            background-image var(--vehicle-map-icon, url('../ui/map/player-su7.webp'))
             background-size contain
             background-repeat no-repeat
             background-position center
-
-        &[data-vehicle="default"]::after
-            background-image url('../ui/map/player.webp')
-
-        &[data-vehicle="oldSchool"]::after
-            background-image url('../ui/map/player-retro.webp')
     
     .location
         --size 40px

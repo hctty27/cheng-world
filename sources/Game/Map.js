@@ -107,13 +107,21 @@ export class Map
 
     updatePlayerVehicle()
     {
-        const vehicleId = this.game.vehicles?.current?.id
-        if(!vehicleId || vehicleId === this.player.vehicleId)
+        const vehicle = this.game.vehicles?.current
+        if(!vehicle?.id || vehicle.id === this.player.vehicleId)
             return
 
-        this.player.vehicleId = vehicleId
-        if(this.player.element.dataset)
-            this.player.element.dataset.vehicle = vehicleId
+        this.player.vehicleId = vehicle.id
+        const { element } = this.player
+        element.dataset.vehicle = vehicle.id
+        if(vehicle.mapIcon)
+        {
+            // Inline absolute URL keeps both domain-root and path previews
+            // independent of the location of the bundled stylesheet.
+            const icon = new URL(vehicle.mapIcon, element.ownerDocument.baseURI)
+            element.style.setProperty('--vehicle-map-icon', `url("${icon.href}")`)
+        }
+        else element.style.removeProperty('--vehicle-map-icon')
     }
     
     get textureUrl()

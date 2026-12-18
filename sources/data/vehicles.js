@@ -29,6 +29,7 @@ export const classic = { id: 'default', name: 'garage.classic', detail: 'garage.
 export const retro = { id: 'oldSchool', mapIcon: 'ui/map/player-retro.webp', fit: original }
 export const su7Ultra = {
     ...su7, id: 'xiaomi-su7-ultra', name: 'garage.su7Ultra', detail: 'garage.ultraDetail',
+    mapIcon: 'ui/map/player-su7-ultra.svg',
     // Eye in camera-local coordinates: left-hand seat, behind the actual steering wheel.
     inlineCabin: { eye: [ -0.26, -0.19, 0.08 ], pitch: -0.10 },
     fit: {
