@@ -11,7 +11,7 @@ import { createRiversideGift } from './RiversideGift.js'
 const treePosition = [42.8, 0, 48.6]
 const gifts = [
     // x, z, half-width, yaw, wrapping
-    [40.5, 47.65, .52, -.32, '#63243e'],
+    [40.8, 48.2, .52, -.32, '#63243e'],
     [43.4, 46.3, .39, .24, '#22594c'],
     [44.7, 48.0, .34, -.45, '#dcc5a0'],
     [41.1, 49.0, .29, .37, '#22594c']
