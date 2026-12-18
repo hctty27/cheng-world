@@ -1,3 +1,4 @@
+import { daybreakProgress } from '../../Cycles/dayCycleTiming.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../../Game.js'
 import { lerp, segmentCircleIntersection } from '../../utilities/maths.js'
@@ -1438,7 +1439,7 @@ export class CircuitArea extends Area
             // Day cycles
             this.game.dayCycles.override.start(
                 {
-                    progress: 0.85,
+                    progress: daybreakProgress(.5),
                     fogNearRatio: 0.65,
                     fogFarRatio: 1.25
                 },
