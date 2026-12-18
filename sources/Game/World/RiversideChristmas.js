@@ -7,11 +7,12 @@ import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { createFirHull, createRiversideFir } from './RiversideFir.js'
 import { createRiversideGift } from './RiversideGift.js'
 
-// On the landing-side grass, a few metres off the lower wooden bridge.
-const treePosition = [42.8, 0, 48.6]
+// Set back toward the river, with a clear gap between the fir and the interactive present.
+const treePosition = [43.3, 0, 50.15]
+const mainGiftPosition = [40.25, 49.5]
 const gifts = [
     // x, z, half-width, yaw, wrapping
-    [40.8, 48.2, .52, -.32, '#63243e'],
+    [...mainGiftPosition, .52, 0, '#63243e'],
     [43.4, 46.3, .39, .24, '#22594c'],
     [44.7, 48.0, .34, -.45, '#dcc5a0'],
     [41.1, 49.0, .29, .37, '#22594c']
@@ -162,7 +163,8 @@ export class RiversideChristmas
             const { group: gift, hinge } = createRiversideGift(wrapping.get(tint), this.gold, lining, index === 0)
             gift.scale.setScalar(width)
             gift.position.set(x, width * .96 + .035, z)
-            gift.rotation.y = yaw
+            // The lid hinges on local -Z. Point that edge away from the fir.
+            gift.rotation.y = index === 0 ? Math.atan2(treePosition[0] - x, treePosition[2] - z) : yaw
             const extent = width * .975
             const visual = { model: gift, parent: this.scene, updateMaterials: false, castShadow: false, receiveShadow: false }
             // The same stationary box is both the world collider and the visual interaction.
