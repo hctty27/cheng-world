@@ -99,7 +99,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
         </tr>
     </Teleport>
     <Teleport to=".js-menu .garage-inner">
-        <div class="garage-heading">
+        <div v-if="vehicles.length > 1" class="garage-heading">
             <button class="garage-prev" :aria-label="t('garage.prev')" @click="commands.browse(ui.garage.index - 1)">‹</button>
             <span class="garage-index">{{ pad(ui.garage.index + 1) }} / {{ pad(vehicles.length) }}</span>
             <button class="garage-next" :aria-label="t('garage.next')" @click="commands.browse(ui.garage.index + 1)">›</button>
@@ -115,6 +115,5 @@ const pad = (n: number) => String(n).padStart(2, '0')
             @click="commands.apply()">{{ t(ui.garage.action) }}</button>
         <div class="garage-status" role="status">{{ ui.garage.message ? t(ui.garage.message) : '' }}</div>
         <small v-if="vehicles[ui.garage.index]?.id === 'xiaomi-su7-ultra'" class="garage-credit"><a href="https://sketchfab.com/3d-models/2025-xiaomi-su7-ultra-5fd4113db0a846a4884f575de60b298e" target="_blank" rel="noopener noreferrer">2025 Xiaomi SU7 Ultra · Ddiaz Design</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a></small>
-        <small v-else class="garage-credit"><a href="https://sketchfab.com/3d-models/su7-7296a91633d74c6eb113010e2ed75eda" target="_blank" rel="noopener noreferrer">SU7 · s1657270997</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="./vehicle/SU7-CREDITS.txt" target="_blank" rel="noopener noreferrer">{{ t('garage.changes') }}</a></small>
     </Teleport>
 </template>

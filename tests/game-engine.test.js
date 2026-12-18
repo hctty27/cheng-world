@@ -4,7 +4,7 @@ import { GameEngine } from '../sources/engine/core/GameEngine.ts'
 import { tickOrder } from '../sources/engine/core/GameLoop.ts'
 import { Events } from '../sources/Game/Events.js'
 import { Map as MapPanel } from '../sources/Game/Map.js'
-import { su7, su7Ultra, classic, retro } from '../sources/data/vehicles.js'
+import { su7Ultra } from '../sources/data/vehicles.js'
 
 test('one animation source drives the legacy ordered ticker and stops before cleanup', async () => {
     const calls = []
@@ -81,7 +81,7 @@ test('map panel remount removes old pins, input bindings, teleport callbacks and
     let opens = 0
     const game = {
         terrain: { size: 192 }, domElement: new Element(),
-        vehicles: { current: su7 },
+        vehicles: { current: su7Ultra },
         player: { position: { x: 10, z: -20 } },
         physicalVehicle: { yRotation: 0.5 },
         modals: {
@@ -98,27 +98,15 @@ test('map panel remount removes old pins, input bindings, teleport callbacks and
     const destinations = []
     engine.mount('player', ctx => ctx.onDispose(ctx.events.on('teleport', id => destinations.push(id))))
     for (let i = 1; i <= 2; i++) {
-        game.vehicles.current = su7
+        game.vehicles.current = su7Ultra
         engine.mount('map', ctx => new MapPanel(game, ctx))
         modal.isOpen = true
         modal.events.trigger('open')
-        assert.equal(modal.element.dataset.vehicle, 'xiaomi-su7-pro-2024')
+        assert.equal(modal.element.dataset.vehicle, 'xiaomi-su7-ultra')
         assert.equal(modal.element.style.left, '55.2%')
         assert.equal(modal.element.style.top, '39.6%')
         assert.equal(modal.element.style.transform, 'rotate(-0.5rad)')
-        assert.equal(modal.element.style['--vehicle-map-icon'], 'url("https://preview.example/game/ui/map/player-su7.webp")')
-        for(const [ vehicle, icon ] of [
-            [ su7Ultra, 'player-su7-ultra.svg' ],
-            [ classic, 'player.webp' ],
-            [ retro, 'player-retro.webp' ]
-        ])
-        {
-            game.vehicles.current = vehicle
-            tickerEvents.trigger('tick')
-            assert.equal(modal.element.dataset.vehicle, vehicle.id)
-            assert.equal(modal.element.style['--vehicle-map-icon'], `url("https://preview.example/game/ui/map/${icon}")`)
-            assert.equal(modal.element.style.transform, 'rotate(-0.5rad)')
-        }
+        assert.equal(modal.element.style['--vehicle-map-icon'], 'url("https://preview.example/game/ui/map/player-su7-ultra.svg")')
         modal.events.trigger('open')
         const pin = [...pins][0]
         pin.dispatchEvent(new Event('click'))

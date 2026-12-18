@@ -11,6 +11,8 @@ const ultraModel = new URL('./local-assets/xiaomi-su7-ultra.glb', import.meta.ur
 
 // Only the dedicated Cloudflare review branch includes the non-commercial asset.
 const ultraReview = process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'feat/su7-ultra'
+if(process.env.WORKERS_CI === '1' && !ultraReview)
+    throw new Error('The Ultra-only branch must not be deployed outside its noncommercial Cloudflare preview.')
 const ultraReviewAssets = {
     name: 'su7-ultra-review-assets',
     apply: 'build',

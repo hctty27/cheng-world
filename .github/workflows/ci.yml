@@ -38,4 +38,7 @@ jobs:
         run: cp .env.example .env
 
       - name: Test and build
+        env:
+          WORKERS_CI: ${{ github.head_ref == 'feat/su7-ultra' && '1' || '0' }}
+          WORKERS_CI_BRANCH: ${{ github.head_ref }}
         run: npm run build

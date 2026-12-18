@@ -220,7 +220,6 @@ export class Reveal
 
             this.game.overlay.moveOnTop()
 
-            this.game.view.driving.scheduleCabin()
             this.game.server.start()
 
             this.game.menu.preopen()
