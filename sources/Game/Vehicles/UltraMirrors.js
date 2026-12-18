@@ -1,8 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { mountUltraDisplay } from './ultraDisplayMount.js'
 
 const up = new THREE.Vector3(0, 1, 0)
-const centerMirror = mountUltraDisplay({ center: [ .1932, -.1384, 0 ], width: .1532, height: .0374, inset: .0025, clearance: .0032 })
 
 function feed(kind, glass)
 {
@@ -18,37 +16,72 @@ function feed(kind, glass)
     }
 }
 
+export function splitUltraCabinMirrorGlass(chassis)
+{
+    const frame = chassis.getObjectsByProperty('isMesh', true)
+        .find(mesh => /carInternal_Frame.*phong21/i.test(mesh.name))
+    const bakedGeometry = frame?.geometry
+    const position = bakedGeometry?.getAttribute('position')
+    if(!position) return undefined
+
+    // The glass is part of the asset's interior-frame primitive. Isolate the
+    // measured rear-facing flat surface, excluding the beveled glass sides,
+    // frame and upper mount. Work in the mounted car's (+X-forward) axes.
+    chassis.updateWorldMatrix(true, true)
+    const toChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert().multiply(frame.matrixWorld)
+    const local = Array.from({ length: position.count }, (_, i) =>
+        new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(toChassis))
+    const inside = p => Math.abs(p.x - .193203) < .0006 &&
+        p.y >= -.1566 && p.y <= -.1202 && Math.abs(p.z) < .0762
+    const retained = [], lens = []
+    const edge = new THREE.Vector3(), normal = new THREE.Vector3()
+    const { index } = bakedGeometry
+    const count = index ? index.count : position.count
+    const getIndex = i => index ? index.getX(i) : i
+    for(let i = 0; i < count; i += 3)
+    {
+        const a = getIndex(i), b = getIndex(i + 1), c = getIndex(i + 2)
+        if(inside(local[a]) && inside(local[b]) && inside(local[c]) &&
+            normal.subVectors(local[b], local[a]).cross(edge.subVectors(local[c], local[a])).normalize().x < -.99)
+            lens.push(a, b, c)
+        else retained.push(a, b, c)
+    }
+    if(!lens.length) return undefined
+
+    // Reuse the actual polygons at the actual depth. Remove their baked
+    // counterparts while the feed is shown so there is no z-fight or inset.
+    const housing = bakedGeometry.clone()
+    housing.setIndex(retained)
+    const bounds = new THREE.Box3().setFromPoints(lens.map(i => local[i]))
+    const span = bounds.getSize(new THREE.Vector3())
+    const xyz = [], uv = []
+    for(const i of lens)
+    {
+        const point = local[i]
+        xyz.push(point.x, point.y, point.z)
+        uv.push(1 - (point.z - bounds.min.z) / Math.max(span.z, .001),
+            1 - (point.y - bounds.min.y) / Math.max(span.y, .001))
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    return { frame, bakedGeometry, housing, geometry }
+}
+
 function cabinMirror(chassis)
 {
-    // The glass is baked into the Ultra's carInternal_Frame geometry, so
-    // place the live lens directly over the measured rear-facing glass island.
-    const shape = new THREE.Shape()
-    shape.moveTo(-.082, .021)
-    shape.quadraticCurveTo(-.088, .021, -.089, .012)
-    shape.lineTo(-.086, -.015)
-    shape.quadraticCurveTo(-.085, -.023, -.075, -.023)
-    shape.lineTo(.075, -.023)
-    shape.quadraticCurveTo(.085, -.023, .086, -.015)
-    shape.lineTo(.089, .012)
-    shape.quadraticCurveTo(.088, .021, .082, .021)
-    shape.closePath()
-    const geometry = new THREE.ShapeGeometry(shape)
-    const { uv, position } = geometry.attributes
-    for(let i = 0; i < uv.count; i++)
-        uv.setXY(i, .5 - position.getX(i) / .178, .5 - position.getY(i) / .044)
+    const surface = splitUltraCabinMirrorGlass(chassis)
+    if(!surface) return undefined
     const mount = new THREE.Group()
     mount.name = 'ultraInteriorMirror'
-    mount.position.set(...centerMirror.center)
-    mount.rotation.y = -Math.PI / 2
-    mount.scale.set(centerMirror.width / .178, centerMirror.height / .044, 1)
     mount.visible = false
     chassis.add(mount)
-    const glass = new THREE.Mesh(geometry)
+    const glass = new THREE.Mesh(surface.geometry)
     const display = feed('cabin', glass)
     glass.material.dispose()
     glass.material = display.material
     mount.add(glass)
-    return { ...display, mount }
+    return { ...display, mount, frame: surface.frame, bakedGeometry: surface.bakedGeometry, housing: surface.housing }
 }
 
 function leftMirror(chassis)
@@ -115,6 +148,7 @@ export class UltraMirrors
             {
                 feed.mount.visible = value
                 feed.glass.visible = false
+                feed.frame.geometry = feed.bakedGeometry
             }
             else
             {
@@ -162,7 +196,11 @@ export class UltraMirrors
             feed.ready = true
             feed.glass.material = feed.material
             if(feed.geometry) feed.glass.geometry = feed.geometry
-            if(feed.mount) feed.glass.visible = true
+            if(feed.mount)
+            {
+                feed.frame.geometry = feed.housing
+                feed.glass.visible = true
+            }
         }
     }
 
@@ -177,6 +215,7 @@ export class UltraMirrors
             {
                 feed.mount.removeFromParent()
                 feed.glass.geometry.dispose()
+                feed.housing.dispose()
             }
             else feed.geometry.dispose()
         }

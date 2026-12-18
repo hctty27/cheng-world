@@ -13,7 +13,12 @@ function fixture()
     left.position.z = -.72
     right.position.z = .72
     left.rotation.y = right.rotation.y = -Math.PI / 2
-    chassis.add(left, right)
+    const frame = new Mesh(new PlaneGeometry(.149, .034), new MeshBasicMaterial())
+    frame.name = 'carInternal_Frame_lambert2_phong21_0'
+    frame.rotation.y = -Math.PI / 2
+    frame.position.set(.193203, -.1384, 0)
+    const originalFrame = frame.geometry
+    chassis.add(left, right, frame)
     const initialMaterial = left.material, initialGeometry = left.geometry
     const mirrors = new UltraMirrors(chassis)
     const calls = []
@@ -29,16 +34,17 @@ function fixture()
         ticker: { elapsed: 0 }, quality: { level: 0 }, scene: {}, rendering: { renderer },
         physicalVehicle: { renderPose: { position: new Vector3(4,1,8), quaternion: new Quaternion() } }
     }
-    return { chassis, left, right, initialMaterial, initialGeometry, mirrors, calls, renderer, game }
+    return { chassis, left, right, frame, originalFrame, initialMaterial, initialGeometry, mirrors, calls, renderer, game }
 }
 
 test('Ultra adds one cabin mirror and maps the original left lens, never the right', () =>
 {
-    const { mirrors, game, left, right, calls, initialMaterial, initialGeometry, chassis, renderer } = fixture()
+    const { mirrors, game, left, right, frame, originalFrame, calls, initialMaterial, initialGeometry, chassis, renderer } = fixture()
     const before = renderer.activeTarget
     const [ center, side ] = mirrors.feeds
     assert.equal(side.glass, left)
     assert.equal(center.mount.visible, false)
+    assert.equal(frame.geometry, originalFrame)
     mirrors.render(game)
     assert.equal(calls.length, 0)
     mirrors.active = true
@@ -52,6 +58,8 @@ test('Ultra adds one cabin mirror and maps the original left lens, never the rig
     assert.equal(renderer.activeTarget, before)
     assert.ok(chassis.visible)
     assert.ok(center.glass.visible)
+    assert.equal(frame.geometry, center.housing)
+    assert.equal(center.glass.geometry.getAttribute('position').count, 6)
     assert.equal(left.material.map, side.target.texture)
     assert.equal(right.material, initialMaterial)
     assert.equal(right.geometry, initialGeometry)
@@ -66,6 +74,7 @@ test('Ultra adds one cabin mirror and maps the original left lens, never the rig
     assert.equal(left.material, initialMaterial)
     assert.equal(left.geometry, initialGeometry)
     assert.equal(center.mount.visible, false)
+    assert.equal(frame.geometry, originalFrame)
     mirrors.dispose()
     assert.equal(chassis.getObjectByName('ultraInteriorMirror'), undefined)
 })
