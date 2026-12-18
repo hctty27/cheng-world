@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Events } from '../Events.js'
+import { updateRoadWetness, wetRoadSpeedWeight } from './wetRoadGrip.js'
 import { lerp, smoothstep, smallestAngle } from '../utilities/maths.js'
 
 export class PhysicsVehicle
@@ -35,6 +36,7 @@ export class PhysicsVehicle
         }
         this.frameDistance = 0
         this.xzSpeed = 0
+        this.roadWetness = 0
         this.forwardSpeed = 0
         this.speed = 0
         this.suspensionsHeights = {
@@ -487,6 +489,9 @@ export class PhysicsVehicle
 
     updatePrePhysics(dt)
     {
+        this.roadWetness = updateRoadWetness(this.roadWetness, this.game.weather, dt)
+        const roadGrip = wetRoadSpeedWeight(this.roadWetness, this.xzSpeed)
+
         // Engine force
         const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting)
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
@@ -510,6 +515,9 @@ export class PhysicsVehicle
             engineForce = 0
         }
 
+        // Only meaningful braking loses delivery on a wet surface. The idle
+        // brake/parking hold and engine force are unaffected.
+        const wetBrakeDemand = smoothstep(brake, .2, .8)
         brake *= this.brakeAmplitude * dt
 
         // Steer
@@ -527,18 +535,21 @@ export class PhysicsVehicle
         this.controller.setWheelSteering(0, steer)
         this.controller.setWheelSteering(1, steer)
 
+        const waterSurface = this.game.world?.waterSurface
         for(let i = 0; i < 4; i++)
         {
-            this.controller.setWheelSideFrictionStiffness(i, stiffness)
-            this.controller.setWheelBrake(i, brake)
+            const groundObject = this.controller.wheelGroundObject(i)
+            const onIce = Boolean(groundObject && waterSurface && groundObject.parent() === waterSurface.ice.physical.body)
+            const wetGrip = groundObject && !onIce && this.controller.wheelIsInContact(i) ? roadGrip : 0
+            this.controller.setWheelSideFrictionStiffness(i, stiffness * (1 - .12 * wetGrip))
+            this.controller.setWheelBrake(i, brake * (1 - .15 * wetGrip * wetBrakeDemand))
             this.controller.setWheelEngineForce(i, engineForce)
             this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]])
             this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]])
 
-            const groundObject = this.controller.wheelGroundObject(i)
-            const waterSurface = this.game.world?.waterSurface
-            const onIce = Boolean(groundObject && waterSurface && groundObject.parent() === waterSurface.ice.physical.body)
-            const frictionSlip = onIce ? lerp(this.wheels.settings.frictionSlip, 0.04, waterSurface.iceRatio.value) : this.wheels.settings.frictionSlip
+            const frictionSlip = onIce
+                ? lerp(this.wheels.settings.frictionSlip, 0.04, waterSurface.iceRatio.value)
+                : this.wheels.settings.frictionSlip * (1 - .16 * wetGrip)
             this.controller.setWheelFrictionSlip(i, frictionSlip)
         }
 

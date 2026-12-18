@@ -6,6 +6,7 @@ import { yu7CabinParts } from './rigYu7.js'
 import { Yu7Steering } from './Yu7Steering.js'
 import { Yu7Displays } from './Yu7Displays.js'
 import { Yu7Mirrors } from './Yu7Mirrors.js'
+import { Yu7AmbientTrim } from './Yu7AmbientTrim.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
 const key = 'cheng-world.view'
@@ -248,20 +249,22 @@ export class DrivingView
         const chassis = car?.parts.chassis
         if(this.yu7Cockpit && this.yu7Cockpit.chassis !== chassis)
         {
-            const { steering, displays, mirrors } = this.yu7Cockpit
+            const { steering, displays, mirrors, ambient } = this.yu7Cockpit
             steering.dispose()
             displays.dispose()
             mirrors.dispose()
+            ambient.dispose()
             this.yu7Cockpit = null
         }
         if(!show)
         {
             if(this.yu7Cockpit)
             {
-                const { steering, displays, mirrors } = this.yu7Cockpit
+                const { steering, displays, mirrors, ambient } = this.yu7Cockpit
                 steering.reset()
                 displays.active = false
                 mirrors.active = false
+                ambient.hide()
             }
             return
         }
@@ -269,13 +272,15 @@ export class DrivingView
             chassis,
             steering: new Yu7Steering(chassis),
             displays: new Yu7Displays(chassis),
-            mirrors: new Yu7Mirrors(chassis)
+            mirrors: new Yu7Mirrors(chassis),
+            ambient: new Yu7AmbientTrim(chassis)
         }
-        const { steering, displays, mirrors } = this.yu7Cockpit
+        const { steering, displays, mirrors, ambient } = this.yu7Cockpit
         const { ticker } = this.game
         steering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
         displays.update(this.game, this.yaw)
         mirrors.active = true
+        ambient.update(this.game.dayCycles?.progress)
     }
 
     renderMirrors()

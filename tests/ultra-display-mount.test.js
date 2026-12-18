@@ -5,6 +5,8 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three/webgpu'
+import { createUltraAmbientTrim, ultraAmbientStrength } from '../sources/Game/Vehicles/UltraAmbientTrim.js'
+import { dayCycleStops } from '../sources/Game/Cycles/dayCycleTiming.js'
 import { ultraScreens } from '../sources/Game/Vehicles/UltraCockpit.js'
 import { splitUltraSteeringGeometry, ultraSteeringAxis, ultraSteeringCenter } from '../sources/Game/Vehicles/UltraSteering.js'
 import { splitUltraCabinMirrorGlass } from '../sources/Game/Vehicles/UltraMirrors.js'
@@ -107,4 +109,35 @@ test('Actual Ultra dashboard clears the display planes and preserves the OEM mir
             }
         }
     }
+
+    const trim = createUltraAmbientTrim(chassis)
+    assert.ok(trim, 'the amber strip mounts on the exact compressed dashboard trim')
+    assert.equal(trim.visible, false)
+    assert.equal(trim.material.depthTest, true)
+    assert.equal(trim.material.depthWrite, false)
+    assert.ok(Math.max(...trim.material.color.toArray()) <= 1, 'surface color does not contribute HDR glow/bloom')
+    const tape = trim.geometry.getAttribute('position')
+    assert.equal(tape.count, 50)
+    for(let i = 0; i < tape.count; i += 2)
+    {
+        const p = new THREE.Vector3().fromBufferAttribute(tape, i)
+        p.lerp(new THREE.Vector3().fromBufferAttribute(tape, i + 1), .5)
+        ray.set(p, new THREE.Vector3(1, 0, 0))
+        ray.far = .0032
+        assert.ok(ray.intersectObjects(dash, false).length, 'each sample hugs the native dashboard')
+        const direction = p.clone().sub(eye)
+        ray.set(eye, direction.clone().normalize())
+        ray.far = direction.length() - 1e-5
+        assert.equal(ray.intersectObjects(dash, false).length, 0, 'driver sees the strip without moving the dashboard')
+    }
+})
+
+test('Amber trim turns off in full daylight and eases in/out over the actual dusk and dawn', () =>
+{
+    const [, [, dayEnd], [, dusk], [, nightStart], [, nightEnd], [, dawn], [, dayStart]] = dayCycleStops
+    for(const phase of [0, dayEnd, dayStart, .92, 1, NaN, undefined]) assert.equal(ultraAmbientStrength(phase), 0)
+    for(const phase of [nightStart, .5, nightEnd]) assert.ok(Math.abs(ultraAmbientStrength(phase) - 1) < 1e-10)
+    for(const phase of [dusk, dawn]) assert.ok(Math.abs(ultraAmbientStrength(phase) - .5) < 1e-10)
+    assert.ok(ultraAmbientStrength(dusk + .01) > ultraAmbientStrength(dusk - .01))
+    assert.ok(ultraAmbientStrength(dawn + .01) < ultraAmbientStrength(dawn - .01))
 })

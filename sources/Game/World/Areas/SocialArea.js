@@ -1,3 +1,4 @@
+import { daybreakProgress } from '../../Cycles/dayCycleTiming.js'
 import * as THREE from 'three/webgpu'
 import { InteractivePoints } from '../../InteractivePoints.js'
 import socialData from '../../../data/social.js'
@@ -257,7 +258,7 @@ export class SocialArea extends Area
                 // Day cycles
                 this.game.dayCycles.override.start(
                     {
-                        progress: 0.87
+                        progress: daybreakProgress(.7)
                     },
                     0
                 )

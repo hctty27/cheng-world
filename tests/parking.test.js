@@ -188,3 +188,90 @@ test('Rapier wheels sample live ice and recover normal grip on dry ground', t =>
     game.world.waterSurface = null
     check(normal)
 })
+
+function wetTestDrive(t, { rain = 0, snow = 0, speed = 12, steer = 0, brake = 0, ice = false, airborne = false })
+{
+    const { car, player, tick, game } = fixture(t, vehicles[0])
+    game.weather = { rain: { value: rain }, snow: { value: snow } }
+    tick(60, 1200) // Forty simulated seconds, close to steady wetness.
+    assert.equal(car.wheels.inContactCount, 4)
+    if(ice)
+    {
+        game.world.waterSurface = {
+            ice: { physical: { body: car.controller.wheelGroundObject(0).parent() } },
+            iceRatio: { value: 1 }
+        }
+    }
+    if(airborne)
+    {
+        car.flip.jump()
+        tick(60, 8)
+        assert.equal(car.wheels.inContactCount, 0)
+    }
+
+    const origin = car.position.clone()
+    const forward = car.forward.clone()
+    const heading = car.yRotation
+    // Start every comparison from the same velocity, regardless of wetness.
+    const body = car.chassis.physical.body
+    const velocity = forward.clone().multiplyScalar(speed)
+    if(airborne) velocity.y = 6
+    body.setLinvel(velocity, true)
+    car.speed = car.xzSpeed = speed
+    player.steering = steer
+    player.braking = brake
+    return { car, player, tick, game, origin, heading }
+}
+
+test('Rapier: sustained rain slightly increases stopping distance under hard braking; drizzle stays dry', t =>
+{
+    function stop(options)
+    {
+        const { car, tick, origin } = wetTestDrive(t, { brake: 1, ...options })
+        let frames = 0
+        do tick()
+        while(car.xzSpeed > .3 && ++frames < 160)
+        assert.ok(frames < 160)
+        return car.position.clone().sub(origin).length()
+    }
+    const dry = stop({})
+    const wet = stop({ rain: .7 })
+    assert.ok(wet > dry * 1.05 && wet < dry * 1.28, JSON.stringify({ dry, wet }))
+    assert.equal(stop({ rain: .03 }), dry)
+    assert.equal(stop({ rain: .7, snow: 1 }), dry)
+    assert.equal(stop({ rain: .7, speed: 2 }), stop({ speed: 2 }))
+    const dryBrisk = stop({ speed: 5.5 })
+    const wetBrisk = stop({ rain: .7, speed: 5.5 })
+    assert.ok(wetBrisk > dryBrisk * 1.01 && wetBrisk < dryBrisk * 1.2, JSON.stringify({ dryBrisk, wetBrisk }))
+})
+
+test('Rapier: the same fast steering input gives a little less turn-in on a wet road', t =>
+{
+    function turn(options)
+    {
+        const { car, tick, heading } = wetTestDrive(t, { steer: .8, ...options })
+        tick(60, 12)
+        return { angle: Math.abs(car.yRotation - heading), speed: car.xzSpeed }
+    }
+    const dry = turn({})
+    const wet = turn({ rain: .7 })
+    assert.ok(wet.angle < dry.angle * .995 && wet.angle > dry.angle * .72, JSON.stringify({ dry, wet }))
+    assert.ok(wet.speed > dry.speed * .80, JSON.stringify({ dry, wet }))
+    assert.deepEqual(turn({ rain: .7, speed: 2 }), turn({ speed: 2 }))
+    const dryBrisk = turn({ speed: 5.5 })
+    const wetBrisk = turn({ rain: .7, speed: 5.5 })
+    assert.ok(wetBrisk.angle < dryBrisk.angle * .995 && wetBrisk.angle > dryBrisk.angle * .8, JSON.stringify({ dryBrisk, wetBrisk }))
+})
+
+test('Rapier: wetness changes neither airborne tire settings nor simulated braking on ice', t =>
+{
+    function state(options)
+    {
+        const { car, tick } = wetTestDrive(t, { brake: 1, steer: .5, ...options })
+        tick()
+        return [car.controller.wheelBrake(0), car.controller.wheelFrictionSlip(0),
+            car.controller.wheelSideFrictionStiffness(0), car.position.clone()]
+    }
+    assert.deepEqual(state({ airborne: true, rain: .7 }), state({ airborne: true }))
+    assert.deepEqual(state({ ice: true, rain: .7 }), state({ ice: true }))
+})

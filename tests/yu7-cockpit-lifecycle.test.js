@@ -38,14 +38,15 @@ test('YU7 cockpit hides in chase and restores its original parts when the vehicl
         set active(value) { seen.push(kind + '.' + value) },
         dispose: () => seen.push(kind + '.dispose')
     })
-    const instance = { yu7Cockpit: { chassis, steering, displays: component('displays'), mirrors: component('mirrors') } }
+    const ambient = { hide: () => seen.push('ambient.hide'), dispose: () => seen.push('ambient.dispose') }
+    const instance = { yu7Cockpit: { chassis, steering, displays: component('displays'), mirrors: component('mirrors'), ambient } }
     const update = car => DrivingView.prototype.updateYu7Cockpit.call(instance, car, false)
     update({ parts: { chassis } })
     assert.equal(instance.yu7Cockpit.chassis, chassis)
     update({ parts: { chassis: {} } })
     assert.equal(instance.yu7Cockpit, null)
     assert.deepEqual(seen, [
-        'steering.reset', 'displays.false', 'mirrors.false',
-        'steering.dispose', 'displays.dispose', 'mirrors.dispose'
+        'steering.reset', 'displays.false', 'mirrors.false', 'ambient.hide',
+        'steering.dispose', 'displays.dispose', 'mirrors.dispose', 'ambient.dispose'
     ])
 })

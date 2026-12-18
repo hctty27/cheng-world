@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { CockpitMap } from './CockpitMap.js'
 import { UltraMirrors } from './UltraMirrors.js'
 import { mountUltraDisplay } from './ultraDisplayMount.js'
+import { createUltraAmbientTrim, ultraAmbientStrength } from './UltraAmbientTrim.js'
 
 import { splitUltraSteeringGeometry, ultraSteeringAxis, ultraSteeringCenter } from './UltraSteering.js'
 
@@ -55,6 +56,7 @@ export class UltraCockpit
         this.cluster = this.screen(480, 144, ultraScreens.speed, 'ultraSpeedometer')
         this.map = new CockpitMap(this.mapScreen)
         this.mirrors = new UltraMirrors(chassis)
+        this.ambientTrim = createUltraAmbientTrim(chassis)
     }
 
     screen(width, height, spec, name)
@@ -81,6 +83,7 @@ export class UltraCockpit
         this.mirrors.active = active
         this.mapScreen.mesh.visible = active
         this.cluster.mesh.visible = active
+        if(!active && this.ambientTrim) this.ambientTrim.visible = false
         if(!active && this.wheelAngle)
         {
             this.wheelAngle = 0
@@ -94,6 +97,12 @@ export class UltraCockpit
         this.wheelAngle = ultraWheelAngle(this.wheelAngle, steering, game.ticker.deltaScaled ?? game.ticker.delta ?? 0)
         this.pivot.quaternion.setFromAxisAngle(ultraSteeringAxis, this.wheelAngle)
         this.updateSpeed(speed)
+        if(this.ambientTrim)
+        {
+            const strength = ultraAmbientStrength(game.dayCycles?.progress)
+            this.ambientTrim.material.opacity = strength * .68
+            this.ambientTrim.visible = strength > .001
+        }
         if(game.map && game.terrain && game.respawns && game.i18n)
             this.map.update(game, heading)
     }
@@ -122,6 +131,12 @@ export class UltraCockpit
     {
         this.active = false
         this.mirrors.dispose()
+        if(this.ambientTrim)
+        {
+            this.ambientTrim.removeFromParent()
+            this.ambientTrim.geometry.dispose()
+            this.ambientTrim.material.dispose()
+        }
         if(this.fixedColumn)
         {
             this.fixedColumn.removeFromParent()

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Cycles } from './Cycles.js'
+import { dayCycleDuration, dayCycleIntervals, dayCycleStops } from './dayCycleTiming.js'
 
 const presets = {
     day:   { revealColor: new THREE.Color('#5f7dff'), revealIntensity: 12, electricField: 0, temperature: 5, lightColor: new THREE.Color('#ffd2c2'), lightIntensity: 1.2, shadowColor: new THREE.Color('#6d3fff'), fogColorA: new THREE.Color('#00ffff'), fogColorB: new THREE.Color('#9b89ff'), fogNearRatio: 0.315, fogFarRatio: 1.25 },
@@ -13,7 +14,7 @@ export class DayCycles extends Cycles
     constructor()
     {
         const forcedProgress = import.meta.env.VITE_DAY_CYCLE_PROGRESS ? parseFloat(import.meta.env.VITE_DAY_CYCLE_PROGRESS) : null
-        super('🕜 Day Cycles', 4 * 60, forcedProgress, false)
+        super('🕜 Day Cycles', dayCycleDuration, forcedProgress, false)
     }
 
     get presets()
@@ -48,24 +49,11 @@ export class DayCycles extends Cycles
             }
         }
 
-        return [
-            [
-                { properties: presets.day, stop: 0.0 }, // day
-                { properties: presets.day, stop: 0.15 }, // day
-                { properties: presets.dusk, stop: 0.25 }, // Dusk
-                { properties: presets.night, stop: 0.35 }, // Night
-                { properties: presets.night, stop: 0.6 }, // Night
-                { properties: presets.dawn, stop: 0.8 }, // Dawn
-                { properties: presets.day, stop: 0.9 }, // day
-            ]
-        ]
+        return [ dayCycleStops.map(([ preset, stop ]) => ({ properties: presets[preset], stop })) ]
     }
 
     getIntervalDescriptions()
     {
-        return [
-            { name: 'night', start: 0.25, end: 0.7 },
-            { name: 'deepNight', start: 0.35, end: 0.6 },
-        ]
+        return dayCycleIntervals
     }
 }
