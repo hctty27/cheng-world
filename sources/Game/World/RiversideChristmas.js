@@ -10,6 +10,7 @@ import { createRiversideGift } from './RiversideGift.js'
 // Set back toward the river, with a clear gap between the fir and the interactive present.
 const treePosition = [43.3, 0, 50.15]
 const mainGiftPosition = [40.25, 49.5]
+const giftInteractionRadius = 4.8
 const gifts = [
     // x, z, half-width, yaw, wrapping
     [...mainGiftPosition, .52, 0, '#63243e'],
@@ -312,8 +313,12 @@ export class RiversideChristmas
     setGiftInteraction()
     {
         const { inputs, interactivePoints, i18n } = this.game
-        // Keep the interaction in the original gift's spot on the bridge side.
-        const p = new THREE.Vector3(41.2, 1.20, 46.1)
+        // The label is centered between the decorations, but reachable from the path.
+        const p = new THREE.Vector3(
+            (treePosition[0] + mainGiftPosition[0]) * .5,
+            1.20,
+            (treePosition[2] + mainGiftPosition[1]) * .5
+        )
         this.point = interactivePoints.create(
             p,
             () => i18n.t('christmas.openGift'),
@@ -322,7 +327,8 @@ export class RiversideChristmas
             () => this.openGift(p),
             () => inputs.interactiveButtons.addItems(['interact']),
             () => inputs.interactiveButtons.removeItems(['interact']),
-            () => inputs.interactiveButtons.removeItems(['interact'])
+            () => inputs.interactiveButtons.removeItems(['interact']),
+            giftInteractionRadius
         )
     }
 
@@ -330,7 +336,7 @@ export class RiversideChristmas
     {
         const { player, inputs, physicalVehicle } = this.game
         if(!inputs.filters.has('wandering')) return
-        if(Math.hypot(player.position.x - position.x, player.position.z - position.z) >= 2.5) return
+        if(Math.hypot(player.position.x - position.x, player.position.z - position.z) >= giftInteractionRadius) return
         if(Math.abs(physicalVehicle.xzSpeed) > 1.35) return
         const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
         if(!reduce) this.playSnow()
