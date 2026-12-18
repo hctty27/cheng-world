@@ -507,11 +507,14 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     glass.name = 'carGlass_front_1_su7Pro_Windows_0'
     const steeringWheel = new Mesh()
     steeringWheel.name = 'carInternal_SteeringWheel_SW_Texture_0'
-    source.add(glass, steeringWheel)
+    const sideGlass = new Mesh()
+    sideGlass.name = 'carGlass_front_2_Side_2_Car glass_Windows_0'
+    source.add(glass, steeringWheel, sideGlass)
     const template = rigSu7Ultra(source, su7Ultra.fit)
     template.getObjectByName(ultraCabinParts.steeringWheel).userData.droppedByClone = true
     const chassis = template.clone().getObjectByName('chassis')
     const pane = chassis.getObjectByName(ultraCabinParts.windshield)
+    const sidePane = chassis.getObjectByName(ultraCabinParts.driverWindow)
     const wheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
     assert.equal(wheel.userData.droppedByClone, undefined)
     game.vehicles.current = su7Ultra
@@ -532,7 +535,7 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     eye.y += 0.08
     const orientation = driving.cabinOrientation(pose, 0, new Quaternion())
     assert.ok(view.camera.position.distanceTo(eye.applyQuaternion(orientation).add(pose.position)) < 1e-8)
-    assert.ok(chassis.visible && !pane.visible && !driving.cockpit.root.visible)
+    assert.ok(chassis.visible && !pane.visible && !sidePane.visible && !driving.cockpit.root.visible)
     const ultra = driving.ultraCockpit
     assert.equal(wheel.parent, ultra.pivot)
     assert.ok(ultra.wheelAngle > 0 && ultra.cluster.mesh.visible && ultra.mapScreen.mesh.visible)
@@ -540,7 +543,7 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     assert.ok(paint.some(([op]) => op === 'drawImage'))
     driving.set('chase')
     update()
-    assert.ok(chassis.visible && pane.visible)
+    assert.ok(chassis.visible && pane.visible && sidePane.visible)
     assert.ok(!ultra.cluster.mesh.visible && !ultra.mapScreen.mesh.visible && ultra.wheelAngle === 0)
     driving.set('driver')
     update()
@@ -548,6 +551,6 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     game.vehicles.current = classic
     game.visualVehicle.parts.chassis = new Group()
     update()
-    assert.ok(pane.visible && chassis.visible)
+    assert.ok(pane.visible && sidePane.visible && chassis.visible)
     assert.equal(chassis.getObjectByName('ultraCenterMap'), undefined)
 })

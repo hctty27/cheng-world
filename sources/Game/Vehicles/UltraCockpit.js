@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { CockpitMap } from './CockpitMap.js'
+import { UltraMirrors } from './UltraMirrors.js'
 
 const steeringAxis = new THREE.Vector3(-0.914, 0.406, 0).normalize()
 const wheelPivot = [ 0.2323, -0.3682, -0.2567 ]
@@ -40,6 +41,7 @@ export class UltraCockpit
         this.mapScreen = this.screen(640, 384, ultraScreens.map, 'ultraCenterMap')
         this.cluster = this.screen(480, 144, ultraScreens.speed, 'ultraSpeedometer')
         this.map = new CockpitMap(this.mapScreen)
+        this.mirrors = new UltraMirrors(chassis)
     }
 
     screen(width, height, spec, name)
@@ -63,6 +65,7 @@ export class UltraCockpit
 
     set active(active)
     {
+        this.mirrors.active = active
         this.mapScreen.mesh.visible = active
         this.cluster.mesh.visible = active
         if(!active && this.wheelAngle)
@@ -105,6 +108,7 @@ export class UltraCockpit
     dispose()
     {
         this.active = false
+        this.mirrors.dispose()
         this.wheelParent?.attach(this.wheel)
         this.pivot.removeFromParent()
         for(const { mesh, texture } of [ this.mapScreen, this.cluster ])

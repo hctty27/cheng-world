@@ -3,6 +3,7 @@ import { Box3, Group, Vector3 } from 'three'
 // The site's Object3D.clone override copies names, not userData.
 export const ultraCabinParts = {
     windshield: 'ultraDriverWindshield',
+    driverWindow: 'ultraDriverWindow',
     steeringWheel: 'ultraFactorySteeringWheel'
 }
 
@@ -34,6 +35,9 @@ export function rigSu7Ultra(source, fit)
     {
         if(node.isMesh && /carGlass_front_1.*_Windows_0/i.test(node.name))
             node.name = ultraCabinParts.windshield
+        // This transmissive pane covers every ray from the driver to the left lens.
+        if(node.isMesh && /carGlass_front_2_Side_2.*_Windows_0/i.test(node.name))
+            node.name = ultraCabinParts.driverWindow
         if(node.isMesh && /carInternal_SteeringWheel/i.test(node.name))
             node.name = ultraCabinParts.steeringWheel
     })
