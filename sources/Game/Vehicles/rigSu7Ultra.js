@@ -22,6 +22,13 @@ export function rigSu7Ultra(source, fit)
     wheelContainer.add(cylinder)
     scene.add(chassis, wheelContainer)
     body.add(raw)
+    // This glass is tinted and exported one-sided. Keep exterior windows for
+    // chase/garage, but remove this pane from first-person rendering only.
+    raw.traverse(node =>
+    {
+        if(node.isMesh && /carGlass_front_1.*_Windows_0/i.test(node.name))
+            node.userData.driverWindshield = true
+    })
     raw.scale.multiplyScalar(200 / 3)
     raw.rotation.y += Math.PI / 2
     raw.updateWorldMatrix(true, true)

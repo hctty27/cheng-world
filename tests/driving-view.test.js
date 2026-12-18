@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
+import { Group, PerspectiveCamera, Quaternion, Vector3, Euler } from 'three/webgpu'
 import { reverseEngaged, DrivingView } from '../sources/Game/Vehicles/DrivingView.js'
 import { Cockpit } from '../sources/Game/Vehicles/Cockpit.js'
 import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
-import { su7, classic } from '../sources/data/vehicles.js'
+import { su7, su7Ultra, classic } from '../sources/data/vehicles.js'
 
 function fixture(t)
 {
@@ -477,4 +477,35 @@ test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
     assert.ok(camera.quaternion.angleTo(settled) < 1e-6)
     assert.ok(camera.position.distanceTo(settledPos) < 1e-6)
     assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).z > 0.5)
+})
+
+test('Ultra keeps its own interior visible, follows chassis and restores the windshield', t =>
+{
+    const { game, view, driving, chassis, update } = fixture(t)
+    const pane = new Group()
+    pane.userData.driverWindshield = true
+    const dash = new Group()
+    chassis.add(pane, dash)
+    game.vehicles.current = su7Ultra
+    game.visualVehicle.bodyOffset = () => 0.08
+    const pose = game.physicalVehicle.renderPose
+    pose.quaternion = new Quaternion().setFromEuler(new Euler(0.28, 0.12, -0.16))
+    driving.cockpit = Object.assign(Object.create(Cockpit.prototype), { root: new Group(), inset: {} })
+    driving.set('driver')
+    update()
+    const eye = new Vector3(...su7Ultra.inlineCabin.eye)
+    eye.y += 0.08
+    const orientation = driving.cabinOrientation(pose, 0, new Quaternion())
+    assert.ok(view.camera.position.distanceTo(eye.applyQuaternion(orientation).add(pose.position)) < 1e-8)
+    assert.ok(chassis.visible && dash.visible && !pane.visible && !driving.cockpit.root.visible)
+    driving.set('chase')
+    update()
+    assert.ok(chassis.visible && pane.visible)
+    driving.set('driver')
+    update()
+    assert.ok(!pane.visible)
+    game.vehicles.current = classic
+    game.visualVehicle.parts.chassis = new Group()
+    update()
+    assert.ok(pane.visible && chassis.visible)
 })

@@ -363,6 +363,16 @@ export class VisualVehicle
         this.screenPosition = new THREE.Vector2(0, 0)
     }
 
+    bodyOffset()
+    {
+        const { physicalVehicle, player } = this.game
+        const fit = this.vehicle.fit
+        if(!fit.closeFenders || physicalVehicle.wheels.inContactCount !== 4 || !player.suspensions.every(state => state === 'low'))
+            return 0
+        const mean = physicalVehicle.wheels.items.reduce((sum, wheel) => sum + wheel.suspensionLength, 0) / 4
+        return clamp(-fit.wheelY - mean, -0.16, 0.16)
+    }
+
     update()
     {
         const physicalVehicle = this.game.physicalVehicle
@@ -373,14 +383,9 @@ export class VisualVehicle
         
         // Align the sedan's short wheel arches with the average suspension travel.
         // Leave raised suspension and jumps under the controller's normal control.
-        let bodyOffset = 0
         const fit = this.vehicle.fit
-        if(fit.closeFenders && physicalVehicle.wheels.inContactCount === 4 && this.game.player.suspensions.every(state => state === 'low'))
-        {
-            const mean = physicalVehicle.wheels.items.reduce((sum, wheel) => sum + wheel.suspensionLength, 0) / 4
-            bodyOffset = clamp(-fit.wheelY - mean, -0.16, 0.16)
-            this.parts.chassis.translateY(bodyOffset)
-        }
+        const bodyOffset = this.bodyOffset()
+        this.parts.chassis.translateY(bodyOffset)
 
         // Wheels
         this.wheels.steering += ((this.game.player.steering * physicalVehicle.steeringAmplitude) - this.wheels.steering) * this.game.ticker.deltaScaled * 16

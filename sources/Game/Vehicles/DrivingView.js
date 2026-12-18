@@ -120,6 +120,12 @@ export class DrivingView
 
     async prepareStart(timeout = 1500)
     {
+        if(this.wantsInlineCabin())
+        {
+            if(!this.reducedMotion?.matches && this.game.canvasElement)
+                this.prepareGlass()
+            return
+        }
         if(!this.wantsCabin()) return
         let timer
         try
@@ -202,7 +208,7 @@ export class DrivingView
     beginEntry()
     {
         const chase = this.mode === 'chase'
-        if(this.reducedMotion?.matches || (!chase && (!this.wantsCabin() || !this.cockpit))) return
+        if(this.reducedMotion?.matches || (!chase && !this.wantsInlineCabin() && (!this.wantsCabin() || !this.cockpit))) return
         const { camera } = this.game.view
         const { position, forward } = this.game.physicalVehicle.renderPose
         const distance = camera.position.distanceTo(position)
@@ -211,7 +217,7 @@ export class DrivingView
         const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
         const angle = rotation.y - Math.atan2(-forward.x, -forward.z)
         this.entry = {
-            chase, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
+            chase, vehicle: this.game.vehicles.current, distance, focus, fov: camera.fov, pitch: rotation.x, roll: rotation.z,
             quaternion: camera.quaternion.clone(),
             turn: Math.atan2(Math.sin(angle), Math.cos(angle)),
             elapsed: 0, last: this.frameTime(), eye: new THREE.Vector3()
@@ -233,7 +239,8 @@ export class DrivingView
         entry.elapsed += clamp(now - entry.last, 0, 1000 / 30)
         entry.last = now
         const p = entry.elapsed / (entry.chase ? 1250 : 1550)
-        const valid = entry.chase ? this.mode === 'chase' : this.wantsCabin()
+        const valid = entry.chase ? this.mode === 'chase' :
+            (this.wantsCabin() || this.wantsInlineCabin()) && this.game.vehicles.current === entry.vehicle
         if(!active || !valid || p >= 1 || this.reducedMotion?.matches)
         {
             entry.layer?.remove()
@@ -297,6 +304,26 @@ export class DrivingView
         // the orbit continuously to zero without changing cameras at the glass.
         camera.position.copy(e.focus).lerp(e.eye, THREE.MathUtils.smoothstep(p, 0, 0.52))
         camera.translateZ(e.radius)
+    }
+
+    wantsInlineCabin()
+    {
+        return this.mode === 'driver' && Boolean(this.game.vehicles.current?.inlineCabin)
+    }
+
+    setDriverWindshield(chassis)
+    {
+        if(chassis === this.inlineChassis) return
+        for(const [ pane, visible ] of this.inlinePanes ?? [])
+            pane.visible = visible
+        this.inlineChassis = chassis
+        this.inlinePanes = []
+        chassis?.traverse(pane =>
+        {
+            if(!pane.userData.driverWindshield) return
+            this.inlinePanes.push([ pane, pane.visible ])
+            pane.visible = false
+        })
     }
 
     wantsCabin()
@@ -380,17 +407,20 @@ export class DrivingView
         const changeDirection = this.reversing !== reverse
         this.reversing = reverse
         const cabin = interior && this.wantsCabin()
+        const inline = interior && this.wantsInlineCabin()
+        this.setDriverWindshield(inline ? car.parts.chassis : undefined)
+        const hideExterior = interior && !inline
         if(car?.antenna)
             car.antenna.head.visible = !interior
 
         if(this.cockpit && this.cockpit.root.visible !== cabin)
             this.cockpit.visible = cabin
-        if(this.hidden && (!interior || this.hidden !== car.parts.chassis))
+        if(this.hidden && (!hideExterior || this.hidden !== car.parts.chassis))
         {
             this.hidden.visible = true
             this.hidden = null
         }
-        if(interior)
+        if(hideExterior)
         {
             this.hidden = car.parts.chassis
             this.hidden.visible = false
@@ -438,7 +468,12 @@ export class DrivingView
         if(driver)
         {
             const sedan = game.vehicles.current === su7
-            this.seat.set(sedan ? -0.26 : 0, sedan ? -0.18 : 0.42, 0).applyQuaternion(this.orientation)
+            const inlineCabin = game.vehicles.current?.inlineCabin
+            const eye = inlineCabin?.eye ?? (sedan ? [ -0.26, -0.18, 0 ] : [ 0, 0.42, 0 ])
+            this.seat.set(...eye)
+            if(inlineCabin) this.seat.y += car.bodyOffset?.() ?? 0
+            this.seat.applyQuaternion(this.orientation)
+            pitch = inlineCabin?.pitch ?? pitch
             camera.position.add(this.seat)
         }
         else
