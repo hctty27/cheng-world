@@ -122,8 +122,6 @@ export default {
     "circuit.time": "你的用時{0}{1}",
     "circuit.missed": "很遺憾，這次未能進入前十名。",
     "christmas.openGift": "打開聖誕禮物",
-    "christmas.title": "聖誕快樂",
-    "christmas.wish": "願你一路有燈，想去的地方都能慢慢抵達。",
     "circuit.lastResult": "查看上次成績",
     "circuit.finishOffline": "這是本次本機用時。排行榜未連線，無法提交這次成績。",
     "circuit.finishUnverified": "本次沒有有效的連線計時，無法上榜。請連線後重新開賽。",

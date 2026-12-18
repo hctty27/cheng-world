@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { color, uniform, vec4 } from 'three/tsl'
 import gsap from 'gsap'
+import { alea } from 'seedrandom'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
@@ -41,6 +42,7 @@ export class RiversideChristmas
         this.setTree()
         this.setGifts()
         this.setGuideLights()
+        this.setSnow()
         this.setGiftInteraction()
         game.scene.add(this.scene)
 
@@ -70,12 +72,15 @@ export class RiversideChristmas
         tree.traverse(object =>
         {
             if(!object.isMesh) return
-            object.material = object.name === 'emissive' ? this.warmLight : this.pine
+            if(object.name === 'emissive') object.visible = false
+            else object.material = this.pine
         })
 
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.28, .38, .5, 8), this.base)
         trunk.position.set(treePosition[0], .24, treePosition[2])
         this.scene.add(trunk, tree)
+        this.decorateTree(body)
+        this.setNightGlints()
 
         // Only the solid trunk collides; the old path and parking area stay clear.
         this.game.objects.add(null, {
@@ -85,10 +90,99 @@ export class RiversideChristmas
         })
     }
 
+    decorateTree(body)
+    {
+        body.updateWorldMatrix(true, false)
+        const ray = new THREE.Raycaster()
+        const origin = new THREE.Vector3()
+        const direction = new THREE.Vector3()
+        const mark = new THREE.Object3D()
+        const decorate = (geometry, material, count, place) =>
+        {
+            const mesh = new THREE.InstancedMesh(geometry, material, count)
+            let n = 0
+            for(let i = 0; i < count; i++)
+            {
+                const [angle, height, scale] = place(i)
+                const x = Math.cos(angle)
+                const z = Math.sin(angle)
+                ray.set(origin.set(treePosition[0] + 3 * x, height, treePosition[2] + 3 * z), direction.set(-x, 0, -z))
+                const hit = ray.intersectObject(body, false)[0]
+                if(!hit) continue
+                mark.position.copy(hit.point).addScaledVector(direction, -scale * .62)
+                mark.scale.setScalar(scale)
+                mark.updateMatrix()
+                mesh.setMatrixAt(n++, mark.matrix)
+            }
+            mesh.count = n
+            this.scene.add(mesh)
+        }
+
+        const sphere = new THREE.IcosahedronGeometry(1, 1)
+        decorate(sphere, this.warmLight, 90, i =>
+            [i * .39, .62 + i * .047, i % 4 === 0 ? .059 : .041])
+        const ruby = new MeshDefaultMaterial({ colorNode: color('#b62d48') })
+        decorate(sphere, ruby, 21, i =>
+            [i * 2.39996, .72 + (i % 7) * .494 + .075 * Math.floor(i / 7), .103])
+        decorate(sphere, this.gold, 12, i =>
+            [i * 2.63 + .52, .84 + (i % 6) * .57 + .07 * Math.floor(i / 6), .078])
+
+        const outline = new THREE.Shape()
+        for(let i = 0; i < 10; i++)
+        {
+            const angle = Math.PI / 2 + i * Math.PI / 5
+            const r = i % 2 ? .22 : .48
+            const x = Math.cos(angle) * r
+            const y = Math.sin(angle) * r
+            if(i === 0) outline.moveTo(x, y)
+            else outline.lineTo(x, y)
+        }
+        outline.closePath()
+        const geometry = new THREE.ExtrudeGeometry(outline, {
+            depth: .10, bevelThickness: .035, bevelSize: .035, bevelSegments: 1
+        })
+        const star = new THREE.Mesh(geometry, this.warmLight)
+        star.position.set(treePosition[0], 5.56, treePosition[2])
+        star.rotation.y = Math.PI / 3
+        this.scene.add(star)
+    }
+
+    setNightGlints()
+    {
+        const count = this.game.quality.level === 0 ? 14 : 8
+        const glints = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), this.warmLight, count)
+        glints.position.set(...treePosition)
+        glints.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+        glints.frustumCulled = false
+        glints.visible = false
+        glints.userData.preventPreRender = true
+        this.scene.add(glints)
+        const light = new THREE.Object3D()
+        this.game.ticker.events.on('tick', () =>
+        {
+            const p = this.game.player.position
+            glints.visible = this.night && Math.hypot(p.x - treePosition[0], p.z - treePosition[2]) < 24
+            if(!glints.visible) return
+
+            const t = this.game.ticker.elapsed
+            for(let i = 0; i < count; i++)
+            {
+                const angle = i * 2.39996 + t * (i % 2 ? .14 : -.12)
+                const height = .65 + i / count * 3.7 + .15 * Math.sin(t * .8 + i)
+                const radius = 2.32 - height * .26 + .17 * Math.cos(t * .55 + i * 2.2)
+                light.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius)
+                light.scale.setScalar(.024 + .010 * Math.sin(t * .75 + i * 1.8))
+                light.updateMatrix()
+                glints.setMatrixAt(i, light.matrix)
+            }
+            glints.instanceMatrix.needsUpdate = true
+        }, 10)
+    }
+
     setGifts()
     {
         const wrapping = new Map()
-        this.gifts = gifts.map(([x, z, width, yaw, tint]) =>
+        this.gifts = gifts.map(([x, z, width, yaw, tint], index) =>
         {
             if(!wrapping.has(tint))
                 wrapping.set(tint, new MeshDefaultMaterial({ colorNode: color(tint) }))
@@ -102,7 +196,32 @@ export class RiversideChristmas
                 if(object.isMesh)
                     object.material = object.name === 'giftRibbon' ? this.gold : wrapping.get(tint)
             })
-            this.scene.add(gift)
+            // The first gift is the stationary interaction marker. The other three
+            // are light, sleeping props, using the same sync and reset as the map's objects.
+            if(index === 0)
+            {
+                this.scene.add(gift)
+            }
+            else
+            {
+                const extent = width * .957
+                const object = this.game.objects.add(
+                    { model: gift, parent: this.scene, updateMaterials: false, castShadow: false, receiveShadow: false },
+                    {
+                        type: 'dynamic',
+                        position: gift.position.clone(),
+                        rotation: gift.quaternion.clone(),
+                        mass: .075,
+                        friction: .60,
+                        restitution: .17,
+                        linearDamping: .38,
+                        angularDamping: .7,
+                        sleeping: true,
+                        colliders: [{ shape: 'cuboid', parameters: [extent, extent, extent], category: 'object' }]
+                    }
+                )
+                object.physical.body.enableCcd(true)
+            }
             return gift
         })
     }
@@ -119,6 +238,64 @@ export class RiversideChristmas
             lamp.position.set(x, .388, z)
             this.scene.add(post, lamp)
         }
+    }
+
+    setSnow()
+    {
+        const rng = alea('riverside-gift-snow')
+        this.flakes = Array.from({ length: 36 }, () =>
+        {
+            const angle = rng() * Math.PI * 2
+            const radius = .65 + Math.sqrt(rng()) * 3
+            return {
+                x: Math.cos(angle) * radius,
+                z: Math.sin(angle) * radius,
+                y: 1.9 + 3.6 * rng(),
+                delay: rng() * .45,
+                fall: 1.0 + rng() * .45,
+                size: .024 + rng() * .035,
+                phase: rng() * Math.PI * 2
+            }
+        })
+        this.snow = new THREE.InstancedMesh(
+            new THREE.OctahedronGeometry(1),
+            new THREE.MeshBasicNodeMaterial({ color: '#f7f3ff' }),
+            this.flakes.length
+        )
+        this.snow.name = 'giftSnow'
+        this.snow.position.set(...treePosition)
+        this.snow.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+        this.snow.visible = false
+        this.snow.frustumCulled = false
+        this.snow.userData.preventPreRender = true
+        this.scene.add(this.snow)
+    }
+
+    playSnow()
+    {
+        const clock = { value: 0 }
+        const flake = new THREE.Object3D()
+        const paint = () =>
+        {
+            for(let i = 0; i < this.flakes.length; i++)
+            {
+                const seed = this.flakes[i]
+                const t = clock.value - seed.delay
+                const y = seed.y - t * seed.fall
+                const fade = THREE.MathUtils.smoothstep(t, 0, .3) *
+                    (1 - THREE.MathUtils.smoothstep(clock.value, 2.15, 3)) *
+                    THREE.MathUtils.smoothstep(y, .18, .65)
+                flake.position.set(seed.x + .3 * t + .28 * Math.sin(t * 1.9 + seed.phase), y, seed.z + .26 * Math.cos(t + seed.phase))
+                flake.rotation.set(t, seed.phase, t * .65)
+                flake.scale.setScalar(seed.size * fade)
+                flake.updateMatrix()
+                this.snow.setMatrixAt(i, flake.matrix)
+            }
+            this.snow.instanceMatrix.needsUpdate = true
+        }
+        paint()
+        this.snow.visible = true
+        gsap.to(clock, { value: 3, duration: 3, ease: 'none', onUpdate: paint, onComplete: () => { this.snow.visible = false } })
     }
 
     updateGlow()
@@ -144,7 +321,7 @@ export class RiversideChristmas
 
     openGift(position)
     {
-        const { player, inputs, physicalVehicle, notifications } = this.game
+        const { player, inputs, physicalVehicle } = this.game
         if(!inputs.filters.has('wandering')) return
         if(Math.hypot(player.position.x - position.x, player.position.z - position.z) >= 2.5) return
         if(Math.abs(physicalVehicle.xzSpeed) > 1.35) return
@@ -152,11 +329,8 @@ export class RiversideChristmas
         if(now - this.openedAt < 8500) return
         this.openedAt = now
 
-        notifications.show(
-            '<div role="status"><div class="festive-title" data-i18n="christmas.title"></div><div class="festive-message" data-i18n="christmas.wish"></div></div>',
-            'christmas', 7, null, 'riverside-christmas'
-        )
-        if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+        if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+            this.playSnow()
 
         const scale = this.gifts[0].scale
         const width = gifts[0][2]
