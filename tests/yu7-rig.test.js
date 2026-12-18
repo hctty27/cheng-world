@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three'
 import { rigYu7, yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
+import { Yu7Steering, yu7SteeringAxis, yu7SteeringCenter } from '../sources/Game/Vehicles/Yu7Steering.js'
 import { yu7MapFace } from '../sources/Game/Vehicles/Yu7Displays.js'
 import { yu7 } from '../sources/data/vehicles.js'
 
@@ -69,6 +70,46 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
     // Verify the map sits immediately in front of the native center screen.
     const chassis = drivingClone.getObjectByName('chassis')
     chassis.updateWorldMatrix(true, true)
+
+    const wheelParts = drivingClone.getObjectsByProperty('name', yu7CabinParts.steeringWheel)
+    const outerRim = wheelParts.find(part => /SteeringWheel_Top_4/.test(part.parent.name))
+    const position = outerRim.geometry.getAttribute('position')
+    const rimToChassis = chassis.matrixWorld.clone().invert().multiply(outerRim.matrixWorld)
+    const point = new THREE.Vector3(), uniqueGrips = new Set(), residuals = []
+    for(let i = 0; i < position.count; i++)
+    {
+        point.fromBufferAttribute(position, i).applyMatrix4(rimToChassis).sub(yu7SteeringCenter)
+        if(Math.abs(point.z) < .07) continue
+        const key = point.toArray().join(',')
+        if(uniqueGrips.has(key)) continue
+        uniqueGrips.add(key)
+        const depth = point.dot(yu7SteeringAxis)
+        const radius = Math.sqrt(point.lengthSq() - depth ** 2)
+        residuals.push(Math.abs(Math.hypot(radius - .10938, depth) - .01254))
+    }
+    residuals.sort((a, b) => a - b)
+    assert.ok(residuals.length > 500 && residuals[Math.floor(residuals.length / 2)] < .002,
+        'new axis runs through the actual circular grip cross sections')
+    const oldCenter = new THREE.Vector3(.2, -.348, -.2604)
+    const oldAxis = new THREE.Vector3(-.906, .424, 0).normalize()
+    const nativeRimOrbit = yu7SteeringCenter.clone().sub(oldCenter).applyAxisAngle(oldAxis, 2.2).add(oldCenter)
+    assert.ok(nativeRimOrbit.distanceTo(yu7SteeringCenter) > .038, 'old hub centroid drifted visibly at full steering')
+
+    const factoryParents = wheelParts.map(p => p.parent)
+    const column = chassis.getObjectsByProperty('isMesh', true).find(mesh => /SteeringWheel_Bottom/.test(mesh.name))
+    const matrixBefore = column.matrixWorld.clone()
+    const pivot = new Yu7Steering(chassis)
+    for(const part of wheelParts) assert.equal(part.parent, pivot.wheel)
+    const up = new THREE.Vector3(yu7SteeringAxis.y, -yu7SteeringAxis.x, 0)
+    for(let i = 0; i < 6; i++) pivot.update(.5, .1)
+    assert.ok(up.clone().applyQuaternion(pivot.wheel.quaternion).z < 0, 'positive input rotates the top of the rim left')
+    for(let i = 0; i < 6; i++) pivot.update(-.5, .1)
+    assert.ok(up.clone().applyQuaternion(pivot.wheel.quaternion).z > 0, 'negative input rotates the top of the rim right')
+    chassis.updateWorldMatrix(true, true)
+    assert.ok(column.matrixWorld.equals(matrixBefore), 'indicator and wiper column are fixed')
+    pivot.dispose()
+    for(const [i, part] of wheelParts.entries()) assert.equal(part.parent, factoryParents[i])
+
     const dash = chassis.getObjectsByProperty('isMesh', true).filter(mesh => /carInternal_Dashboard/i.test(mesh.name))
     assert.equal(dash.length, 1)
     const eye = new THREE.Vector3(-.10, -.16, -.26), ray = new THREE.Raycaster()
