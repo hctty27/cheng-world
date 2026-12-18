@@ -1,6 +1,7 @@
 import { Events } from '../Events.js'
 import * as THREE from 'three/webgpu'
 import { Cockpit } from './Cockpit.js'
+import { UltraCockpit } from './UltraCockpit.js'
 import { su7 } from '../../data/vehicles.js'
 
 const modes = [ 'overhead', 'chase', 'driver' ]
@@ -311,6 +312,29 @@ export class DrivingView
         return this.mode === 'driver' && Boolean(this.game.vehicles.current?.inlineCabin)
     }
 
+    updateUltraCockpit(car, show, speed)
+    {
+        const chassis = car?.parts.chassis
+        if(this.ultraCockpit && this.ultraCockpit.chassis !== chassis)
+        {
+            this.ultraCockpit.dispose()
+            this.ultraCockpit = null
+        }
+        if(!show)
+        {
+            if(this.ultraCockpit) this.ultraCockpit.active = false
+            return
+        }
+        if(!this.ultraCockpit && this.ultraCockpitChassis !== chassis)
+        {
+            this.ultraCockpitChassis = chassis
+            let steeringWheel
+            chassis.traverse(node => { if(node.userData.ultraSteeringWheel) steeringWheel = node })
+            if(steeringWheel) this.ultraCockpit = new UltraCockpit(chassis, steeringWheel)
+        }
+        this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
+    }
+
     setDriverWindshield(chassis)
     {
         if(chassis === this.inlineChassis) return
@@ -443,7 +467,11 @@ export class DrivingView
         const entering = !this.active || this.lastMode !== this.mode
         this.lastMode = this.mode
         this.active = active
-        if(!active) return
+        if(!active)
+        {
+            this.updateUltraCockpit(car, false)
+            return
+        }
 
         view.focusPoint.isTracking = true
         const dt = game.ticker.delta
@@ -512,6 +540,7 @@ export class DrivingView
         {
             this.approachSeat(camera, progress)
         }
+        this.updateUltraCockpit(car, inline, body.xzSpeed)
         if(cabin && this.cockpit)
         {
             this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse, this.orientation)

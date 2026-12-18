@@ -28,6 +28,8 @@ export function rigSu7Ultra(source, fit)
     {
         if(node.isMesh && /carGlass_front_1.*_Windows_0/i.test(node.name))
             node.userData.driverWindshield = true
+        if(node.isMesh && /carInternal_SteeringWheel/i.test(node.name))
+            node.userData.ultraSteeringWheel = true
     })
     raw.scale.multiplyScalar(200 / 3)
     raw.rotation.y += Math.PI / 2

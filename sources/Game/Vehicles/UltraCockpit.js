@@ -1,0 +1,112 @@
+import * as THREE from 'three/webgpu'
+import { CockpitMap } from './CockpitMap.js'
+
+const steeringAxis = new THREE.Vector3(-0.914, 0.406, 0).normalize()
+const wheelPivot = [ 0.2323, -0.3682, -0.2567 ]
+
+// Screen dimensions and locations are in the rig's body coordinates (+X forward).
+const screens = {
+    map: { center: [ 0.35545, -0.35011, 0.0019 ], width: 0.225, height: 0.145, tilt: -0.260 },
+    speed: { center: [ 0.41096, -0.33517, -0.2567 ], width: 0.128, height: 0.028, tilt: -0.290 }
+}
+
+export function ultraWheelAngle(previous, steer, dt)
+{
+    const target = THREE.MathUtils.clamp((Number.isFinite(steer) ? steer : 0) * 4.4, -2.7, 2.7)
+    return THREE.MathUtils.damp(previous, target, 13, THREE.MathUtils.clamp(dt, 0, 0.1))
+}
+
+export function ultraSpeedKmh(speed)
+{
+    return Number.isFinite(speed) ? Math.round(Math.abs(speed) * 3.6) : 0
+}
+
+export class UltraCockpit
+{
+    constructor(chassis, steeringWheel)
+    {
+        this.chassis = chassis
+        this.wheel = steeringWheel
+        this.wheelParent = steeringWheel.parent
+        this.pivot = new THREE.Group()
+        this.pivot.name = 'ultraSteeringPivot'
+        this.pivot.position.set(...wheelPivot)
+        chassis.add(this.pivot)
+        this.pivot.attach(steeringWheel)
+
+        this.wheelAngle = 0
+        this.mapScreen = this.screen(640, 384, screens.map, 'ultraCenterMap')
+        this.cluster = this.screen(480, 144, screens.speed, 'ultraSpeedometer')
+        this.map = new CockpitMap(this.mapScreen)
+    }
+
+    screen(width, height, spec, name)
+    {
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const texture = new THREE.CanvasTexture(canvas)
+        texture.colorSpace = THREE.SRGBColorSpace
+        const mesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(spec.width, spec.height),
+            new THREE.MeshBasicMaterial({ map: texture, toneMapped: false })
+        )
+        mesh.name = name
+        mesh.position.set(...spec.center)
+        mesh.rotation.set(spec.tilt, -Math.PI / 2, 0, 'YXZ')
+        mesh.visible = false
+        this.chassis.add(mesh)
+        return { mesh, texture, ctx: canvas.getContext('2d') }
+    }
+
+    set active(active)
+    {
+        this.mapScreen.mesh.visible = active
+        this.cluster.mesh.visible = active
+        if(!active && this.wheelAngle)
+        {
+            this.wheelAngle = 0
+            this.pivot.quaternion.identity()
+        }
+    }
+
+    update(game, heading, steering, speed)
+    {
+        this.active = true
+        this.wheelAngle = ultraWheelAngle(this.wheelAngle, steering, game.ticker.deltaScaled ?? game.ticker.delta ?? 0)
+        this.pivot.quaternion.setFromAxisAngle(steeringAxis, this.wheelAngle)
+        this.map.update(game, heading)
+
+        const kmh = ultraSpeedKmh(speed)
+        if(this.kmh === kmh) return
+        this.kmh = kmh
+        const { ctx, texture } = this.cluster
+        ctx.fillStyle = '#07101a'
+        ctx.fillRect(0, 0, 480, 144)
+        ctx.fillStyle = '#7de7fa'
+        ctx.fillRect(0, 138, Math.min(kmh / 160, 1) * 480, 6)
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#ffffff'
+        ctx.font = 'bold 108px sans-serif'
+        ctx.fillText(String(kmh), 215, 110)
+        ctx.fillStyle = '#a0e6fa'
+        ctx.font = 'bold 30px sans-serif'
+        ctx.fillText('km/h', 390, 108)
+        texture.needsUpdate = true
+    }
+
+    dispose()
+    {
+        this.active = false
+        this.wheelParent.attach(this.wheel)
+        this.pivot.removeFromParent()
+        for(const { mesh, texture } of [ this.mapScreen, this.cluster ])
+        {
+            mesh.removeFromParent()
+            texture.dispose()
+            mesh.material.dispose()
+            mesh.geometry.dispose()
+        }
+        this.map.image.onload = this.map.image.onerror = null
+    }
+}
