@@ -4,13 +4,13 @@ import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 't
 
 export class Terrain
 {
-    constructor(game, size, subdivisions)
+    constructor(game)
     {
         this.game = game
 
-        this.subdivision = subdivisions
-        this.size = size
-        this.cellSize = size / subdivisions
+        this.subdivision = 128
+        this.size = 192
+        this.cellSize = this.size / this.subdivision
 
         if(this.game.debug.active)
         {

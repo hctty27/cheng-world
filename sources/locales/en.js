@@ -1,22 +1,6 @@
 import { profileMessages } from '../data/profile.js'
 
 export default {
-    "track.title": "Valley Circuit",
-    "track.loading": "Loading circuit…",
-    "track.failed": "Loading failed",
-    "track.route": "Jump to checkpoint",
-    "track.ramp": "Ramp",
-    "track.bridge": "Bridge",
-    "track.underpass": "Underpass",
-    "track.bend": "Bend",
-    "track.speed": "Speed",
-    "track.surface": "Height",
-    "track.chunks": "tiles",
-    "track.keys": "WASD drive · Space brake · Shift boost · R reset",
-    "track.reset": "Reset",
-    "track.reverse": "Rev",
-    "track.brake": "Brake",
-    "track.forward": "Go",
     ...profileMessages('en'),
     "controls.interact": "Interact",
     "controls.unstuck": "Unstuck",

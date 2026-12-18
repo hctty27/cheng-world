@@ -114,7 +114,7 @@ export class Player
                 volume: 0,
                 onPlaying: (item) =>
                 {
-                    const defaultElevation = this.game.environment.groundHeight(this.game.physicalVehicle.position) + 1.08
+                    const defaultElevation = 1.08
                     const inAirEffect = remapClamp(Math.abs(this.game.physicalVehicle.position.y - defaultElevation), 0, 2, 1, 0)
                     const speedEffect = Math.min(1, this.game.physicalVehicle.xzSpeed * 0.1)
                     item.volume = inAirEffect * speedEffect * 0.25

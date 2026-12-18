@@ -12,6 +12,7 @@ const original = {
 
 export const su7 = {
     id: 'xiaomi-su7-pro-2024', name: 'garage.su7', detail: 'garage.jadeGrey',
+    mapIcon: 'ui/map/player-su7.webp',
     electric: true, fixedPaint: true, separateReverseLights: true,
     fit: {
         x: 1, z: 0.563, radius: 0.24, wheelY: -0.74, restLength: 1.07,
@@ -24,6 +25,6 @@ export const su7 = {
         ]
     }
 }
-export const classic = { id: 'default', name: 'garage.classic', detail: 'garage.rewards', fit: original }
-export const retro = { id: 'oldSchool', fit: original }
+export const classic = { id: 'default', name: 'garage.classic', detail: 'garage.rewards', mapIcon: 'ui/map/player.webp', fit: original }
+export const retro = { id: 'oldSchool', mapIcon: 'ui/map/player-retro.webp', fit: original }
 export const vehicles = [ su7, classic ]

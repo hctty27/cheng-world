@@ -5,11 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode development",
-    "prebuild": "npm run typecheck && npm run map:validate && npm test",
+    "prebuild": "npm run typecheck && npm test",
     "build": "vite build --mode production",
     "preview": "vite preview",
-    "map:validate": "node scripts/validate-maps.js",
-    "map:optimize": "node scripts/compress.js static --out .map-build",
     "compress": "node scripts/compress.js static/",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test"

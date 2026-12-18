@@ -2,18 +2,19 @@ import * as THREE from 'three/webgpu'
 
 export class Respawns
 {
-    constructor(markers, defaultName, spawnHeight)
+    constructor(game, defaultName = 'landing')
     {
+        this.game = game
         this.defaultName = defaultName
 
-        this.setItems(markers, spawnHeight)
+        this.setItems()
     }
 
-    setItems(markers, spawnHeight)
+    setItems()
     {
         this.items = new Map()
 
-        for(const child of markers)
+        for(const child of this.game.resources.respawnsReferencesModel.scene.children)
         {
             child.rotation.reorder('YXZ')
 
@@ -28,7 +29,7 @@ export class Respawns
                 name: name,
                 position: new THREE.Vector3(
                     child.position.x,
-                    spawnHeight ?? child.position.y,
+                    4,
                     child.position.z
                 ),
                 rotation: child.rotation.y

@@ -22,7 +22,7 @@ export class Floor
 
         this.setVisual()
         this.setPhysical()
-        if(this.game.water) this.setBedRock()
+        this.setBedRock()
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -179,7 +179,6 @@ export class Floor
         this.mesh.position.z = Math.round(this.game.view.optimalArea.position.z / this.cellSize) * this.cellSize
 
         // Bedrock
-        if(!this.bedRock) return
         if(
             Math.abs(this.game.player.position.x) > this.game.terrain.size / 2 - this.bedRock.halfWidth ||
             Math.abs(this.game.player.position.z) > this.game.terrain.size / 2 - this.bedRock.halfWidth
