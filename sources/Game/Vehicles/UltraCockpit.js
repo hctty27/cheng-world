@@ -5,9 +5,11 @@ const steeringAxis = new THREE.Vector3(-0.914, 0.406, 0).normalize()
 const wheelPivot = [ 0.2323, -0.3682, -0.2567 ]
 
 // Screen dimensions and locations are in the rig's body coordinates (+X forward).
-const screens = {
-    map: { center: [ 0.35545, -0.35011, 0.0019 ], width: 0.225, height: 0.145, tilt: -0.260 },
-    speed: { center: [ 0.41096, -0.33517, -0.2567 ], width: 0.128, height: 0.028, tilt: -0.290 }
+// The interactive planes sit 8 mm in world units ahead of the baked display faces,
+// so the raster depth buffer cannot hide text while the steering wheel still can.
+export const ultraScreens = {
+    map: { center: [ 0.34772, -0.34805, 0.0019 ], width: 0.225, height: 0.145, tilt: -0.260 },
+    speed: { center: [ 0.40329, -0.33288, -0.2567 ], width: 0.128, height: 0.028, tilt: -0.290 }
 }
 
 export function ultraWheelAngle(previous, steer, dt)
@@ -35,8 +37,8 @@ export class UltraCockpit
         this.pivot.attach(steeringWheel)
 
         this.wheelAngle = 0
-        this.mapScreen = this.screen(640, 384, screens.map, 'ultraCenterMap')
-        this.cluster = this.screen(480, 144, screens.speed, 'ultraSpeedometer')
+        this.mapScreen = this.screen(640, 384, ultraScreens.map, 'ultraCenterMap')
+        this.cluster = this.screen(480, 144, ultraScreens.speed, 'ultraSpeedometer')
         this.map = new CockpitMap(this.mapScreen)
     }
 
@@ -75,8 +77,13 @@ export class UltraCockpit
         this.active = true
         this.wheelAngle = ultraWheelAngle(this.wheelAngle, steering, game.ticker.deltaScaled ?? game.ticker.delta ?? 0)
         this.pivot.quaternion.setFromAxisAngle(steeringAxis, this.wheelAngle)
-        this.map.update(game, heading)
+        this.updateSpeed(speed)
+        if(game.map && game.terrain && game.respawns && game.i18n)
+            this.map.update(game, heading)
+    }
 
+    updateSpeed(speed)
+    {
         const kmh = ultraSpeedKmh(speed)
         if(this.kmh === kmh) return
         this.kmh = kmh

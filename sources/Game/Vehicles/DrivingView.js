@@ -540,7 +540,7 @@ export class DrivingView
         {
             this.approachSeat(camera, progress)
         }
-        this.updateUltraCockpit(car, inline, body.xzSpeed)
+        this.updateUltraCockpit(car, driver && this.wantsInlineCabin(), body.xzSpeed)
         if(cabin && this.cockpit)
         {
             this.cockpit.update(game, camera, this.yaw, car.wheels.steering, body.xzSpeed, this.inertia, reverse, this.orientation)
