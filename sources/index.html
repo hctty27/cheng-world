@@ -473,19 +473,19 @@
                             <div class="content-inner">
                                 <div class="title" data-i18n="map.circuit">Circuit</div>
                                 
-                                <p class="offline-element text text-danger" data-i18n="circuit.offline">
+                                <p class="race-offline-element text text-danger" data-i18n="circuit.offline">
                                     <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> Server currently offline. Scores can't be saved.
                                 </p>
 
                                 <div class="js-leaderboard-container leaderboard-container has-no-score">
                                     <div class="no-score" data-i18n="circuit.empty">No score yet today</div>
-                                    <table class="js-leaderboard leaderboard online-element">
+                                    <table class="js-leaderboard leaderboard race-online-element">
                                         <tbody>
                                         </tbody>
                                     
                                     </table>
 
-                                    <p class="online-element reset" data-i18n="circuit.reset">
+                                    <p class="race-online-element reset" data-i18n="circuit.reset">
                                         Resets in <span class="js-reset-time reset-time"></span>
                                     </p>
 
@@ -635,7 +635,7 @@
                             <br /><span class="js-time value">00:00:000</span>
                         </div>
 
-                        <p class="offline-element text text-danger" data-i18n="circuit.offline">
+                        <p class="race-offline-element text text-danger" data-i18n="circuit.offline">
                             <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> Server currently offline. Scores can't be saved.
                         </p>
 
@@ -645,7 +645,7 @@
 
                         <div class="horizontal-group">
                         
-                            <form class="js-input-group input-group is-name-tag online-element" action="#">
+                            <form class="js-input-group input-group is-name-tag race-online-element" action="#">
                                 <div class="js-input-flag input-flag">
                                     <div class="js-flag-button flag-button">
                                         <img class="js-flag flag" src="ui/flags/fr.webp" loading="lazy">
@@ -673,7 +673,7 @@
                                     </div>
                                 </div>
                                 <input class="js-input js-main-focus input-text" type="text" placeholder="---" maxlength="3" />
-                                <button class="submit has-text" data-i18n="circuit.submit">
+                                <button type="submit" class="submit has-text" data-i18n="circuit.submit" disabled>
                                     Submit
                                 </button>
                             </form>
@@ -690,6 +690,7 @@
                             </button>
 
                         </div>
+                        <p class="js-race-submit-status text" role="status" hidden></p>
                     
                     </div>
                 </div>

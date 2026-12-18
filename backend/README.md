@@ -1,0 +1,31 @@
+# Cheng World 赛车排行榜服务
+
+独立 Go WebSocket 服务，使用 PostgreSQL。只负责赛车当天分组榜单，不同步地图、车况或存档，不接入原站的留言/通用 WebSocket。
+
+## 本地开发
+
+准备 Go 1.24+ 和专用测试数据库。没有本地测试库时单元测试仍可运行；集成测试仅使用显式提供的 `TEST_DATABASE_URL`，为自己创建临时 schema，并在退出时清理。不要填生产数据库地址。
+
+```sh
+go test ./...
+TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test ./...
+```
+
+以后部署时需要明确配置下列环境变量，不把凭据提交进仓库：
+
+| 变量 | 用途 |
+| --- | --- |
+| `DATABASE_URL` | 专属数据库或 schema 的 PostgreSQL DSN；服务不修改其他表 |
+| `RACE_TOKEN_SECRET` | 至少 32 个随机字节，采用无填充 base64url；服务重启保留，轮换会使旧匿名令牌失效 |
+| `RACE_ALLOWED_ORIGINS` | 逗号分隔的精确 http(s) Origin，例如 `http://localhost:5173`，不允许通配 |
+| `RACE_TRUSTED_PROXY_CIDRS` | 可选。仅信任明确列出的直连代理，由该代理覆盖清洗 `CF-Connecting-IP`。默认忽略代理头。 |
+| `RACE_LISTEN_ADDR` | 监听地址，默认 `127.0.0.1:8080`；容器内为 `0.0.0.0:8080` |
+
+先用授予该 schema DDL 的账号显式执行 `go run . -migrate`，再以受限应用读写账号运行 `go run .`。容器构建上下文为 `backend/`，用 `-migrate` 参数运行一次迁移；Docker 构建不需要数据库凭据。正式站点用已有的 TLS 入口对外提供 `wss://…/race`，前端构建设置 `VITE_RACE_SERVER_URL`；不配该变量时本地计时照常可用。路由 `GET /healthz` 仅用于进程探活。反向代理默认按代理地址共用连线限额。只有代理会删除用户传入的 `CF-Connecting-IP` 并写入可信值、且服务无法绕过代理直接访问时，才应把代理实际连入 IP（例如独立 loopback 的 `127.0.0.1/32`）加入 `RACE_TRUSTED_PROXY_CIDRS`。不要配置所有地址或未经隔离的共享网段。
+
+## 数据与协议
+
+- 每个「赛道 + 车型 + 上海时间日期」返回当天前 10；每位匿名访客只保留该组当天最快成绩，同分按较早写入排序。日期以服务端接受提交时为准；重置锚点是上海当天 00:00 的 UTC epoch 毫秒。
+- 二进制 MessagePack。握手发送 `circuitHello {track,car,token?}`，回复 `circuitInit {track,car,token,circuitResetTime,circuitLeaderboard}`；令牌长期签名，前端只持有不可伪造的匿名 ID，无账号。请求 `circuitRead {track,car}` 改变订阅，回复 `circuitUpdate`；提交成功和跨日都会更新已订阅的客户端。排行榜项为 `[tag, countryCode, durationMs]`。
+- 计时开始发送 `circuitRunStart {requestId,track,car}`，回复 `circuitRun {requestId,track,car,nonce}`。完赛提交 `circuitInsert {requestId,track,car,nonce,tag,countryCode,duration,checkpointTimings}`。回复 `circuitAck {requestId,track,car,ok,error?}`。有效赛道为 `circuit-main`，车型为 `xiaomi-su7-ultra` 或 `xiaomi-yu7-2025`；赛道现有八道编号门，提交含回到起点后的第九个绝对累计毫秒，严格递增且末项等于总时长。
+- 同一连接内最后一次成功提交的 requestId/nonce 可重新获取 ACK，避免因 ACK 丢失造成重复写入。旧连接断开后须重新开赛；已接受成绩仍会保留。限速、一次性挑战、服务器时间上限和分段校验仅防明显误报与重放，**不是竞技级反作弊**，不证明客户端没有伪造驾驶过程。

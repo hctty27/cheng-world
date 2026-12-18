@@ -10,6 +10,7 @@ import { add, color, float, Fn, max, mix, normalGeometry, objectPosition, PI, po
 import { alea } from 'seedrandom'
 import { InputFlag } from '../../InputFlag.js'
 import { Area } from './Area.js'
+import { RaceLeaderboardClient } from '../../Racing/RaceLeaderboardClient.js'
 import { timeToRaceString, timeToReadableString } from '../../utilities/time.js'
 
 export class CircuitArea extends Area
@@ -33,6 +34,18 @@ export class CircuitArea extends Area
         }
 
         this.state = CircuitArea.STATE_PENDING
+        this.race = this.game.engine.mount('raceLeaderboard', ({ onDispose }) =>
+        {
+            const race = new RaceLeaderboardClient(import.meta.env.VITE_RACE_SERVER_URL,
+                { allowDevelopmentSocket: import.meta.env.DEV })
+            onDispose(() =>
+            {
+                race.dispose()
+                this.resetTime?.deactivate()
+                document.documentElement.classList.remove('is-race-online')
+            })
+            return race
+        })
 
         this.setSounds()
         this.setStartPosition()
@@ -892,7 +905,7 @@ export class CircuitArea extends Area
 
                         const image = loadedFlags.get(score[1])
 
-                        if(image)
+                        if(image?.complete && image.naturalWidth)
                             context.drawImage(
                                 image,
                                 columsSettings[1].x,
@@ -912,14 +925,6 @@ export class CircuitArea extends Area
                 }
                 textTexture.needsUpdate = true
             }
-            const testFlagsLoaded = () =>
-            {
-                if(flagsToLoad === 0)
-                    draw()
-            }
-
-            let flagsToLoad = 0
-
             this.leaderboard.maxTime = 0
             this.leaderboard.scores = scores
 
@@ -937,16 +942,10 @@ export class CircuitArea extends Area
                             if(!loadedFlags.has(countryCode))
                             {
                                 const image = new Image()
-                                image.onload = () =>
-                                {
-                                    flagsToLoad--
-                                    testFlagsLoaded()
-                                }
-                                image.src = country.imageUrl
-
+                                // Render the active table, never a captured previous car's rows.
+                                image.onload = () => this.leaderboard.update(this.leaderboard.scores)
                                 loadedFlags.set(countryCode, image)
-
-                                flagsToLoad++
+                                image.src = country.imageUrl
                             }
                         }
                     }
@@ -956,7 +955,7 @@ export class CircuitArea extends Area
                 }
             }
 
-            testFlagsLoaded()
+            draw()
         }
 
         this.game.i18n.events.on('change', () =>
@@ -1184,7 +1183,7 @@ export class CircuitArea extends Area
                 let html = ''
                 let rank = 1
                 
-                for(const score of scores)
+                for(const score of (scores ?? []))
                 {
                     let flag = ''
                     const country = this.menu.inputFlag.countries.get(score[1])
@@ -1206,7 +1205,7 @@ export class CircuitArea extends Area
 
                 this.menu.leaderboardElement.innerHTML = html
 
-                if(scores.length)
+                if(scores?.length)
                     this.menu.leaderboardContainerElement.classList.remove('has-no-score')
                 else
                     this.menu.leaderboardContainerElement.classList.add('has-no-score')
@@ -1291,35 +1290,40 @@ export class CircuitArea extends Area
             return sanatized
         }
 
-        const submit = () =>
+        const submitButton = this.menu.inputGroup.querySelector('button[type="submit"]')
+        const status = this.endModal.instance.element.querySelector('.js-race-submit-status')
+        let statusKey = null
+        const updateStatus = (key = statusKey) =>
         {
-            const sanatized = sanatize(this.menu.input.value, true, true, true, true)
-            
-            if(sanatized.length === 3 && this.game.server.connected)
-            {
-                // Insert
-                this.game.server.send({
-                    type: 'circuitInsert',
-                    countryCode: this.menu.inputFlag.country ? this.menu.inputFlag.country.code : '',
-                    tag: sanatized,
-                    duration: Math.round(this.timer.elapsedTime * 1000),
-                    checkpointTimings: this.checkpoints.timings
-                })
-
-                // Achievement
-                this.game.achievements.setProgress('circuitLeaderboard', 1)
-
-                // Close modal
-                this.game.modals.close()
-            }
+            statusKey = key
+            status.hidden = !key
+            status.textContent = key ? this.game.i18n.t(key) : ''
         }
-
         const updateGroup = () =>
         {
-            if(this.menu.input.value.length === 3 && this.game.server.connected)
-                this.menu.inputGroup.classList.add('is-valide')
+            const canSubmit = this.menu.input.value.length === 3 && this.race.canSubmit(this.finishedRace?.run)
+            this.menu.inputGroup.classList.toggle('is-valide', canSubmit)
+            submitButton.disabled = !canSubmit
+        }
+        const submit = async () =>
+        {
+            const tag = sanatize(this.menu.input.value, true, true, true, true)
+            const result = this.finishedRace
+            if(tag.length !== 3 || !this.race.canSubmit(result?.run)) return
+
+            updateStatus('circuit.saving')
+            const saved = await this.race.submit(result.run, tag, this.menu.inputFlag.country?.code ?? '', result.timings)
+            if(saved === 'saved') this.game.achievements.setProgress('circuitLeaderboard', 1)
+
+            // A late reply must not update a newer result or close another modal.
+            if(this.finishedRace !== result || this.game.modals.current !== this.endModal.instance) return
+            if(saved === 'saved')
+            {
+                updateStatus('circuit.saved')
+                this.game.modals.close()
+            }
             else
-                this.menu.inputGroup.classList.remove('is-valide')
+                updateStatus(saved === 'unknown' ? 'circuit.saveUnknown' : 'circuit.saveRejected')
         }
 
         this.menu.input.addEventListener('input', () =>
@@ -1336,22 +1340,15 @@ export class CircuitArea extends Area
             submit()
         })
 
-        this.menu.instance.events.on('closed', () =>
+        this.endModal.instance.events.on('closed', () =>
         {
             this.menu.input.value = ''
             updateGroup()
+            updateStatus(null)
             this.menu.inputFlag.close()
         })
-            
-        this.game.server.events.on('connected', () =>
-        {
-            updateGroup()
-        })
-
-        this.game.server.events.on('disconnected', () =>
-        {
-            updateGroup()
-        })
+        this.race.events.on('state', updateGroup)
+        this.game.i18n.events.on('change', () => updateStatus())
 
         /**
          * Flag
@@ -1363,6 +1360,10 @@ export class CircuitArea extends Area
     {
         if(this.state === CircuitArea.STATE_STARTING)
             return
+
+        this.finishedRace = null
+        this.race.endRun()
+        this.activeRace = null
 
         // Area frustum
         this.frustum.alwaysVisible = true
@@ -1468,6 +1469,8 @@ export class CircuitArea extends Area
                     this.game.player.state = Player.STATE_DEFAULT
 
                     this.timer.start()
+                    this.race.setCar(this.game.vehicles.current.id)
+                    this.activeRace = this.race.beginRun()
                 })
 
             })
@@ -1476,38 +1479,18 @@ export class CircuitArea extends Area
 
     setData()
     {
-        // Server message event
-        this.game.server.events.on('message', (data) =>
+        this.race.events.on('table', table =>
         {
-            // Init and insert
-            if(data.type === 'init')
+            document.documentElement.classList.toggle('is-race-online', Boolean(table))
+            if(!table || !this.resetTime.isActive || this.resetTime.resetTime !== table.resetTime)
             {
-                this.resetTime.activate(data.circuitResetTime)
-                this.leaderboard.update(data.circuitLeaderboard)
-                this.menu.updateLeaderboard(data.circuitLeaderboard)
+                this.resetTime.deactivate()
+                if(table) this.resetTime.activate(table.resetTime)
             }
-            else if(data.type === 'circuitUpdate')
-            {
-                this.leaderboard.update(data.circuitLeaderboard)
-                this.menu.updateLeaderboard(data.circuitLeaderboard)
-            }
+            this.leaderboard.update(table?.scores ?? null)
+            this.menu.updateLeaderboard(table?.scores ?? null)
         })
-
-        // Server disconnected
-        this.game.server.events.on('disconnected', () =>
-        {
-            this.resetTime.deactivate()
-            this.leaderboard.update(null)
-            this.menu.updateLeaderboard(null)
-        })
-
-        // Message already received
-        if(this.game.server.initData)
-        {
-            this.resetTime.activate(this.game.server.initData.circuitResetTime)
-            this.leaderboard.update(this.game.server.initData.circuitLeaderboard)
-            this.menu.updateLeaderboard(this.game.server.initData.circuitLeaderboard)
-        }
+        this.race.setCar(this.game.vehicles.current.id)
     }
 
     setAchievement()
@@ -1530,7 +1513,12 @@ export class CircuitArea extends Area
         // Timer
         this.timer.end()
         if(forced)
+        {
+            this.race.endRun()
             this.timer.hide()
+        }
+        const finishedRace = forced ? null : { run: this.activeRace, timings: [...this.checkpoints.timings] }
+        this.finishedRace = finishedRace
 
         // Checkpoints
         this.checkpoints.target = null
@@ -1613,11 +1601,12 @@ export class CircuitArea extends Area
                     })
                 }
 
-                // Circuit en modal (if server connected)
-                if(this.game.server.connected && !forced)
+                // Local timing and finish achievements are independent of online scoring.
+                if(this.race.canSubmit(finishedRace?.run))
                 {
                     gsap.delayedCall(1, () =>
                     {
+                        if(this.finishedRace !== finishedRace || !this.race.canSubmit(finishedRace.run)) return
                         // In top 10
                         if(this.leaderboard.scores === null || this.leaderboard.scores.length < 10 || this.timer.elapsedTime * 1000 < this.leaderboard.maxTime)
                             this.endModal.instance.element.classList.add('is-top-10')
@@ -1640,6 +1629,7 @@ export class CircuitArea extends Area
 
     update()
     {
+        this.race.setCar(this.game.vehicles.current.id)
         if(this.state === CircuitArea.STATE_RUNNING)
         {
             // Checkpoints
