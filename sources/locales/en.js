@@ -23,6 +23,7 @@ export default {
     "garage.use": "Use this vehicle",
     "garage.current": "In use",
     "garage.loading": "Loading…",
+    "garage.switching": "Switching vehicle…",
     "garage.error": "Could not load this vehicle. Your car is unchanged.",
     "garage.retry": "Retry",
     "garage.previewError": "Preview unavailable. You can still switch cars.",

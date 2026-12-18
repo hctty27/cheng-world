@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Group, Mesh, Vector3 } from 'three/webgpu'
+import { ultraSteeringAxis, ultraSteeringCenter } from '../sources/Game/Vehicles/UltraSteering.js'
 import { UltraCockpit, ultraSpeedKmh, ultraWheelAngle } from '../sources/Game/Vehicles/UltraCockpit.js'
 
 test('Ultra steering responds in both directions, recenters, and tolerates missing telemetry', () =>
@@ -10,6 +11,9 @@ test('Ultra steering responds in both directions, recenters, and tolerates missi
     const right = ultraWheelAngle(0, -.5, 1 / 60)
     assert.ok(left > 0 && left < 2.2)
     assert.equal(left, -right)
+    const up = new Vector3(ultraSteeringAxis.y, -ultraSteeringAxis.x, 0)
+    assert.ok(up.clone().applyAxisAngle(ultraSteeringAxis, left).z < 0, 'top of wheel goes left with positive steering')
+    assert.ok(up.clone().applyAxisAngle(ultraSteeringAxis, right).z > 0, 'top of wheel goes right with negative steering')
     assert.ok(ultraWheelAngle(left, 0, 1 / 60) < left)
     assert.ok(ultraWheelAngle(left, NaN, 1 / 60) < left)
     assert.equal(ultraSpeedKmh(20), 72)
@@ -31,7 +35,7 @@ test('Ultra rotates the original wheel, paints live map/speed and restores the r
     }
 
     const chassis = new Group(), factoryMount = new Group(), wheel = new Mesh()
-    factoryMount.position.set(.2323, -.3682, -.2567)
+    factoryMount.position.set(...ultraSteeringCenter)
     chassis.add(factoryMount)
     factoryMount.add(wheel)
     const pivotOrigin = wheel.getWorldPosition(new Vector3())

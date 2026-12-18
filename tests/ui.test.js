@@ -71,3 +71,41 @@ test('garage ignores late responses, supports retry and disconnects on disposal'
     item.tabs.element.dispatchEvent(new Event('tabchange'))
     assert.equal(garage.revision, revision)
 })
+
+test('you can switch to a loaded vehicle while its optional garage render is still starting', async () =>
+{
+    const item = {
+        isOpen: true, events: new Events(),
+        previewElement: { querySelector: () => ({}) },
+        tabs: { element: new EventTarget(), items: { current: { name: 'garage' } } }
+    }
+    const menu = { items: new Map([['options', item]]), events: new Events() }
+    const previewReady = Promise.withResolvers()
+    const model = Promise.withResolvers()
+    const applied = Promise.withResolvers()
+    const manager = {
+        current: vehicles[0],
+        load: () => model.promise,
+        select: async vehicle => { await applied.promise; manager.current = vehicle; return true }
+    }
+    const ui = {}
+    const garage = new VehicleSelector({ menu, vehicles: manager }, ui, () => {})
+    garage.preview = { init: () => previewReady.promise, stop() {}, show() {} }
+
+    const browsing = garage.browse(1)
+    assert.equal(ui.garage.action, 'garage.loading')
+    await garage.apply() // Still loading the model; the active car is retained.
+    assert.equal(manager.current, vehicles[0])
+    model.resolve({})
+    await Promise.resolve()
+    assert.equal(ui.garage.action, 'garage.use')
+    const switching = garage.apply()
+    assert.equal(ui.garage.action, 'garage.switching')
+    previewReady.resolve()
+    await browsing
+    assert.equal(ui.garage.action, 'garage.switching')
+    applied.resolve()
+    await switching
+    assert.equal(ui.garage.action, 'garage.current')
+    assert.equal(ui.garage.current, vehicles[1].id)
+})

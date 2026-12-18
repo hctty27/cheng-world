@@ -3,8 +3,7 @@ import { CockpitMap } from './CockpitMap.js'
 import { UltraMirrors } from './UltraMirrors.js'
 import { mountUltraDisplay } from './ultraDisplayMount.js'
 
-const steeringAxis = new THREE.Vector3(-0.914, 0.406, 0).normalize()
-const wheelPivot = [ 0.2323, -0.3682, -0.2567 ]
+import { splitUltraSteeringGeometry, ultraSteeringAxis, ultraSteeringCenter } from './UltraSteering.js'
 
 // Screen dimensions and locations are in the rig's body coordinates (+X forward).
 // The interactive planes sit slightly ahead of the baked display faces,
@@ -34,9 +33,22 @@ export class UltraCockpit
         this.wheelParent = steeringWheel?.parent
         this.pivot = new THREE.Group()
         this.pivot.name = 'ultraSteeringPivot'
-        this.pivot.position.set(...wheelPivot)
+        this.pivot.position.set(...ultraSteeringCenter)
         chassis.add(this.pivot)
-        if(steeringWheel) this.pivot.attach(steeringWheel)
+        if(steeringWheel)
+        {
+            const split = splitUltraSteeringGeometry(chassis, steeringWheel)
+            if(split)
+            {
+                this.originalWheel = steeringWheel.geometry
+                this.fixedColumn = steeringWheel.clone(false)
+                this.fixedColumn.name = 'ultraFixedSteeringColumn'
+                this.fixedColumn.geometry = split.stationary
+                this.wheelParent.add(this.fixedColumn)
+                steeringWheel.geometry = split.moving
+            }
+            this.pivot.attach(steeringWheel)
+        }
 
         this.wheelAngle = 0
         this.mapScreen = this.screen(640, 384, ultraScreens.map, 'ultraCenterMap')
@@ -80,7 +92,7 @@ export class UltraCockpit
     {
         this.active = true
         this.wheelAngle = ultraWheelAngle(this.wheelAngle, steering, game.ticker.deltaScaled ?? game.ticker.delta ?? 0)
-        this.pivot.quaternion.setFromAxisAngle(steeringAxis, this.wheelAngle)
+        this.pivot.quaternion.setFromAxisAngle(ultraSteeringAxis, this.wheelAngle)
         this.updateSpeed(speed)
         if(game.map && game.terrain && game.respawns && game.i18n)
             this.map.update(game, heading)
@@ -110,6 +122,13 @@ export class UltraCockpit
     {
         this.active = false
         this.mirrors.dispose()
+        if(this.fixedColumn)
+        {
+            this.fixedColumn.removeFromParent()
+            this.fixedColumn.geometry.dispose()
+            this.wheel.geometry.dispose()
+            this.wheel.geometry = this.originalWheel
+        }
         this.wheelParent?.attach(this.wheel)
         this.pivot.removeFromParent()
         for(const { mesh, texture } of [ this.mapScreen, this.cluster ])

@@ -23,6 +23,7 @@ export default {
     "garage.use": "使用该车辆",
     "garage.current": "正在使用",
     "garage.loading": "正在加载…",
+    "garage.switching": "正在切换车辆…",
     "garage.error": "车辆加载失败，已保留当前车辆",
     "garage.retry": "重试",
     "garage.previewError": "预览暂不可用，仍可切换车辆",
