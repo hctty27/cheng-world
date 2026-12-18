@@ -337,7 +337,7 @@ test('SU7 entry settles smoothly into a tilted vehicle attitude', t =>
     assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).z > 0.5)
 })
 
-test('Ultra’s live instruments and windshield survive the real vehicle template clone', t =>
+function mockCockpitCanvas(t)
 {
     const previousImage = globalThis.Image
     const previousDocument = globalThis.document
@@ -349,7 +349,12 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
             get: (target, key) => target[key] ?? ((...args) => paint.push([key, ...args]))
         }) })
     }
+    return paint
+}
 
+test('Ultra’s live instruments and windshield survive the real vehicle template clone', t =>
+{
+    const paint = mockCockpitCanvas(t)
     const { game, view, driving, update } = fixture(t, true)
     const source = new Group()
     for(let i = 1; i <= 4; i++)
@@ -427,6 +432,7 @@ test('exterior-only vehicle leaves first person without replacing the Ultra pref
 
 test('YU7 uses its own camera and steering rim, restoring the windshield on chase', t =>
 {
+    mockCockpitCanvas(t)
     const { game, view, driving, chassis, update } = fixture(t, true)
     game.vehicles.current = yu7
     const windshield = new Group()
@@ -447,15 +453,17 @@ test('YU7 uses its own camera and steering rim, restoring the windshield on chas
     assert.equal(driving.ultraCockpit, undefined)
     assert.equal(windshield.visible, false)
     assert.equal(column.parent, chassis)
-    assert.ok(driving.yu7Steering.angle > 0)
-    for(const part of steeringParts) assert.equal(part.parent, driving.yu7Steering.wheel)
+    assert.ok(driving.yu7Cockpit.steering.angle > 0)
+    for(const part of steeringParts) assert.equal(part.parent, driving.yu7Cockpit.steering.wheel)
     assert.ok(view.camera.position.distanceTo(new Vector3(-.10, .89, -.26)) < 1e-6)
     assert.ok(view.camera.getWorldDirection(new Vector3()).x > .98)
 
-    const wheel = driving.yu7Steering
+    const { steering: wheel, displays } = driving.yu7Cockpit
+    assert.equal(displays.mapScreen.mesh.visible, true)
     driving.set('chase')
     update()
     assert.equal(windshield.visible, true)
+    assert.equal(displays.mapScreen.mesh.visible, false)
     assert.equal(wheel.angle, 0)
     game.vehicles.current = tourbillon
     game.visualVehicle.parts.chassis = new Group()
@@ -481,7 +489,7 @@ test('Tourbillon isolates both front panes and steers its rim without turning th
     update()
     assert.equal(driving.mode,'driver')
     assert.equal(driving.ultraCockpit,undefined)
-    assert.equal(driving.yu7Steering,undefined)
+    assert.equal(driving.yu7Cockpit,undefined)
     assert.equal(ring.parent,driving.tourbillonSteering.wheel)
     assert.ok(driving.tourbillonSteering.angle>0)
     assert.ok(fixed.quaternion.w===1 && panes.every(pane=>!pane.visible))

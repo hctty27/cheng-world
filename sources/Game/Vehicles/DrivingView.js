@@ -4,6 +4,8 @@ import { UltraCockpit } from './UltraCockpit.js'
 import { ultraCabinParts } from './rigSu7Ultra.js'
 import { yu7CabinParts } from './rigYu7.js'
 import { Yu7Steering } from './Yu7Steering.js'
+import { Yu7Displays } from './Yu7Displays.js'
+import { Yu7Mirrors } from './Yu7Mirrors.js'
 import { tourbillonCabinParts } from './tourbillonCabinParts.js'
 import { TourbillonSteering } from './TourbillonSteering.js'
 
@@ -243,22 +245,47 @@ export class DrivingView
         this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
     }
 
-    updateYu7Steering(car, show)
+    updateYu7Cockpit(car, show, speed)
     {
         const chassis = car?.parts.chassis
-        if(this.yu7Steering && this.yu7Steering.chassis !== chassis)
+        if(this.yu7Cockpit && this.yu7Cockpit.chassis !== chassis)
         {
-            this.yu7Steering.dispose()
-            this.yu7Steering = null
+            const { steering, displays, mirrors } = this.yu7Cockpit
+            steering.dispose()
+            displays.dispose()
+            mirrors.dispose()
+            this.yu7Cockpit = null
         }
         if(!show)
         {
-            this.yu7Steering?.reset()
+            if(this.yu7Cockpit)
+            {
+                const { steering, displays, mirrors } = this.yu7Cockpit
+                steering.reset()
+                displays.active = false
+                mirrors.active = false
+            }
             return
         }
-        this.yu7Steering ??= new Yu7Steering(chassis)
+        this.yu7Cockpit ??= {
+            chassis,
+            steering: new Yu7Steering(chassis),
+            displays: new Yu7Displays(chassis),
+            mirrors: new Yu7Mirrors(chassis)
+        }
+        const { steering, displays, mirrors } = this.yu7Cockpit
         const { ticker } = this.game
-        this.yu7Steering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
+        steering.update(car.wheels.steering, ticker.deltaScaled ?? ticker.delta ?? 0)
+        displays.update(this.game, this.yaw, speed)
+        mirrors.active = true
+    }
+
+    renderMirrors()
+    {
+        if(this.entry || this.mode !== 'driver') return
+        const profile = this.game.vehicles.current?.inlineCabin?.profile
+        if(profile === 'ultra') this.ultraCockpit?.mirrors.render(this.game)
+        else if(profile === 'yu7') this.yu7Cockpit?.mirrors.render(this.game)
     }
 
     updateTourbillonSteering(car, show)
@@ -390,7 +417,7 @@ export class DrivingView
         if(!active)
         {
             this.updateUltraCockpit(car, false)
-            this.updateYu7Steering(car, false)
+            this.updateYu7Cockpit(car, false)
             this.updateTourbillonSteering(car, false)
             return
         }
@@ -463,7 +490,7 @@ export class DrivingView
         }
         const profile = driver ? game.vehicles.current?.inlineCabin?.profile : undefined
         this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed)
-        this.updateYu7Steering(car, profile === 'yu7')
+        this.updateYu7Cockpit(car, profile === 'yu7', body.xzSpeed)
         this.updateTourbillonSteering(car, profile === 'tourbillon')
     }
 }

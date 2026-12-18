@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import * as THREE from 'three'
 import { rigYu7, yu7CabinParts } from '../sources/Game/Vehicles/rigYu7.js'
+import { createYu7HorizonGeometry, yu7MapFace, yu7SpeedKmh } from '../sources/Game/Vehicles/Yu7Displays.js'
 import { yu7 } from '../sources/data/vehicles.js'
 
 test('Actual compressed YU7 supplies four wheels, real rims and a centered spinning reference', async () =>
@@ -32,7 +33,9 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
         {
             const geometry = new THREE.BufferGeometry()
             geometry.setAttribute('position', new THREE.BufferAttribute(primitive.getAttribute('POSITION').getArray(), 3))
-            const mesh = new THREE.Mesh(geometry)
+            const indices = primitive.getIndices()?.getArray()
+            if(indices) geometry.setIndex(new THREE.BufferAttribute(indices, 1))
+            const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
             mesh.name = part.name
             part.add(mesh)
         }
@@ -62,4 +65,35 @@ test('Actual compressed YU7 supplies four wheels, real rims and a centered spinn
     const size = bounds.getSize(new THREE.Vector3())
     assert.ok(Math.abs(size.y / 2 - yu7.fit.radius) < .01)
     assert.ok(Math.abs(bounds.getCenter(new THREE.Vector3()).y) < .005)
+
+    // The replacement model itself calibrates the HyperVision strip, and the
+    // map plane covers the OEM screen rather than floating outside the cabin.
+    const chassis = drivingClone.getObjectByName('chassis')
+    const horizon = createYu7HorizonGeometry(chassis)
+    assert.ok(horizon, 'native windshield supports a close, curved projection')
+    horizon.computeBoundingBox()
+    const { min, max } = horizon.boundingBox
+    assert.ok(max.x - min.x > .1, 'panel follows the raked and curved windshield')
+    assert.equal(horizon.index.count, 120)
+    assert.ok(min.y >= -.321 && max.y <= -.232)
+    const dash = chassis.getObjectsByProperty('isMesh', true).filter(mesh => /carInternal_Dashboard/i.test(mesh.name))
+    assert.equal(dash.length, 1)
+    const eye = new THREE.Vector3(-.10, -.16, -.26), ray = new THREE.Raycaster()
+    for(const x of [-.47, 0, .47])
+    {
+        for(const y of [-.47, 0, .47])
+        {
+            const p = new THREE.Vector3(...yu7MapFace.center)
+                .add(new THREE.Vector3(0, 0, x * yu7MapFace.width))
+                .add(new THREE.Vector3(-Math.sin(yu7MapFace.tilt), Math.cos(yu7MapFace.tilt), 0)
+                    .multiplyScalar(y * yu7MapFace.height))
+            const offset = p.clone().sub(eye)
+            ray.set(eye, offset.clone().normalize())
+            const hit = ray.intersectObjects(dash, false)[0]
+            assert.ok(hit && hit.distance > offset.length() && hit.distance - offset.length() < .03,
+                `map projection (${x}, ${y}) must sit just in front of the native glass`)
+        }
+    }
+    for(const [ mps, kmh ] of [[ 0, 0 ], [ 20, 72 ], [ -10, 36 ], [ NaN, 0 ]])
+        assert.equal(yu7SpeedKmh(mps), kmh)
 })
