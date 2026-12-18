@@ -26,6 +26,7 @@ import { Lanterns } from './Lanterns.js'
 import { Fences } from './Fences.js'
 import { Benches } from './Benches.js'
 import { Scenery } from './Scenery.js'
+import { RiversideChristmas } from './RiversideChristmas.js'
 
 export class World
 {
@@ -77,6 +78,7 @@ export class World
             this.lanterns = new Lanterns()
             this.scenery = new Scenery()
             this.areas = new Areas()
+            this.riversideChristmas = new RiversideChristmas(this.game)
         }
         else if(step === 2)
         {
