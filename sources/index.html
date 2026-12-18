@@ -491,6 +491,8 @@
 
                                 </div>
 
+                                <button type="button" class="js-last-circuit-result button is-small" data-i18n="circuit.lastResult" hidden>View last result</button>
+
                                 <div class="js-racing-buttons racing-buttons horizontal-group">
                                 
                                     <button class="js-button-restart button" data-i18n="circuit.restart">
@@ -636,17 +638,9 @@
                             <br /><span class="js-time value">00:00:000</span>
                         </div>
 
-                        <p class="race-offline-element text text-danger" data-i18n="circuit.offline">
-                            <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> Server currently offline. Scores can't be saved.
-                        </p>
-
-                        <p class="not-top-10 text" data-i18n="circuit.missed">
-                            Sorry, you didn't make it to the top 10.
-                        </p>
-
                         <div class="horizontal-group">
                         
-                            <form class="js-input-group input-group is-name-tag race-online-element" action="#">
+                            <form class="js-input-group input-group is-name-tag" action="#">
                                 <div class="js-input-flag input-flag">
                                     <div class="js-flag-button flag-button">
                                         <img class="js-flag flag" src="ui/flags/fr.webp" loading="lazy">

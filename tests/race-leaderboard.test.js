@@ -160,3 +160,56 @@ test('an ambiguous submit retry reuses its request ID; explicit failure is not s
     assert.equal(await retried, 'rejected')
     assert.equal(client.canSubmit(run), true)
 })
+
+test('race proof can start and submit on an authenticated socket while the board refreshes', t =>
+{
+    let now = epoch + 4000
+    const client = make(t, undefined, { now: () => now })
+    client.setCar(ultra)
+    const socket = client.socket
+    socket.open()
+    socket.receive(board())
+    now = epoch + 86400000 + 500
+    client.refreshDay()
+    assert.equal(client.available, false)
+    assert.equal(client.connected, true)
+    const run = client.beginRun()
+    assert.equal(socket.sent.at(-1).type, 'circuitRunStart')
+    socket.receive({ type: 'circuitRun', track, car: ultra, requestId: run.requestId, nonce: 'live' })
+    assert.equal(client.canSubmit(run), true)
+})
+
+test('only a real timer start can queue a run, within the short network registration window', t =>
+{
+    for(const [ lag, issued ] of [[900, true], [1230, false]])
+    {
+        let now = epoch + 1000
+        const client = make(t, undefined, { now: () => now })
+        client.setCar(ultra)
+        const socket = client.socket
+        socket.open()
+        const run = client.beginRun()
+        assert.equal(run.sent, false)
+        now += lag
+        socket.receive(board())
+        assert.equal(run.sent, issued)
+        assert.equal(socket.sent.some(message => message.type === 'circuitRunStart'), issued)
+        assert.equal(client.canSubmit(run), false)
+    }
+})
+
+test('server-declared expired proof cannot be resubmitted', async t =>
+{
+    const client = make(t)
+    client.setCar(ultra)
+    client.socket.open()
+    client.socket.receive(board())
+    const run = client.beginRun()
+    client.socket.receive({ type: 'circuitRun', track, car: ultra, requestId: run.requestId, nonce: 'formerly-live' })
+    const pending = client.submit(run, 'ABC', '', splits)
+    const last = client.socket.sent.at(-1)
+    client.socket.receive({ type: 'circuitAck', track, car: ultra, requestId: last.requestId, ok: false, error: 'invalid_run' })
+    assert.equal(await pending, 'rejected')
+    assert.equal(client.hasProof(run), false)
+    assert.equal(client.canSubmit(run), false)
+})
