@@ -310,7 +310,8 @@ export class RiversideChristmas
     setGiftInteraction()
     {
         const { inputs, interactivePoints, i18n } = this.game
-        const p = new THREE.Vector3(41.2, 1.20, 45.22)
+        // Reach it from the bridge approach before the bumper touches the box.
+        const p = new THREE.Vector3(40.4, 1.20, 45.15)
         this.point = interactivePoints.create(
             p,
             () => i18n.t('christmas.openGift'),
