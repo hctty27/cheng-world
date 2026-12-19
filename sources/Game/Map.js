@@ -8,8 +8,6 @@ export class Map
     {
         this.game = game
         this.context = context
-        this.artwork = new MapArtwork()
-        context.onDispose(() => this.artwork.dispose())
 
         const controller = new AbortController()
         this.signal = controller.signal
@@ -18,6 +16,8 @@ export class Map
         this.initiated = false
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
+        this.artwork = new MapArtwork(() => this.element.ownerDocument.createElement('img'))
+        context.onDispose(() => this.artwork.dispose())
 
         this.setTrigger()
         this.setInputs()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MapArtwork, mapDay, mapNight } from './MapArtwork.js'
-import { CockpitMap } from './Vehicles/CockpitMap.js'
+import { MapArtwork, mapDay, mapNight } from '../sources/Game/MapArtwork.js'
+import { CockpitMap } from '../sources/Game/Vehicles/CockpitMap.js'
 
 function fixture()
 {
