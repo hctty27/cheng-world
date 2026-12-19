@@ -3,7 +3,7 @@ import test from 'node:test'
 import { Group } from 'three/webgpu'
 import { UltraDriverHands, ultraGripPose } from '../sources/Game/Vehicles/UltraDriverHands.js'
 
-test('both gloves stay on the rim for small inputs and regrip separately on full lock', () =>
+test('both hands stay on the rim for small inputs and regrip separately on full lock', () =>
 {
     for(const side of [-1, 1])
     {
@@ -26,20 +26,34 @@ test('both gloves stay on the rim for small inputs and regrip separately on full
     assert.equal(ultraGripPose(-.9, -1).release, 0)
 })
 
-test('gloves are cockpit-local, hidden by default and disposed with their parent rig', () =>
+test('hands are cockpit-local, hidden by default and disposed with their parent rig', () =>
 {
     const chassis = new Group()
     const hands = new UltraDriverHands(chassis)
     assert.equal(chassis.getObjectByName('ultraDriverHands'), hands.group)
     assert.equal(hands.group.visible, false)
+    const leftWatch = chassis.getObjectByName('ultraLeftWristWatch')
+    assert.equal(hands.hands[0].watch, leftWatch)
+    assert.equal(hands.hands[1].watch, null)
+    for(const { grip } of hands.hands)
+    {
+        const { position, normal, color } = grip.children[0].geometry.attributes
+        assert.ok(position.count > 500 && position.count < 30000)
+        assert.equal(normal.count, position.count)
+        assert.equal(color.count, position.count)
+        assert.ok(normal.array.every(Number.isFinite))
+    }
     hands.visible = true
     hands.update(0)
     const left = hands.hands[0].grip.position.clone()
+    const oldWatch = leftWatch.position.clone()
     hands.update(.4)
     assert.ok(hands.hands[0].grip.position.distanceTo(left) > .03)
+    assert.ok(leftWatch.position.distanceTo(oldWatch) > .02)
     assert.ok(hands.hands.every(({ grip, sleeve }) => grip.quaternion.toArray().every(Number.isFinite) && sleeve.scale.y > 0))
     hands.visible = false
     assert.equal(hands.group.visible, false)
     hands.dispose()
     assert.equal(chassis.getObjectByName('ultraDriverHands'), undefined)
+    assert.equal(chassis.getObjectByName('ultraLeftWristWatch'), undefined)
 })
