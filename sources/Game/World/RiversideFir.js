@@ -13,7 +13,7 @@ export function createRiversideFir()
     const vertices = []
     const colors = []
     const tips = []
-    const tones = ['#174636', '#285b44', '#376d4e', '#48805b', '#639572'].map(x => new THREE.Color(x))
+    const tones = ['#173f32', '#285340', '#38674b', '#4a7c59', '#6b9a74'].map(x => new THREE.Color(x))
     const triangle = (a, b, c, tone, highlight) =>
     {
         vertices.push(...a, ...b, ...c)
@@ -40,7 +40,7 @@ export function createRiversideFir()
     for(let tier = 0; tier < tiers.length; tier++)
     {
         const [height, radius] = tiers[tier]
-        const count = Math.max(6, 12 - Math.floor(tier / 2))
+        const count = Math.max(7, 14 - Math.floor(tier / 2))
         for(let i = 0; i < count; i++)
         {
             const angle = i / count * Math.PI * 2 + tier * 2.4 + (rng() - .5) * .17
@@ -52,12 +52,12 @@ export function createRiversideFir()
             const tip = spray(dx * .08 * size, y + .32, dz * .08 * size, angle,
                 size * .92, size * .31, -.32 - .04 * rng(), tint)
             // Split, overlapping sprays avoid the flat outline of stacked cones.
-            for(let j = 0; j < 5; j++)
+            for(let j = 0; j < 7; j++)
             {
                 const side = j % 2 === 0 ? 1 : -1
-                const root = (.27 + .105 * j) * size
-                spray(dx * root, y + .23 - .034 * j, dz * root, angle + side * (.88 - .093 * j),
-                    (.56 - .071 * j) * size, (.19 - .025 * j) * size, -.19 - .018 * j, (tint + j) % 3)
+                const root = (.25 + .081 * j) * size
+                spray(dx * root, y + .23 - .034 * j, dz * root, angle + side * (.92 - .081 * j),
+                    (.53 - .050 * j) * size, (.125 - .010 * j) * size, -.16 - .017 * j, (tint + j) % 3)
             }
             const heightRatio = (5.45 - height) / 5
             tips.push([tip[0] * 1.013, tip[1] + .035 + .060 * heightRatio, tip[2] * 1.013])

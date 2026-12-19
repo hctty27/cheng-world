@@ -7,6 +7,36 @@ const lid = new RoundedBoxGeometry(2, .22, 2, 1, .05)
 const unit = new THREE.BoxGeometry()
 const ribbonLoop = new THREE.TorusGeometry(.22, .043, 6, 14)
 
+function createKeepsake(gold)
+{
+    const shape = new THREE.Shape()
+    for(let i = 0; i < 10; i++)
+    {
+        const angle = Math.PI / 2 + i * Math.PI / 5
+        const radius = i % 2 === 0 ? .50 : .23
+        const x = Math.cos(angle) * radius
+        const y = Math.sin(angle) * radius
+        if(i === 0) shape.moveTo(x, y)
+        else shape.lineTo(x, y)
+    }
+    shape.closePath()
+    const star = new THREE.Group()
+    star.name = 'giftKeepsake'
+    star.position.y = -.40
+    const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, {
+        depth: .11, bevelEnabled: true, bevelThickness: .034, bevelSize: .048, bevelSegments: 2
+    }), gold)
+    frame.position.z = -.055
+    const face = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicNodeMaterial({
+        color: '#ffd781', opacity: .58, transparent: true, side: THREE.DoubleSide, depthWrite: false
+    }))
+    face.scale.setScalar(.80)
+    face.position.z = .094
+    face.name = 'giftKeepsakeGlow'
+    star.add(frame, face)
+    return star
+}
+
 export function createRiversideGift(wrap, gold, lining, openable)
 {
     const group = new THREE.Group()
@@ -14,6 +44,8 @@ export function createRiversideGift(wrap, gold, lining, openable)
     hinge.position.set(0, .90, -.94)
     group.add(hinge)
     const bucket = new Map()
+    const surprise = openable ? createKeepsake(gold) : null
+    if(surprise) group.add(surprise)
     const add = (parent, geometry, material, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) =>
     {
         const node = new THREE.Object3D()
@@ -32,6 +64,8 @@ export function createRiversideGift(wrap, gold, lining, openable)
     {
         // Wall thickness and a separate lining are visible when the hinge opens.
         add(group, unit, lining, 0, -.83, 0, 1.82, .21, 1.82)
+        // A raised cushion cradles the gold keepsake in the bottom of the box.
+        add(group, shell, wrap, 0, -.68, 0, .67, .062, .67)
         for(const side of [-1, 1])
         {
             add(group, unit, wrap, side * .91, -.015, 0, .13, 1.79, 1.93)
@@ -71,5 +105,5 @@ export function createRiversideGift(wrap, gold, lining, openable)
             parent.add(new THREE.Mesh(mergeGeometries(parts), material))
             for(const part of parts) part.dispose()
         }
-    return { group, hinge }
+    return { group, hinge, surprise }
 }

@@ -12,10 +12,11 @@ const treePosition = [43.3, 0, 50.15]
 const mainGiftPosition = [40.25, 49.5]
 const giftInteractionRadius = 3.8
 const gifts = [
-    // x, z, half-width, yaw, wrapping
+    // x, z, half-width, yaw, wrapping, lift
     [...mainGiftPosition, .52, 0, '#63243e'],
     [43.4, 46.3, .39, .24, '#22594c'],
-    [44.7, 48.0, .34, -.45, '#dcc5a0'],
+    [44.7, 48.0, .38, -.45, '#dcc5a0'],
+    [44.74, 47.98, .25, -.38, '#8f3249', .38 * 1.95],
     [41.1, 49.0, .29, .37, '#22594c']
 ]
 export class RiversideChristmas
@@ -63,6 +64,7 @@ export class RiversideChristmas
         trunk.position.set(treePosition[0], .29, treePosition[2])
         this.scene.add(trunk, tree)
         this.decorateTree(tips)
+        this.addGarland()
         this.setNightGlints()
 
         this.treeObject = this.game.objects.add(null, {
@@ -90,14 +92,18 @@ export class RiversideChristmas
             this.scene.add(mesh)
         }
 
-        // Different hues and suspended pieces, not a row of flat yellow spots.
-        const bulbs = tips.filter((_, i) => i % 7 !== 2)
-        decorate('treeWarmString', this.warmLight, bulbs, .038, .015)
-        const baubles = tips.filter(([x, y, z], i) => y < 4.52 && i % 5 === 1)
-        const ruby = new MeshDefaultMaterial({ colorNode: color('#b32a51') })
-        decorate('treeRubyBaubles', ruby, baubles, .105, -.075)
-        const champagne = baubles.filter((_, i) => i % 2 === 0).map(([x,y,z]) => [x * .65 - z * .70, y + .09, z * .65 + x * .70])
-        decorate('treeChampagneBaubles', this.gold, champagne, .088, -.055)
+        // A few needle-tip lights sit behind the curved main strand.
+        const bulbs = tips.filter((_, i) => i % 3 === 1)
+        decorate('treeWarmString', this.warmLight, bulbs, .028, .015)
+        const ornaments = tips.filter(([x, y, z], i) => y < 4.65 && i % 4 === 1)
+            .map(([x,y,z]) => [x * 1.006, y - .095, z * 1.006])
+        const ruby = new MeshDefaultMaterial({ colorNode: color('#ad2545') })
+        const pearl = new MeshDefaultMaterial({ colorNode: color('#f2dbb9') })
+        decorate('treeRubyBaubles', ruby, ornaments.filter((_, i) => i % 3 === 0), .091, 0)
+        decorate('treeChampagneBaubles', this.gold, ornaments.filter((_, i) => i % 3 === 1), .080, 0)
+        decorate('treeIvoryBaubles', pearl, ornaments.filter((_, i) => i % 3 === 2), .069, 0)
+        // Small caps make the ornaments look hung, not stuck to the needles.
+        decorate('treeOrnamentCaps', this.gold, ornaments, .023, .078)
 
         const outline = new THREE.Shape()
         for(let i = 0; i < 10; i++)
@@ -117,6 +123,40 @@ export class RiversideChristmas
         star.position.set(treePosition[0], 5.76, treePosition[2])
         star.rotation.y = Math.PI / 3
         this.scene.add(star)
+    }
+
+    addGarland()
+    {
+        const points = Array.from({ length: 121 }, (_, i) =>
+        {
+            const t = i / 120
+            const angle = t * Math.PI * 8.6 + .42
+            const radius = .28 + 1.60 * (1 - t) ** .77 + .065 * Math.cos(angle * 3)
+            const y = .81 + 4.11 * t - .08 * Math.sin(angle * 2) * (1 - t)
+            return new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius)
+        })
+        const curve = new THREE.CatmullRomCurve3(points)
+        const ribbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 144, .022, 5, false), this.gold)
+        ribbon.position.set(...treePosition)
+        ribbon.name = 'treeGoldGarland'
+        this.scene.add(ribbon)
+
+        const count = 55
+        const lights = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), this.warmLight, count)
+        lights.position.set(...treePosition)
+        lights.name = 'treeGarlandLights'
+        const mark = new THREE.Object3D()
+        for(let i = 0; i < count; i++)
+        {
+            curve.getPointAt((i + .5) / count, mark.position)
+            mark.position.x *= 1.012
+            mark.position.z *= 1.012
+            mark.position.y -= .023
+            mark.scale.setScalar(i % 6 === 0 ? .047 : .032)
+            mark.updateMatrix()
+            lights.setMatrixAt(i, mark.matrix)
+        }
+        this.scene.add(lights)
     }
 
     setNightGlints()
@@ -154,16 +194,16 @@ export class RiversideChristmas
     setGifts()
     {
         const wrapping = new Map()
-        this.gifts = gifts.map(([x, z, width, yaw, tint], index) =>
+        this.gifts = gifts.map(([x, z, width, yaw, tint, lift = 0], index) =>
         {
             if(!wrapping.has(tint))
                 wrapping.set(tint, new MeshDefaultMaterial({ colorNode: color(tint) }))
 
             const lining = wrapping.get('#ivory') ?? new MeshDefaultMaterial({ colorNode: color('#e8ca99') })
             wrapping.set('#ivory', lining)
-            const { group: gift, hinge } = createRiversideGift(wrapping.get(tint), this.gold, lining, index === 0)
+            const { group: gift, hinge, surprise } = createRiversideGift(wrapping.get(tint), this.gold, lining, index === 0)
             gift.scale.setScalar(width)
-            gift.position.set(x, width * .96 + .035, z)
+            gift.position.set(x, width * .96 + .035 + lift, z)
             // The lid hinges on local -Z. Point that edge away from the fir.
             gift.rotation.y = index === 0 ? Math.atan2(treePosition[0] - x, treePosition[2] - z) : yaw
             const extent = width * .975
@@ -172,6 +212,8 @@ export class RiversideChristmas
             if(index === 0)
             {
                 this.giftHinge = hinge
+                this.giftSurprise = surprise
+                this.giftSurpriseLight = surprise.getObjectByName('giftKeepsakeGlow').material
                 this.mainGiftObject = this.game.objects.add(visual, {
                     type: 'fixed',
                     position: gift.position.clone(),
@@ -340,10 +382,17 @@ export class RiversideChristmas
 
         // An additional tap extends the single effect and the current lid action.
         this.giftTimeline?.kill()
+        const eye = this.game.view.camera.position
+        const gift = this.gifts[0]
+        this.giftSurprise.rotation.y = Math.atan2(eye.x - gift.position.x, eye.z - gift.position.z) - gift.rotation.y
         this.giftTimeline = gsap.timeline({ defaults: { overwrite: 'auto' } })
             .to(this.giftHinge.rotation, { x: -1.2, duration: reduce ? .08 : .26, ease: 'power2.out' }, 0)
             .to(this.glow, { value: this.night ? 3.15 : 1.65, duration: .32, ease: 'sine.out' }, 0)
-            .to(this.giftHinge.rotation, { x: 0, duration: reduce ? .08 : .46, ease: 'power2.inOut' }, .85)
-            .call(() => this.updateGlow(), [], .90)
+            .to(this.giftSurprise.position, { y: .64, duration: reduce ? .10 : .28, ease: 'back.out(1.25)' }, .13)
+            .to(this.giftSurpriseLight, { opacity: 1, duration: .15 }, .20)
+            .to(this.giftSurpriseLight, { opacity: .58, duration: .40 }, .41)
+            .to(this.giftSurprise.position, { y: -.40, duration: reduce ? .08 : .24, ease: 'sine.inOut' }, .91)
+            .to(this.giftHinge.rotation, { x: 0, duration: reduce ? .08 : .46, ease: 'power2.inOut' }, 1.07)
+            .call(() => this.updateGlow(), [], 1.10)
     }
 }
