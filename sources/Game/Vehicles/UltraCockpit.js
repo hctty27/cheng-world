@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { CockpitMap } from './CockpitMap.js'
 import { UltraMirrors } from './UltraMirrors.js'
+import { UltraDriverHands } from './UltraDriverHands.js'
 import { mountUltraDisplay } from './ultraDisplayMount.js'
 import { createUltraAmbientTrim, ultraAmbientStrength } from './UltraAmbientTrim.js'
 
@@ -49,6 +50,7 @@ export class UltraCockpit
                 steeringWheel.geometry = split.moving
             }
             this.pivot.attach(steeringWheel)
+            this.hands = new UltraDriverHands(chassis)
         }
 
         this.wheelAngle = 0
@@ -81,6 +83,7 @@ export class UltraCockpit
     set active(active)
     {
         this.mirrors.active = active
+        if(!active && this.hands) this.hands.visible = false
         this.mapScreen.mesh.visible = active
         this.cluster.mesh.visible = active
         if(!active && this.ambientTrim) this.ambientTrim.visible = false
@@ -91,11 +94,16 @@ export class UltraCockpit
         }
     }
 
-    update(game, heading, steering, speed)
+    update(game, heading, steering, speed, showHands = true)
     {
         this.active = true
         this.wheelAngle = ultraWheelAngle(this.wheelAngle, steering, game.ticker.deltaScaled ?? game.ticker.delta ?? 0)
         this.pivot.quaternion.setFromAxisAngle(ultraSteeringAxis, this.wheelAngle)
+        if(this.hands)
+        {
+            this.hands.visible = showHands
+            if(showHands) this.hands.update(this.wheelAngle)
+        }
         this.updateSpeed(speed)
         if(this.ambientTrim)
         {
@@ -131,6 +139,7 @@ export class UltraCockpit
     {
         this.active = false
         this.mirrors.dispose()
+        this.hands?.dispose()
         if(this.ambientTrim)
         {
             this.ambientTrim.removeFromParent()

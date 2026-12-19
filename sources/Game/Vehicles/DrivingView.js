@@ -223,7 +223,7 @@ export class DrivingView
         return this.mode === 'driver' && Boolean(this.game.vehicles.current?.inlineCabin)
     }
 
-    updateUltraCockpit(car, show, speed)
+    updateUltraCockpit(car, show, speed, showHands)
     {
         const chassis = car?.parts.chassis
         if(this.ultraCockpit && this.ultraCockpit.chassis !== chassis)
@@ -241,7 +241,7 @@ export class DrivingView
             const steeringWheel = chassis.getObjectByName(ultraCabinParts.steeringWheel)
             this.ultraCockpit = new UltraCockpit(chassis, steeringWheel)
         }
-        this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed)
+        this.ultraCockpit?.update(this.game, this.yaw, car.wheels.steering, speed, showHands)
     }
 
     updateYu7Cockpit(car, show)
@@ -473,7 +473,7 @@ export class DrivingView
             this.approachSeat(camera, progress)
         }
         const profile = driver ? game.vehicles.current?.inlineCabin?.profile : undefined
-        this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed)
+        this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed, inline && !this.entry)
         this.updateYu7Cockpit(car, profile === 'yu7')
     }
 }
