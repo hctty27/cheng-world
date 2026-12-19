@@ -18,7 +18,7 @@ export function ultraGripPose(angle, side)
     const start = lowerHand ? .72 : 1.02
     const regrip = smoothstep(magnitude, start, start + 1.28)
     return {
-        angle: (side === 1 ? .13 : Math.PI - .13) + turn - Math.sign(turn) * 1.76 * regrip,
+        angle: (side === 1 ? -.15 : Math.PI + .15) + turn - Math.sign(turn) * 1.76 * regrip,
         release: 4 * regrip * (1 - regrip)
     }
 }
@@ -32,22 +32,22 @@ function ellipsoid(x, y, z, sx, sy, sz, tilt = 0)
 // knuckle panel. The entire pair is procedural; no texture or rig downloads.
 function gloveGeometry(side)
 {
-    const leather = [ellipsoid(0, -.009, .026, .031, .032, .014)]
+    const leather = [ellipsoid(0, -.005, .024, .026, .030, .013)]
     for(let i = 0; i < 4; i++)
     {
-        const x = (i - 1.5) * .015 * side
-        const reach = [.031, .037, .034, .029][i]
+        const x = (i - 1.5) * .012 * side
+        const reach = [.027, .034, .032, .025][i]
         const curve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(x, .004, .026),
-            new THREE.Vector3(x, .023, .022),
+            new THREE.Vector3(x, .006, .024),
+            new THREE.Vector3(x, .020, .020),
             new THREE.Vector3(x, reach, .008),
             new THREE.Vector3(x, reach - .004, -.006)
         ])
         leather.push(new THREE.TubeGeometry(curve, 8, .0073, 7, false))
         leather.push(ellipsoid(x, reach - .004, -.006, .0071, .008, .007))
     }
-    leather.push(ellipsoid(.030 * side, -.005, .021, .009, .023, .009, -.54 * side))
-    leather.push(ellipsoid(.040 * side, .009, .017, .009, .014, .008, .38 * side))
+    leather.push(ellipsoid(.024 * side, -.008, .019, .009, .020, .009, -.44 * side))
+    leather.push(ellipsoid(.032 * side, .004, .017, .008, .012, .008, .32 * side))
     const merged = mergeGeometries(leather)
     leather.forEach(geometry => geometry.dispose())
     return merged
@@ -62,7 +62,7 @@ export class UltraDriverHands
         this.group.visible = false
         chassis.add(this.group)
         this.leather = new THREE.MeshStandardMaterial({ color: '#33353a', roughness: .84 })
-        this.panel = new THREE.MeshStandardMaterial({ color: '#484c52', roughness: .94 })
+        this.panel = new THREE.MeshStandardMaterial({ color: '#393c42', roughness: .94 })
         this.fabric = new THREE.MeshStandardMaterial({ color: '#252930', roughness: .99 })
         this.sleeveGeometry = new THREE.CylinderGeometry(.024, .039, 1, 10)
         this.cuffGeometry = new THREE.CylinderGeometry(.0245, .027, 1, 10)
@@ -80,7 +80,7 @@ export class UltraDriverHands
             grip.name = side < 0 ? 'ultraLeftGlove' : 'ultraRightGlove'
             grip.add(
                 new THREE.Mesh(gloveGeometry(side), this.leather),
-                new THREE.Mesh(ellipsoid(0, -.006, .036, .023, .019, .006), this.panel)
+                new THREE.Mesh(ellipsoid(0, -.006, .033, .020, .017, .004), this.panel)
             )
             const sleeve = new THREE.Mesh(this.sleeveGeometry, this.fabric)
             const cuff = new THREE.Mesh(this.cuffGeometry, this.leather)
@@ -107,7 +107,7 @@ export class UltraDriverHands
                 .addScaledVector(towardDriver, .035 * release)
             grip.quaternion.setFromRotationMatrix(this.rig.makeBasis(this.tangent, this.inward, towardDriver))
             this.wrist.set(0, -.033, .024).applyQuaternion(grip.quaternion).add(grip.position)
-            this.elbow.copy(center).add(new THREE.Vector3(-.233, -.226, side * .139))
+            this.elbow.copy(center).add(new THREE.Vector3(-.233, -.226, side * .111))
             this.axis.subVectors(this.wrist, this.elbow)
             const length = this.axis.length()
             this.axis.divideScalar(length)
