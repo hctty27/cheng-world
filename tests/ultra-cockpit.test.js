@@ -23,11 +23,9 @@ test('Ultra steering responds in both directions, recenters, and tolerates missi
 
 test('Ultra rotates the original wheel, paints live map/speed and restores the rig on exit', t =>
 {
-    const previousImage = globalThis.Image
     const previousDocument = globalThis.document
-    t.after(() => { globalThis.Image = previousImage; globalThis.document = previousDocument })
+    t.after(() => { globalThis.document = previousDocument })
     const paint = []
-    globalThis.Image = class { complete = true; naturalWidth = 512 }
     globalThis.document = {
         createElement() {
             return { getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? ((...args) => paint.push([k, ...args])) }) }
@@ -41,7 +39,7 @@ test('Ultra rotates the original wheel, paints live map/speed and restores the r
     const pivotOrigin = wheel.getWorldPosition(new Vector3())
     const cockpit = new UltraCockpit(chassis, wheel)
     const game = {
-        map: { textureUrl: 'map.png', worldToMap: p => ({ x: p.x / 100, y: p.z / 100 }) },
+        map: { textureUrl: 'map.png', artwork: { get: () => ({ src: 'map.png' }) }, worldToMap: p => ({ x: p.x / 100, y: p.z / 100 }) },
         physicalVehicle: { position: new Vector3(5, 0, 10) },
         terrain: { size: 100 }, ticker: { elapsed: 1, delta: 1 / 60 },
         respawns: { items: new Map() }, i18n: { language: 'zh-CN' }

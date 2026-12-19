@@ -153,6 +153,5 @@ export class UltraCockpit
             mesh.material.dispose()
             mesh.geometry.dispose()
         }
-        this.map.image.onload = this.map.image.onerror = null
     }
 }

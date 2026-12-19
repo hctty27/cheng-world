@@ -185,7 +185,9 @@ export class InteractivePoints
         interactCallback = null,
         revealCallback = null,
         concealCallback = null,
-        hideCallback = null
+        hideCallback = null,
+        activationRadius = 2.5,
+        faceCamera = false
     )
     {
         const newPosition = position.clone()
@@ -326,6 +328,16 @@ export class InteractivePoints
         diamond.visible = false
         group.add(diamond)
 
+        if(faceCamera)
+        {
+            this.game.ticker.events.on('tick', () =>
+            {
+                if(!diamond.visible && !label.visible) return
+                const eye = this.game.view.camera.position
+                group.rotation.y = Math.atan2(eye.x - newPosition.x, eye.z - newPosition.z)
+            }, 10)
+        }
+
         /**
          * Item
          */
@@ -335,6 +347,7 @@ export class InteractivePoints
         item.revealCallback = revealCallback
         item.concealCallback = concealCallback
         item.hideCallback = hideCallback
+        item.activationRadius = activationRadius
         item.isIn = false
         item.state = this.temporaryHidden ? InteractivePoints.STATE_HIDDEN : state
         item.recoveryState = state
@@ -590,7 +603,7 @@ export class InteractivePoints
             for(const item of this.items)
             {
                 const itemDistance = Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
-                const isIn = itemDistance < 2.5
+                const isIn = itemDistance < item.activationRadius
                 
                 if(isIn)
                 {

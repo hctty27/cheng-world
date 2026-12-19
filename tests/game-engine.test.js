@@ -68,7 +68,7 @@ test('map panel remount removes old pins, input bindings, teleport callbacks and
             setProperty(name, value) { this[name] = value },
             removeProperty(name) { delete this[name] }
         }
-        ownerDocument = { baseURI: 'https://preview.example/game/' }
+        ownerDocument = { baseURI: 'https://preview.example/game/', createElement: () => new Element() }
         dataset = {}
         classList = { add() {}, remove() {} }
         querySelector() { return this }

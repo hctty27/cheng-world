@@ -92,18 +92,16 @@ test('Longitudinal camera motion is bounded, resettable, and respects reduced mo
     assert.equal(driving.inertia, 0)
 })
 
-test('Dashboard uses world coordinates, throttles draws, and refreshes stationary day/night changes', t =>
+test('Dashboard uses world coordinates, throttles draws, and refreshes stationary day/night changes', () =>
 {
-    const previous = globalThis.Image
-    globalThis.Image = class { complete = true; naturalWidth = 1024 }
-    t.after(() => previous ? globalThis.Image = previous : delete globalThis.Image)
+    const artwork = new Map(['day', 'night'].map(src => [src, { src }]))
     const draws = []
     const ctx = new Proxy({ drawImage: (...args) => draws.push(args) }, {
         get: (obj, key) => obj[key] ?? (() => {})
     })
     const map = new CockpitMap({ ctx, texture: {} })
     const game = {
-        map: { textureUrl: 'day', worldToMap: p => ({ x: p.x / 192 + 0.5, y: p.z / 192 + 0.5 }) },
+        map: { textureUrl: 'day', artwork, worldToMap: p => ({ x: p.x / 192 + 0.5, y: p.z / 192 + 0.5 }) },
         physicalVehicle: { position: { x: 12, z: -8 } }, terrain: { size: 192 },
         ticker: { elapsed: 1 }, i18n: { language: 'en' }, respawns: { items: new Map() }
     }
@@ -383,7 +381,7 @@ test('Ultra’s live instruments and windshield survive the real vehicle templat
     game.visualVehicle.wheels.steering = .4
     Object.assign(game.physicalVehicle, { xzSpeed: 20, position: new Vector3(5, 0, 10) })
     game.ticker.elapsed = 1
-    game.map = { textureUrl: 'map.png', worldToMap: p => ({ x: p.x / 100, y: p.z / 100 }) }
+    game.map = { textureUrl: 'map.png', artwork: { get: () => ({ src: 'map.png' }) }, worldToMap: p => ({ x: p.x / 100, y: p.z / 100 }) }
     game.terrain = { size: 100 }
     game.respawns = { items: new Map() }
     const pose = game.physicalVehicle.renderPose

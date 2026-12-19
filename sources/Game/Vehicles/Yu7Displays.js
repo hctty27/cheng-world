@@ -48,7 +48,6 @@ export class Yu7Displays
 
     dispose()
     {
-        this.map.image.onload = this.map.image.onerror = null
         const { mesh, texture } = this.mapScreen
         mesh.removeFromParent()
         mesh.geometry.dispose()
