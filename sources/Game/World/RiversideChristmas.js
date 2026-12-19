@@ -313,8 +313,8 @@ export class RiversideChristmas
     setGiftInteraction()
     {
         const { inputs, interactivePoints, i18n } = this.game
-        // Place the sign on the path side of the gap, a little closer to the present.
-        const p = new THREE.Vector3(41.35, 1.20, 48.45)
+        // Use the parking spot on the path at the entrance to the gap.
+        const p = new THREE.Vector3(41.80, 1.45, 47.75)
         this.point = interactivePoints.create(
             p,
             () => i18n.t('christmas.openGift'),
@@ -324,7 +324,8 @@ export class RiversideChristmas
             () => inputs.interactiveButtons.addItems(['openGift']),
             () => inputs.interactiveButtons.removeItems(['openGift']),
             () => inputs.interactiveButtons.removeItems(['openGift']),
-            giftInteractionRadius
+            giftInteractionRadius,
+            true
         )
     }
 
