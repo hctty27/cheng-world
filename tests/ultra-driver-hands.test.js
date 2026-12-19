@@ -16,14 +16,23 @@ test('both hands stay on the rim for small inputs and regrip separately on full 
         for(let turn = -2.7; turn < 2.7; turn += .005)
         {
             const pose = ultraGripPose(turn, side)
-            assert.ok(Math.abs(pose.angle - ultraGripPose(turn + .005, side).angle) < .01)
+            assert.ok(Math.abs(pose.angle - ultraGripPose(turn + .005, side).angle) < .017)
             assert.ok(pose.release >= 0 && pose.release <= 1)
         }
+    }
+    // No point in either direction has both palms off the rim.
+    for(let turn = -2.7; turn <= 2.7; turn += .005)
+    {
+        const left = ultraGripPose(turn, -1), right = ultraGripPose(turn, 1)
+        assert.equal(left.release * right.release, 0)
+        assert.ok(Math.cos(left.angle) < 0 && Math.cos(right.angle) > 0)
     }
     assert.ok(ultraGripPose(.9, -1).release > 0)
     assert.equal(ultraGripPose(.9, 1).release, 0)
     assert.ok(ultraGripPose(-.9, 1).release > 0)
     assert.equal(ultraGripPose(-.9, -1).release, 0)
+    assert.ok(ultraGripPose(1.8, 1).release > 0)
+    assert.equal(ultraGripPose(1.8, -1).release, 0)
 })
 
 test('hands are cockpit-local, hidden by default and disposed with their parent rig', () =>

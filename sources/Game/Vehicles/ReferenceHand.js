@@ -35,23 +35,23 @@ function digitBones(side)
 {
     // Approximate the finger-length differences and thumb angle from the
     // hand-back and half-closed references. Coordinates are in car meters.
-    const roots = [-.020, -.008, .004, .016], reaches = [.022, .030, .033, .030]
+    const roots = [-.019, -.007, .005, .017], reaches = [.014, .021, .025, .023]
     const offsets = side < 0 ? [0, .0015, .0005, .002] : [.001, 0, 0, .001]
     const digits = roots.map((x, i) =>
     {
         const reach = reaches[i] + offsets[i], r = [.0055, .0061, .0063, .0066][i]
         return [
-            [x, .006, .024, r + .001],
-            [x * 1.035, reach - .006, .023, r],
-            [x * 1.036 + .001, reach, .009, r - .0006],
-            [x * 1.050 + .0015, reach - .005, -.006, r - .0012]
+            [x, -.012, .020, r + .001],
+            [x * 1.035, reach - .007, .017, r],
+            [x * 1.036 + .001, reach, .002, r - .0006],
+            [x * 1.050 + .0015, reach - .008, -.013, r - .0012]
         ]
     })
     digits.push([
-        [.015, -.019, .023, .010],
-        [.028, -.009, .021, .008],
-        [.034, .004, .017, .0067],
-        [.030, .012, .011, .0060]
+        [.015, -.022, .019, .010],
+        [.025, -.011, .018, .008],
+        [.030, .003, .017, .0067],
+        [.028, .015, .013, .0060]
     ])
     return digits.map(points => points.slice(1).map((end, i) => segment(points[i], end)))
 }
@@ -74,8 +74,8 @@ export function referenceHandGeometry(side)
         const x = (2 * i / n - 1) * half * side
         const y = (2 * j / n - 1) * half
         const z = (2 * k / n - 1) * half + height
-        let d = ellipsoid(x, y, z, -.001, -.002, .022, .026, .026, .0128)
-        d = smoothMin(d, ellipsoid(x, y, z, -.003, -.026, .023, .020, .020, .0118), .009)
+        let d = ellipsoid(x, y, z, -.001, -.010, .019, .025, .024, .0118)
+        d = smoothMin(d, ellipsoid(x, y, z, -.003, -.031, .020, .019, .019, .0106), .009)
         d = smoothMin(d, ellipsoid(x, y, z, .012, -.014, .016, .017, .021, .013), .005)
         for(const bones of digits)
         {
@@ -119,7 +119,7 @@ export function referenceForearm()
 {
     const contour = [
         [.028, -.5], [.033, -.47], [.035, -.37], [.032, -.19],
-        [.029, .03], [.025, .21], [.022, .33], [.020, .47], [.019, .50]
+        [.029, .03], [.025, .21], [.021, .30], [.019, .40], [.0165, .46], [.0135, .50]
     ]
     return new THREE.LatheGeometry(contour.map(p => new THREE.Vector2(...p)), 18).scale(1, 1, .68)
 }
