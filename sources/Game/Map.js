@@ -1,5 +1,6 @@
 import { clamp } from 'three/src/math/MathUtils.js'
 import { tickOrder } from '../engine/core/GameLoop.ts'
+import { MapArtwork, mapDay, mapNight } from './MapArtwork.js'
 
 export class Map
 {
@@ -7,6 +8,8 @@ export class Map
     {
         this.game = game
         this.context = context
+        this.artwork = new MapArtwork()
+        context.onDispose(() => this.artwork.dispose())
 
         const controller = new AbortController()
         this.signal = controller.signal
@@ -126,7 +129,7 @@ export class Map
     
     get textureUrl()
     {
-        return this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+        return this.game.dayCycles.intervalEvents.get('night').inInterval ? mapNight : mapDay
     }
 
     setTexture()

@@ -4,34 +4,25 @@ export class CockpitMap
     constructor(screen)
     {
         this.screen = screen
-        this.image = new Image()
-        this.image.onload = () => this.dirty = true
-        this.image.onerror = () => this.dirty = true
-        this.dirty = true
         this.nextDraw = 0
     }
 
     update(game, heading)
     {
         const { map, physicalVehicle, ticker, terrain } = game
-        if(this.url !== map.textureUrl)
-        {
-            this.url = map.textureUrl
-            this.image.src = this.url
-            this.dirty = true
-        }
         if(ticker.elapsed < this.nextDraw) return
         this.nextDraw = ticker.elapsed + 1 / 15
 
+        const image = map.artwork.get(map.textureUrl)
         const { x, z } = physicalVehicle.position
-        if(!this.dirty && this.language === game.i18n.language &&
+        if(this.image === image && this.language === game.i18n.language &&
             Math.hypot(x - this.x, z - this.z) < 0.07 && Math.abs(heading - this.heading) < 0.007)
             return
+        this.image = image
         this.x = x
         this.z = z
         this.heading = heading
         this.language = game.i18n.language
-        this.dirty = false
 
         const { ctx, texture } = this.screen
         const size = terrain.size * 10
@@ -42,14 +33,7 @@ export class CockpitMap
         ctx.save()
         ctx.translate(cx, cy)
         ctx.rotate(heading)
-        if(this.image.complete && this.image.naturalWidth)
-            ctx.drawImage(this.image, -center.x * size, -center.y * size, size, size)
-        else
-        {
-            ctx.strokeStyle = '#284457'
-            for(let n = -480; n <= 480; n += 48)
-                ctx.strokeRect(n, n, 480 - n, 480 - n)
-        }
+        if(image) ctx.drawImage(image, -center.x * size, -center.y * size, size, size)
         ctx.restore()
 
         // Rotate the map, keeping text upright and the car pointing up.
