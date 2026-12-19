@@ -8,7 +8,8 @@ const mix = THREE.MathUtils.lerp
 
 function ellipsoid(x, y, z, cx, cy, cz, rx, ry, rz)
 {
-    return (Math.hypot((x - cx) / rx, (y - cy) / ry, (z - cz) / rz) - 1) * Math.min(rx, ry, rz)
+    const dx = (x - cx) / rx, dy = (y - cy) / ry, dz = (z - cz) / rz
+    return (Math.sqrt(dx * dx + dy * dy + dz * dz) - 1) * Math.min(rx, ry, rz)
 }
 
 function smoothMin(a, b, radius)
@@ -26,7 +27,8 @@ function segment(a, b)
 function fingerDistance(x, y, z, s)
 {
     const t = clamp01(((x - s[0]) * s[5] + (y - s[1]) * s[6] + (z - s[2]) * s[7]) * s[8])
-    return Math.hypot(x - s[0] - s[5] * t, y - s[1] - s[6] * t, z - s[2] - s[7] * t) - (s[3] + s[4] * t)
+    const dx = x - s[0] - s[5] * t, dy = y - s[1] - s[6] * t, dz = z - s[2] - s[7] * t
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) - (s[3] + s[4] * t)
 }
 
 function digitBones(side)
