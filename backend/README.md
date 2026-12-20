@@ -46,3 +46,9 @@ TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test
 - 管理页是同一个 Go 服务的 `/admin/`。使用 Cloudflare Access 的邮箱验证码登录，不再使用单独的管理密钥。把 `/admin`、`/admin/*`、`/api/admin`、`/api/admin/*` 配给同一个 Access 应用，只允许管理员邮箱；**不要**保护游戏公开接口。保持 Go 仅在私有网络中监听。设置 `CHENG_ADMIN_ACCESS_ISSUER`（团队 HTTPS 域名）、`CHENG_ADMIN_ACCESS_AUD`（该 Access 应用的 AUD）、`CHENG_ADMIN_ACCESS_EMAIL`（管理员邮箱）和 `CHENG_ADMIN_ORIGIN`（公开后台的精确 HTTPS Origin）。Go 验证 Access 签名、应用和用户身份，写接口还检查同源请求。未配置 Access 时不挂载管理路由；带后台网页的镜像如果配置缺失会拒绝启动。普通玩家不受影响。
 - 封面暂用 HTTPS 图片直链，可不填，使用自有图片并允许游戏原站跨域读取。草稿和已发布快照分离；首次发布前保留原展区，发布空列表后则展示空展区。游戏默认从现有比赛 API 同源的 `/api/projects` 读取，可用 `VITE_PROJECTS_API_URL` 覆盖；测试站 Origin 必须在测试 Go 服务的 `RACE_ALLOWED_ORIGINS` 中。后端不可用时回退到随游戏打包的展区。
 - 留言审核复用现有 `WHISPERS_ENABLED` 和数据库操作。拒绝／撤下仍会清空原文，不可恢复；通过后由原有地图刷新机制同步。
+
+## 节日活动（河畔圣诞区）
+
+- 部署前用现有 `-migrate` 应用 `004_world_seasons.sql`。它只新增并初始化 `cheng_world_season`；默认启用 12-01 至 12-31，重复迁移不会覆盖已发布设置。若数据库分离表所有者与应用账号，为应用账号单独授予新表的 `SELECT, UPDATE`，无需授予建表、插入或删除权限。
+- `GET /api/world-season` 对游戏公开，只返回启用状态和日期，与项目接口共用精确 Origin 白名单。管理页读取及更新用 `/api/admin/world-season`，沿用 Cloudflare Access 和同源写入检查。并发编辑会收到冲突提示，不会覆盖另一个已保存的版本。
+- 日期为北京时间每年重复的月–日，首尾都包含，可跨年。关闭后不生成圣诞区模型、碰撞及互动。刷新游戏后生效；请求失败时使用本设备最近验证过的设置，首次离线回退到原有 12 月时间。其他节日场景仍需先实现素材与玩法。

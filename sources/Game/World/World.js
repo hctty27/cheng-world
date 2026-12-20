@@ -27,7 +27,7 @@ import { Fences } from './Fences.js'
 import { Benches } from './Benches.js'
 import { Scenery } from './Scenery.js'
 import { RiversideChristmas } from './RiversideChristmas.js'
-import { activeWorldSeasons } from './WorldSeasons.js'
+import { activeWorldSeasons, loadWorldSeasons } from './WorldSeasons.js'
 
 export class World
 {
@@ -35,6 +35,7 @@ export class World
     {
         this.game = game
 
+        this.seasonsReady = loadWorldSeasons(import.meta.env.VITE_PROJECTS_API_URL, import.meta.env.VITE_RACE_SERVER_URL)
         this.step(0)
 
         // this.setAxesHelper()
@@ -44,7 +45,7 @@ export class World
         // this.setTestShadow()
     }
 
-    step(step)
+    step(step, seasons)
     {
         if(step === 0)
         {
@@ -80,7 +81,7 @@ export class World
             this.scenery = new Scenery()
             this.areas = new Areas()
             // Install seasonal meshes, collisions and inputs together on a fresh load.
-            if(activeWorldSeasons().includes('riversideChristmas'))
+            if(activeWorldSeasons(new Date(), seasons).includes('riversideChristmas'))
                 this.riversideChristmas = new RiversideChristmas(this.game)
         }
         else if(step === 2)

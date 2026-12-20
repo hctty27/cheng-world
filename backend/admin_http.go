@@ -15,6 +15,8 @@ import (
 )
 
 type adminStore interface {
+	readSeason(context.Context) (seasonSettings, error)
+	saveSeason(context.Context, seasonSettings) (bool, error)
 	readPortfolio(context.Context) (portfolioDraft, error)
 	publicPortfolio(context.Context) (portfolioPublic, error)
 	savePortfolio(context.Context, portfolioDraft, bool) (bool, error)
@@ -90,10 +92,13 @@ func (a *adminHTTP) protect(f http.HandlerFunc) http.HandlerFunc {
 
 func (a *adminHTTP) register(m *http.ServeMux) {
 	m.HandleFunc("GET /api/projects", a.public)
+	m.HandleFunc("GET /api/world-season", a.publicSeason)
 	if a.authorize == nil {
 		return
 	}
 	m.HandleFunc("GET /api/admin/projects", a.protect(a.projects))
+	m.HandleFunc("GET /api/admin/world-season", a.protect(a.season))
+	m.HandleFunc("PUT /api/admin/world-season", a.protect(a.season))
 	m.HandleFunc("PUT /api/admin/projects", a.protect(a.projects))
 	m.HandleFunc("POST /api/admin/projects/publish", a.protect(a.projects))
 	m.HandleFunc("GET /api/admin/whispers", a.protect(a.whisperList))
@@ -124,16 +129,23 @@ func (a *adminHTTP) securePage(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (a *adminHTTP) public(w http.ResponseWriter, r *http.Request) {
+func (a *adminHTTP) allowPublic(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Vary", "Origin")
 	w.Header().Set("Cache-Control", "no-store")
 	origin := r.Header.Get("Origin")
 	if origin != "" {
 		if !a.origins[origin] {
 			adminError(w, 403, "origin not allowed")
-			return
+			return false
 		}
 		w.Header().Set("Access-Control-Allow-Origin", origin)
+	}
+	return true
+}
+
+func (a *adminHTTP) public(w http.ResponseWriter, r *http.Request) {
+	if !a.allowPublic(w, r) {
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()

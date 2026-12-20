@@ -138,7 +138,10 @@ func runMain(migrate bool, admin, id string) error {
 		if _, err := store.db.Exec(start, portfolioMigration); err != nil {
 			return fmt.Errorf("could not apply portfolio migration: %w", err)
 		}
-		log.Print("race, whispers and portfolio schemas ready")
+		if _, err := store.db.Exec(start, worldSeasonMigration); err != nil {
+			return fmt.Errorf("could not apply world season migration: %w", err)
+		}
+		log.Print("race, whispers, portfolio and world season schemas ready")
 		return nil
 	}
 

@@ -9,12 +9,28 @@ import Textarea from './ui/textarea/Textarea.vue'
 type Project = { title: string; description: string; url: string; cover: string; visible: boolean }
 type Draft = { revision: number; projects: Project[] }
 type Whisper = { id: string; message: string; position: [number, number, number]; createdAt: number }
+type Season = { revision: number; enabled: boolean; from: string; through: string }
 type Status = 'pending' | 'approved' | 'discarded'
 const statusLabels: Record<Status,string> = { pending: '待审核', approved: '已公开', discarded: '已拒绝／撤下' }
 const tabs: Status[] = ['pending','approved','discarded']
 const ready = ref(false)
 const busy = ref(false)
-const panel = ref<'projects'|'whispers'>('projects')
+const panel = ref<'projects'|'whispers'|'seasons'>('projects')
+const panelCopy = {
+    projects: { crumb: '项目', title: '项目展区', intro: '编辑游戏里展示的作品。保存草稿不会改变玩家看到的内容。' },
+    whispers: { crumb: '留言', title: '地图留言', intro: '审核玩家留在地图上的留言，只有通过的留言才会公开。' },
+    seasons: { crumb: '节日活动', title: '节日活动', intro: '管理原地图里的节日布置。日期每年重复，按北京时间计算。' },
+}
+const season = ref<Season | null>(null)
+const seasonBaseline = ref('')
+const seasonDirty = computed(() => season.value !== null && JSON.stringify(season.value) !== seasonBaseline.value)
+const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+function isSeasonDate(value: string) {
+    if (!/^\d{2}-\d{2}$/.test(value)) return false
+    const [month, day] = value.split('-').map(Number)
+    return month >= 1 && month <= 12 && day >= 1 && day <= maxDay[month - 1]
+}
+const seasonDatesValid = computed(() => !!season.value && isSeasonDate(season.value.from) && isSeasonDate(season.value.through))
 const draft = ref<Draft>({ revision: 0, projects: [] })
 const baseline = ref('')
 const dirty = computed(() => JSON.stringify(draft.value.projects) !== baseline.value)
@@ -114,6 +130,35 @@ function showWhispers() {
     panel.value = 'whispers'
     return action(() => fetchWhispers('pending',0))
 }
+function applySeason(next: Season) {
+    season.value = next
+    seasonBaseline.value = JSON.stringify(next)
+}
+function loadSeason() {
+    return action(async () => applySeason(await api<Season>('world-season')))
+}
+function showSeasons() {
+    panel.value = 'seasons'
+    error.value = ''
+    note.value = ''
+    if (!season.value) void loadSeason()
+}
+function reloadSeason(event: MouseEvent) {
+    if (seasonDirty.value) openConfirmation({ title: '重新载入节日设置？', text: '尚未保存的修改会丢失。', run: loadSeason }, event.currentTarget)
+    else void loadSeason()
+}
+function confirmSeason(event: MouseEvent) {
+    const settings = season.value
+    if (!settings || !seasonDatesValid.value || !seasonDirty.value) return
+    openConfirmation({
+        title: '发布节日设置？',
+        text: settings.enabled ? `圣诞区将于每年 ${settings.from} 至 ${settings.through} 开放（含首尾两天）。玩家重新打开游戏后生效。` : '圣诞树、礼物和互动将在玩家下次打开游戏时隐藏。',
+        run: () => action(async () => {
+            applySeason(await api<Season>('world-season', 'PUT', settings))
+            note.value = '节日设置已发布，玩家重新打开游戏后生效。'
+        })
+    }, event.currentTarget)
+}
 function moderate(row: Whisper, kind: 'approve'|'delete', event: MouseEvent) {
     const run = () => action(async () => {
         await api(`whispers/${row.id}/${kind}`, 'POST')
@@ -141,6 +186,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <symbol id="cw-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
         <symbol id="cw-chat" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-8 8 8 8 0 0 1-3.5-.8L4 20l.8-4.5A8 8 0 1 1 20 12Z"/><path d="M8.5 12h7"/></symbol>
+        <symbol id="cw-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16m-12 4h3"/></symbol>
         <symbol id="cw-out" viewBox="0 0 24 24"><path d="M14 5h5v5m0-5-8 8m5 1v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h4"/></symbol>
         <symbol id="cw-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5m4-12 4 4-4 4m4-4H9"/></symbol>
         <symbol id="cw-refresh" viewBox="0 0 24 24"><path d="M19 10a7 7 0 0 0-12-4L4 9m0-5v5h5m-4 5a7 7 0 0 0 12 4l3-3m0 5v-5h-5"/></symbol>
@@ -156,6 +202,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                 <p>工作区</p>
                 <Button :aria-current="panel === 'projects' ? 'page' : undefined" :disabled="busy" @click="panel='projects'; error=''; note=''"><svg class="icon" aria-hidden="true"><use :href="'#cw-grid'"/></svg>项目管理</Button>
                 <Button :aria-current="panel === 'whispers' ? 'page' : undefined" :disabled="busy" @click="showWhispers"><svg class="icon" aria-hidden="true"><use :href="'#cw-chat'"/></svg>留言审核</Button>
+                <Button :aria-current="panel === 'seasons' ? 'page' : undefined" :disabled="busy" @click="showSeasons"><svg class="icon" aria-hidden="true"><use href="#cw-calendar"/></svg>节日活动</Button>
             </nav>
             <div class="rail-foot">
                 <a href="https://hcsi.cc/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use :href="'#cw-out'"/></svg><span>打开游戏</span></a>
@@ -165,9 +212,9 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
         <main class="workspace" :aria-busy="busy">
             <div class="workspace-inner">
                 <header class="pagehead">
-                    <div><p class="eyebrow">内容管理 <span>/</span> {{ ready ? (panel === 'projects' ? '项目' : '留言') : '登录' }}</p>
-                    <h1 ref="workspaceHeading" tabindex="-1">{{ ready ? (panel === 'projects' ? '项目展区' : '地图留言') : '管理后台' }}</h1>
-                    <p class="intro">{{ ready ? (panel === 'projects' ? '编辑游戏里展示的作品。保存草稿不会改变玩家看到的内容。' : '审核玩家留在地图上的留言，只有通过的留言才会公开。') : '使用 Cloudflare 邮箱登录进入后台。' }}</p></div>
+                    <div><p class="eyebrow">内容管理 <span>/</span> {{ ready ? panelCopy[panel].crumb : '登录' }}</p>
+                    <h1 ref="workspaceHeading" tabindex="-1">{{ ready ? panelCopy[panel].title : '管理后台' }}</h1>
+                    <p class="intro">{{ ready ? panelCopy[panel].intro : '使用 Cloudflare 邮箱登录进入后台。' }}</p></div>
                 </header>
                 <div v-if="error || note" class="feedback" :class="{ error }" :role="error ? 'alert' : 'status'">{{ error || note }}</div>
                 <section v-if="!ready" class="surface empty" aria-live="polite">
@@ -227,7 +274,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                         <div class="buttons"><Button :disabled="busy" @click="save(false)">保存草稿</Button><Button variant="default" :disabled="busy" @click="confirmPublish">发布变更</Button></div>
                     </div>
                 </section>
-                <section v-else aria-label="留言审核列表">
+                <section v-else-if="panel === 'whispers'" aria-label="留言审核列表">
                     <div class="reviewbar surface">
                         <div class="filters" role="group" aria-label="留言状态">
                             <Button v-for="tab in tabs" :key="tab" :aria-pressed="status===tab" :disabled="busy" @click="action(() => fetchWhispers(tab,0))">{{ statusLabels[tab] }}</Button>
@@ -248,6 +295,35 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                         </div>
                     </article>
                     <div class="pager"><Button :disabled="busy || page===0" @click="action(() => fetchWhispers(status,page-1))">上一页</Button><span>第 {{ page+1 }} 页</span><Button :disabled="busy || whispers.length<50" @click="action(() => fetchWhispers(status,page+1))">下一页</Button></div>
+                </section>
+                <section v-else aria-label="节日配置">
+                    <div v-if="!season" class="surface empty">
+                        <p v-if="busy">正在读取节日设置…</p>
+                        <template v-else><h2>未能载入节日设置</h2><Button @click="loadSeason">重新载入</Button></template>
+                    </div>
+                    <template v-else>
+                        <fieldset class="surface project" :disabled="busy">
+                            <legend class="sr-only">河畔圣诞区</legend>
+                            <div class="project-head">
+                                <div class="project-identity">
+                                    <span class="ordinal"><svg class="icon" aria-hidden="true"><use href="#cw-calendar"/></svg></span><h2>河畔圣诞区</h2>
+                                </div>
+                                <span class="badge" :class="seasonDirty ? 'amber' : 'neutral'"><i></i>{{ seasonDirty ? '有未发布的修改' : '设置已同步' }}</span>
+                            </div>
+                            <div class="project-fields season-fields">
+                                <div class="wide"><label class="toggle" for="season-enabled"><Switch id="season-enabled" v-model="season.enabled" :disabled="busy" />启用圣诞区</label>
+                                    <p>关闭后，同时隐藏圣诞树、礼物和打开礼物的互动。</p></div>
+                                <label for="season-from">开始日期<Input id="season-from" v-model="season.from" maxlength="5" placeholder="12-01" autocomplete="off" aria-describedby="season-date-hint" /></label>
+                                <label for="season-through">结束日期<Input id="season-through" v-model="season.through" maxlength="5" placeholder="12-31" autocomplete="off" aria-describedby="season-date-hint" /></label>
+                                <p id="season-date-hint" class="wide">填「月-日」，例如 12-01。含开始和结束当天，像 12-29 至 01-04 可以跨年。</p>
+                                <p v-if="!seasonDatesValid" class="wide danger" role="status">请填写有效日期，例如 12-01 或 01-04。</p>
+                            </div>
+                        </fieldset>
+                        <div class="savebar">
+                            <Button variant="ghost" @click="reloadSeason" :disabled="busy">重新载入</Button>
+                            <Button variant="default" :disabled="busy || !seasonDirty || !seasonDatesValid" @click="confirmSeason">发布设置</Button>
+                        </div>
+                    </template>
                 </section>
             </div>
         </main>
