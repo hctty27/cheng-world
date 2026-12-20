@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from './ui/alert-dialog'
+import { Button } from './ui/button'
+import Input from './ui/input/Input.vue'
+import Switch from './ui/switch/Switch.vue'
+import Textarea from './ui/textarea/Textarea.vue'
 
 type Project = { title: string; description: string; url: string; cover: string; visible: boolean }
 type Draft = { revision: number; projects: Project[] }
@@ -22,21 +27,28 @@ function projectKey(project: Project) {
     if (key === undefined) { key = nextProjectKey++; projectKeys.set(project, key) }
     return key
 }
-const dialog = ref<HTMLDialogElement | null>(null)
+const workspaceHeading = ref<HTMLHeadingElement | null>(null)
+let confirmationTrigger: HTMLElement | null = null
 const status = ref<Status>('pending')
 const page = ref(0)
 const whispers = ref<Whisper[]>([])
 const error = ref('')
 const note = ref('')
-const confirmation = ref<{ title: string; text: string; run: () => Promise<void> } | null>(null)
+type Confirmation = { title: string; text: string; run: () => Promise<void> }
+const confirmation = ref<Confirmation | null>(null)
 
-watch(confirmation, async () => {
-    await nextTick()
-    const el = dialog.value
-    if (!el) return
-    if (confirmation.value && !el.open) el.showModal()
-    if (!confirmation.value && el.open) el.close()
-})
+function openConfirmation(details: Confirmation, trigger: EventTarget | null) {
+    confirmationTrigger = trigger instanceof HTMLElement ? trigger : null
+    confirmation.value = details
+}
+
+function restoreConfirmationFocus(event: Event) {
+    event.preventDefault()
+    const trigger = confirmationTrigger
+    if (trigger?.isConnected && !trigger.matches(':disabled')) trigger.focus()
+    else workspaceHeading.value?.focus({ preventScroll: true })
+    confirmationTrigger = null
+}
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
     const headers: Record<string,string> = method === 'GET' ? {} : { 'X-Cheng-Admin': '1' }
@@ -83,14 +95,14 @@ function save(publish: boolean) {
         note.value = publish ? '已发布，玩家重新打开游戏后可看到更新。' : '草稿已保存，游戏里的内容没有变化。'
     })
 }
-function confirmPublish() {
+function confirmPublish(event: MouseEvent) {
     const count = draft.value.projects.filter(p => p.visible).length
-    confirmation.value = { title: '发布项目变更？', text: count ? `将公开展示 ${count} 个项目，未勾选的不会显示。` : '这次发布后，项目区不会展示任何项目。', run: () => save(true) }
+    openConfirmation({ title: '发布项目变更？', text: count ? `将公开展示 ${count} 个项目，未勾选的不会显示。` : '这次发布后，项目区不会展示任何项目。', run: () => save(true) }, event.currentTarget)
 }
 
-function refreshDraft() {
+function refreshDraft(event: MouseEvent) {
     const run = () => action(async () => { apply(await api<Draft>('projects')); note.value = '草稿已重新载入。' })
-    if (dirty.value) confirmation.value = { title: '重新载入草稿？', text: '这会丢弃当前尚未保存的编辑。', run }
+    if (dirty.value) openConfirmation({ title: '重新载入草稿？', text: '这会丢弃当前尚未保存的编辑。', run }, event.currentTarget)
     else void run()
 }
 
@@ -102,7 +114,7 @@ function showWhispers() {
     panel.value = 'whispers'
     return action(() => fetchWhispers('pending',0))
 }
-function moderate(row: Whisper, kind: 'approve'|'delete') {
+function moderate(row: Whisper, kind: 'approve'|'delete', event: MouseEvent) {
     const run = () => action(async () => {
         await api(`whispers/${row.id}/${kind}`, 'POST')
         whispers.value = whispers.value.filter(w => w.id !== row.id)
@@ -110,7 +122,7 @@ function moderate(row: Whisper, kind: 'approve'|'delete') {
         await fetchWhispers(status.value, page.value)
     })
     if (kind === 'approve') void run()
-    else confirmation.value = { title: status.value === 'approved' ? '撤下这条留言？' : '拒绝这条留言？', text: '按现有审核规则，正文将被清除，不能恢复。', run }
+    else openConfirmation({ title: status.value === 'approved' ? '撤下这条留言？' : '拒绝这条留言？', text: '按现有审核规则，正文将被清除，不能恢复。', run }, event.currentTarget)
 }
 function confirmAction() {
     const run = confirmation.value?.run
@@ -142,19 +154,19 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
             <div class="brand"><svg viewBox="0 0 32 32" class="brand-mark" aria-hidden="true"><path d="M4 22 12 9l5 7 3-5 8 11H4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="23" cy="7" r="2" fill="currentColor"/></svg><div><span>CHENG WORLD</span><small>管理后台</small></div></div>
             <nav v-if="ready" class="rail-nav" aria-label="管理菜单">
                 <p>工作区</p>
-                <button :aria-current="panel === 'projects' ? 'page' : undefined" :disabled="busy" @click="panel='projects'; error=''; note=''"><svg class="icon" aria-hidden="true"><use :href="'#cw-grid'"/></svg>项目管理</button>
-                <button :aria-current="panel === 'whispers' ? 'page' : undefined" :disabled="busy" @click="showWhispers"><svg class="icon" aria-hidden="true"><use :href="'#cw-chat'"/></svg>留言审核</button>
+                <Button :aria-current="panel === 'projects' ? 'page' : undefined" :disabled="busy" @click="panel='projects'; error=''; note=''"><svg class="icon" aria-hidden="true"><use :href="'#cw-grid'"/></svg>项目管理</Button>
+                <Button :aria-current="panel === 'whispers' ? 'page' : undefined" :disabled="busy" @click="showWhispers"><svg class="icon" aria-hidden="true"><use :href="'#cw-chat'"/></svg>留言审核</Button>
             </nav>
             <div class="rail-foot">
                 <a href="https://hcsi.cc/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use :href="'#cw-out'"/></svg><span>打开游戏</span></a>
-                <button v-if="ready" :disabled="busy" @click="logout" aria-label="退出登录"><svg class="icon" aria-hidden="true"><use :href="'#cw-logout'"/></svg><span>退出登录</span></button>
+                <Button v-if="ready" :disabled="busy" @click="logout" aria-label="退出登录"><svg class="icon" aria-hidden="true"><use :href="'#cw-logout'"/></svg><span>退出登录</span></Button>
             </div>
         </aside>
         <main class="workspace" :aria-busy="busy">
             <div class="workspace-inner">
                 <header class="pagehead">
                     <div><p class="eyebrow">内容管理 <span>/</span> {{ ready ? (panel === 'projects' ? '项目' : '留言') : '登录' }}</p>
-                    <h1>{{ ready ? (panel === 'projects' ? '项目展区' : '地图留言') : '管理后台' }}</h1>
+                    <h1 ref="workspaceHeading" tabindex="-1">{{ ready ? (panel === 'projects' ? '项目展区' : '地图留言') : '管理后台' }}</h1>
                     <p class="intro">{{ ready ? (panel === 'projects' ? '编辑游戏里展示的作品。保存草稿不会改变玩家看到的内容。' : '审核玩家留在地图上的留言，只有通过的留言才会公开。') : '使用 Cloudflare 邮箱登录进入后台。' }}</p></div>
                 </header>
                 <div v-if="error || note" class="feedback" :class="{ error }" :role="error ? 'alert' : 'status'">{{ error || note }}</div>
@@ -163,7 +175,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                     <template v-else>
                         <h2>未能载入后台</h2>
                         <p>试试重新加载，或退出后重新使用邮箱验证码。</p>
-                        <div class="buttons"><a class="button primary" href="/admin/">重新加载</a><button @click="logout">退出登录</button></div>
+                        <div class="buttons"><Button as="a" variant="default" href="/admin/">重新加载</Button><Button @click="logout">退出登录</Button></div>
                     </template>
                 </section>
                 <section v-else-if="panel === 'projects'" aria-label="项目编辑与预览">
@@ -176,7 +188,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                     </div>
                     <div class="sectionbar">
                         <div><h2>{{ preview ? '发布预览' : '编辑项目' }}</h2><p>{{ preview ? '只显示已勾选上架的草稿项目，尚未发布。' : '调整顺序和上架状态，再预览发布效果。' }}</p></div>
-                        <button :disabled="busy" @click="preview=!preview"><svg class="icon" aria-hidden="true"><use :href="'#cw-eye'"/></svg>{{ preview ? '返回编辑' : '预览效果' }}</button>
+                        <Button :disabled="busy" @click="preview=!preview"><svg class="icon" aria-hidden="true"><use :href="'#cw-eye'"/></svg>{{ preview ? '返回编辑' : '预览效果' }}</Button>
                     </div>
                     <template v-if="preview">
                         <div v-if="!publishedSelection.length" class="surface empty"><h3>还没有计划上架的项目</h3><p>返回编辑，勾选需要展示的项目。</p></div>
@@ -194,33 +206,33 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                             <legend class="sr-only">项目 {{ i+1 }}</legend>
                             <div class="project-head">
                                 <div class="project-identity"><span class="ordinal">{{ String(i+1).padStart(2, '0') }}</span><h3>{{ p.title || '未命名项目' }}</h3></div>
-                                <div class="buttons order"><button class="icon-button" :disabled="i===0" @click="move(i,-1)" aria-label="上移项目" title="上移"><svg class="icon" aria-hidden="true"><use :href="'#cw-up'"/></svg></button>
-                                <button class="icon-button" :disabled="i===draft.projects.length-1" @click="move(i,1)" aria-label="下移项目" title="下移"><svg class="icon" aria-hidden="true"><use :href="'#cw-down'"/></svg></button></div>
+                                <div class="buttons order"><Button size="icon" :disabled="i===0" @click="move(i,-1)" aria-label="上移项目" title="上移"><svg class="icon" aria-hidden="true"><use :href="'#cw-up'"/></svg></Button>
+                                <Button size="icon" :disabled="i===draft.projects.length-1" @click="move(i,1)" aria-label="下移项目" title="下移"><svg class="icon" aria-hidden="true"><use :href="'#cw-down'"/></svg></Button></div>
                             </div>
                             <div class="project-fields">
-                                <label>名称<input v-model="p.title" maxlength="48" placeholder="例如 OpenShell"></label>
-                                <label>项目链接<input v-model="p.url" type="url" placeholder="https://"></label>
-                                <label class="wide">封面链接 <small>可选</small><input v-model="p.cover" type="url" placeholder="支持跨域读取的 HTTPS 图片地址"></label>
-                                <label class="wide">简介<textarea v-model="p.description" maxlength="160" rows="2" placeholder="一句话介绍这个作品"></textarea></label>
+                                <label>名称<Input v-model="p.title" maxlength="48" placeholder="例如 OpenShell" /></label>
+                                <label>项目链接<Input v-model="p.url" type="url" placeholder="https://" /></label>
+                                <label class="wide">封面链接 <small>可选</small><Input v-model="p.cover" type="url" placeholder="支持跨域读取的 HTTPS 图片地址" /></label>
+                                <label class="wide">简介<Textarea v-model="p.description" maxlength="160" rows="2" placeholder="一句话介绍这个作品" /></label>
                             </div>
                             <div class="project-foot">
-                                <label class="toggle"><input v-model="p.visible" type="checkbox"><span aria-hidden="true"></span>发布时上架</label>
-                                <button class="text-button danger" @click="draft.projects.splice(i,1)">从草稿移除</button>
+                                <label class="toggle" :for="`project-visible-${projectKey(p)}`"><Switch :id="`project-visible-${projectKey(p)}`" v-model="p.visible" :disabled="busy" />发布时上架</label>
+                                <Button variant="ghost" class="danger" @click="draft.projects.splice(i,1)">从草稿移除</Button>
                             </div>
                         </fieldset>
-                        <button class="add" :disabled="busy || draft.projects.length >= 40" @click="add"><svg class="icon" aria-hidden="true"><use :href="'#cw-plus'"/></svg>添加项目</button>
+                        <Button class="add" :disabled="busy || draft.projects.length >= 40" @click="add"><svg class="icon" aria-hidden="true"><use :href="'#cw-plus'"/></svg>添加项目</Button>
                     </template>
                     <div class="savebar">
-                        <button class="text-button reload" :disabled="busy" @click="refreshDraft"><svg class="icon" aria-hidden="true"><use :href="'#cw-refresh'"/></svg>重新载入</button>
-                        <div class="buttons"><button :disabled="busy" @click="save(false)">保存草稿</button><button class="primary" :disabled="busy" @click="confirmPublish">发布变更</button></div>
+                        <Button variant="ghost" class="reload" :disabled="busy" @click="refreshDraft"><svg class="icon" aria-hidden="true"><use :href="'#cw-refresh'"/></svg>重新载入</Button>
+                        <div class="buttons"><Button :disabled="busy" @click="save(false)">保存草稿</Button><Button variant="default" :disabled="busy" @click="confirmPublish">发布变更</Button></div>
                     </div>
                 </section>
                 <section v-else aria-label="留言审核列表">
                     <div class="reviewbar surface">
                         <div class="filters" role="group" aria-label="留言状态">
-                            <button v-for="tab in tabs" :key="tab" :aria-pressed="status===tab" :disabled="busy" @click="action(() => fetchWhispers(tab,0))">{{ statusLabels[tab] }}</button>
+                            <Button v-for="tab in tabs" :key="tab" :aria-pressed="status===tab" :disabled="busy" @click="action(() => fetchWhispers(tab,0))">{{ statusLabels[tab] }}</Button>
                         </div>
-                        <button class="icon-button" :disabled="busy" @click="action(() => fetchWhispers())" aria-label="刷新留言" title="刷新"><svg class="icon" aria-hidden="true"><use :href="'#cw-refresh'"/></svg></button>
+                        <Button size="icon" :disabled="busy" @click="action(() => fetchWhispers())" aria-label="刷新留言" title="刷新"><svg class="icon" aria-hidden="true"><use :href="'#cw-refresh'"/></svg></Button>
                     </div>
                     <div v-if="!whispers.length" class="surface empty review-empty">
                         <span class="empty-icon"><svg class="icon" aria-hidden="true"><use :href="'#cw-chat'"/></svg></span>
@@ -231,19 +243,20 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                         <h3>{{ row.message || '正文已清除' }}</h3>
                         <p><time :datetime="new Date(row.createdAt).toISOString()">{{ time.format(row.createdAt) }} 北京时间</time><span>地图坐标 {{ row.position.map(n => n.toFixed(1)).join(', ') }}</span></p></div>
                         <div v-if="status!=='discarded'" class="buttons">
-                            <button v-if="status==='pending'" class="primary" :disabled="busy" @click="moderate(row,'approve')">通过</button>
-                            <button class="danger" :disabled="busy" @click="moderate(row,'delete')">{{ status==='pending' ? '拒绝' : '撤下' }}</button>
+                            <Button v-if="status==='pending'" variant="default" :disabled="busy" @click="moderate(row,'approve',$event)">通过</Button>
+                            <Button variant="danger" :disabled="busy" @click="moderate(row,'delete',$event)">{{ status==='pending' ? '拒绝' : '撤下' }}</Button>
                         </div>
                     </article>
-                    <div class="pager"><button :disabled="busy || page===0" @click="action(() => fetchWhispers(status,page-1))">上一页</button><span>第 {{ page+1 }} 页</span><button :disabled="busy || whispers.length<50" @click="action(() => fetchWhispers(status,page+1))">下一页</button></div>
+                    <div class="pager"><Button :disabled="busy || page===0" @click="action(() => fetchWhispers(status,page-1))">上一页</Button><span>第 {{ page+1 }} 页</span><Button :disabled="busy || whispers.length<50" @click="action(() => fetchWhispers(status,page+1))">下一页</Button></div>
                 </section>
             </div>
         </main>
     </div>
-    <dialog ref="dialog" class="confirmation" aria-labelledby="confirm-title" aria-describedby="confirm-description" @cancel.prevent="confirmation=null">
-        <template v-if="confirmation">
-            <h2 id="confirm-title">{{ confirmation.title }}</h2><p id="confirm-description">{{ confirmation.text }}</p>
-            <div class="buttons"><button autofocus @click="confirmation=null">取消</button><button class="primary" @click="confirmAction">确认</button></div>
-        </template>
-    </dialog>
+    <AlertDialog :open="confirmation !== null" @update:open="(open) => { if (!open) confirmation = null }">
+        <AlertDialogContent @close-auto-focus="restoreConfirmationFocus">
+            <AlertDialogTitle as="h2">{{ confirmation?.title }}</AlertDialogTitle>
+            <AlertDialogDescription>{{ confirmation?.text }}</AlertDialogDescription>
+            <div class="buttons"><AlertDialogCancel>取消</AlertDialogCancel><Button variant="default" @click="confirmAction">确认</Button></div>
+        </AlertDialogContent>
+    </AlertDialog>
 </template>
