@@ -1,3 +1,4 @@
+import { loadWorldShowcase } from '../data/managedShowcase.js'
 import { GameEngine } from '../engine/core/GameEngine.ts'
 import * as THREE from 'three/webgpu'
 
@@ -84,6 +85,12 @@ export class Game
 
         // First batch for intro
         this.i18n = new I18n()
+        const showcaseReady = loadWorldShowcase(import.meta.env.VITE_PROJECTS_API_URL, import.meta.env.VITE_RACE_SERVER_URL)
+            .then(showcase =>
+            {
+                this.showcase = showcase
+                this.i18n.setShowcaseProfile(showcase?.profileMessages)
+            })
         this.scene = new THREE.Scene()
         this.debug = new Debug()
         this.quality = new Quality(this)
@@ -190,7 +197,7 @@ export class Game
             this.world.intro.updateProgress(1 - toLoad / total)
         })
 
-        const [ newResources, RAPIER, vehicle, seasons ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial(), this.world.seasonsReady ])
+        const [ newResources, RAPIER, vehicle, seasons ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial(), this.world.seasonsReady, showcaseReady ])
         this.view.driving.refreshVehicle()
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources }
@@ -205,6 +212,7 @@ export class Game
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()
         this.achievements = new Achievements()
+        if(this.showcase) this.achievements.setLabCatalog(this.showcase.lab)
         this.tornado = new Tornado()
         this.engine.mount('teleport', ({ events, onDispose }) =>
         {

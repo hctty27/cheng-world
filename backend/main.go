@@ -141,7 +141,10 @@ func runMain(migrate bool, admin, id string) error {
 		if _, err := store.db.Exec(start, worldSeasonMigration); err != nil {
 			return fmt.Errorf("could not apply world season migration: %w", err)
 		}
-		log.Print("race, whispers, portfolio and world season schemas ready")
+		if _, err := store.db.Exec(start, worldShowcaseMigration); err != nil {
+			return fmt.Errorf("could not apply world showcase migration: %w", err)
+		}
+		log.Print("race, whispers, portfolio, world season and showcase schemas ready")
 		return nil
 	}
 

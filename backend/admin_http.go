@@ -15,6 +15,9 @@ import (
 )
 
 type adminStore interface {
+	readShowcase(context.Context) (showcaseDraft, error)
+	publicShowcase(context.Context) (showcasePublic, error)
+	saveShowcase(context.Context, showcaseInput, bool) (showcaseDraft, bool, error)
 	readSeason(context.Context) (seasonSettings, error)
 	saveSeason(context.Context, seasonSettings) (bool, error)
 	readPortfolio(context.Context) (portfolioDraft, error)
@@ -93,10 +96,14 @@ func (a *adminHTTP) protect(f http.HandlerFunc) http.HandlerFunc {
 func (a *adminHTTP) register(m *http.ServeMux) {
 	m.HandleFunc("GET /api/projects", a.public)
 	m.HandleFunc("GET /api/world-season", a.publicSeason)
+	m.HandleFunc("GET /api/world-showcase", a.publicWorldShowcase)
 	if a.authorize == nil {
 		return
 	}
 	m.HandleFunc("GET /api/admin/projects", a.protect(a.projects))
+	m.HandleFunc("GET /api/admin/world-showcase", a.protect(a.worldShowcase))
+	m.HandleFunc("PUT /api/admin/world-showcase", a.protect(a.worldShowcase))
+	m.HandleFunc("POST /api/admin/world-showcase/publish", a.protect(a.worldShowcase))
 	m.HandleFunc("GET /api/admin/world-season", a.protect(a.season))
 	m.HandleFunc("PUT /api/admin/world-season", a.protect(a.season))
 	m.HandleFunc("PUT /api/admin/projects", a.protect(a.projects))

@@ -52,3 +52,13 @@ TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test
 - 部署前用现有 `-migrate` 应用 `004_world_seasons.sql`。它只新增并初始化 `cheng_world_season`；默认启用 12-01 至 12-31，重复迁移不会覆盖已发布设置。若数据库分离表所有者与应用账号，为应用账号单独授予新表的 `SELECT, UPDATE`，无需授予建表、插入或删除权限。
 - `GET /api/world-season` 对游戏公开，只返回启用状态和日期，与项目接口共用精确 Origin 白名单。管理页读取及更新用 `/api/admin/world-season`，沿用 Cloudflare Access 和同源写入检查。并发编辑会收到冲突提示，不会覆盖另一个已保存的版本。
 - 日期为北京时间每年重复的月–日，首尾都包含，可跨年。关闭后不生成圣诞区模型、碰撞及互动。刷新游戏后生效；请求失败时使用本设备最近验证过的设置，首次离线回退到原有 12 月时间。其他节日场景仍需先实现素材与玩法。
+
+
+### Map showcase configuration
+The admin page uses the existing Cloudflare Access email login. Its 地图展台 tab edits
+localized welcome text, map labels, social pedestals, and lab cards. Saving edits
+changes only the draft; publishing replaces the public snapshot atomically.
+Game reads `GET /api/world-showcase` at startup; before first publish the existing
+bundled content stays in use. Apply `005_world_showcase.sql` before rolling out the
+backend, and grant only `SELECT, UPDATE` on `cheng_world_showcase` to the runtime role.
+External lab covers must be HTTPS and allow browser CORS.

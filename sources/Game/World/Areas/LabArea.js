@@ -23,6 +23,16 @@ export class LabArea extends Area
     {
         super(model)
 
+        this.projects = this.game.showcase?.lab ?? labData
+        this.state = LabArea.STATE_CLOSED
+        this.setAchievement()
+        if(!this.projects.length)
+        {
+            for(const key of ['images', 'title', 'url', 'arrowPrevious', 'arrowNext'])
+                for(const object of this.references.items.get(key) ?? []) object.visible = false
+            return
+        }
+
         // Debug
         if(this.game.debug.active)
         {
@@ -32,8 +42,6 @@ export class LabArea extends Area
             })
         }
         
-        this.state = LabArea.STATE_CLOSED
-
         this.setSounds()
         this.setInteractivePoint()
         this.setInputs()
@@ -51,7 +59,7 @@ export class LabArea extends Area
         this.setBlackBoard()
         this.setCandleFlames()
         this.setCauldron()
-        this.setAchievement()
+        this.setDescription()
 
         this.changeProject(0, null, true)
         this.scroller.progress = this.scroller.targetProgress
@@ -351,6 +359,12 @@ export class LabArea extends Area
         // Finishing initiating and use first image as default resource
         this.images.init = (key) =>
         {
+            if(this.images.initiated)
+            {
+                this.images.material.dispose()
+                this.images.textureOld.dispose()
+                this.images.textureNew.dispose()
+            }
             this.images.initiated = true
 
             this.images.mesh.visible = true
@@ -423,17 +437,30 @@ export class LabArea extends Area
             if(this.navigation.current.image === key)
             {
                 const resource = this.images.getResourceAndLoad(key)
-                this.images.textureNew.copy(resource.texture)
-                this.images.textureNew.needsUpdate = true
+                this.images.selectTexture(key, resource)
                 gsap.to(this.images.loadProgress, { value: 1, duration: 1, overwrite: true })
 
                 this.images.loadSibling()
             }
         }
 
+        // Compressed KTX and regular HTTPS/canvas covers cannot share the same
+        // texture objects. Recreate the material when switching their type.
+        this.images.selectTexture = (key, resource) =>
+        {
+            if(this.images.textureNew.isCompressedTexture !== resource.texture.isCompressedTexture)
+                this.images.init(key)
+            else
+            {
+                this.images.textureNew.copy(resource.texture)
+                this.images.textureNew.needsUpdate = true
+            }
+        }
+
         // Load sibling
         this.images.loadSibling = () =>
         {
+            if(this.projects.length < 2) return
             let projectIndex = this.navigation.index
 
             if(this.navigation.direction === LabArea.DIRECTION_PREVIOUS)
@@ -442,52 +469,30 @@ export class LabArea extends Area
                 projectIndex += 1
 
             if(projectIndex < 0)
-                projectIndex = labData.length - 1
+                projectIndex = this.projects.length - 1
 
-            if(projectIndex > labData.length - 1)
+            if(projectIndex > this.projects.length - 1)
                 projectIndex = 0
 
-            const key = labData[projectIndex].image
+            const key = this.projects[projectIndex].image
             const resource = this.images.getResourceAndLoad(key)
         }
 
         // Get resource and load
         this.images.getResourceAndLoad = (key) =>
         {
-            const path = `lab/images/${key}`
-            
-            // Try to retrieve resource
             let resource = this.images.resources.get(key)
-
-            // Resource not found => Create
             if(!resource)
             {
-                resource = {}
-                resource.loaded = false
-
-                const loader = this.game.resourcesLoader.getLoader('textureKtx')
-
-                loader.load(
-                    path,
-                    (loadedTexture) =>
-                    {
-                        resource.texture = loadedTexture
-                        resource.colorSpace = THREE.SRGBColorSpace
-                        resource.flipY = false
-                        resource.magFilter = THREE.LinearFilter
-                        resource.minFilter = THREE.LinearFilter
-                        resource.generateMipmaps = false
-
-                        resource.loaded = true
-                        
-                        this.images.loadEnded(key)
-                    }
-                )
-
-                // Save
+                resource = { loaded: false }
                 this.images.resources.set(key, resource)
+                this.loadCover(key, loadedTexture =>
+                {
+                    resource.texture = loadedTexture
+                    resource.loaded = true
+                    this.images.loadEnded(key)
+                })
             }
-
 
             return resource
         }
@@ -517,8 +522,7 @@ export class LabArea extends Area
 
                 if(resource.loaded)
                 {
-                    this.images.textureNew.copy(resource.texture)
-                    this.images.textureNew.needsUpdate = true
+                    this.images.selectTexture(key, resource)
                 }
             }
 
@@ -526,6 +530,74 @@ export class LabArea extends Area
             gsap.fromTo(this.images.animationProgress, { value: 0 }, { value: 1, duration: 1, ease: 'power2.inOut', overwrite: true })
             this.images.animationDirection.value = this.navigation.direction === LabArea.DIRECTION_NEXT ? 1 : -1
         }
+    }
+
+    loadCover(key, ready, maxPixels = 1280)
+    {
+        const external = key.startsWith('https://')
+        const loaded = (cover, screenImage) =>
+        {
+            cover.colorSpace = THREE.SRGBColorSpace
+            cover.flipY = screenImage
+            cover.magFilter = THREE.LinearFilter
+            cover.minFilter = THREE.LinearFilter
+            cover.generateMipmaps = false
+            ready(cover)
+        }
+        const placeholder = () =>
+        {
+            const canvas = document.createElement('canvas')
+            canvas.width = 64
+            canvas.height = 36
+            const ctx = canvas.getContext('2d')
+            ctx.fillStyle = '#253931'
+            ctx.fillRect(0, 0, 64, 36)
+            ctx.fillStyle = '#91ad9c'
+            ctx.fillRect(14, 18, 36, 1)
+            loaded(new THREE.CanvasTexture(canvas), true)
+        }
+
+        if(external)
+        {
+            new THREE.TextureLoader().setCrossOrigin('anonymous').load(key, cover =>
+            {
+                // Keep downloaded large uploads from turning into equally large GPU textures.
+                const { width, height } = cover.image
+                const ratio = maxPixels / Math.max(width, height)
+                if(ratio < 1)
+                {
+                    const canvas = document.createElement('canvas')
+                    canvas.width = Math.max(1, Math.floor(width * ratio))
+                    canvas.height = Math.max(1, Math.floor(height * ratio))
+                    const ctx = canvas.getContext('2d')
+                    if(!ctx) return placeholder()
+                    ctx.drawImage(cover.image, 0, 0, canvas.width, canvas.height)
+                    cover.image = canvas
+                }
+                loaded(cover, true)
+            }, undefined, placeholder)
+        }
+        else if(key)
+            this.game.resourcesLoader.getLoader('textureKtx').load(`lab/images/${key}`, cover => loaded(cover, false), undefined, placeholder)
+        else
+            queueMicrotask(placeholder)
+    }
+
+    setDescription()
+    {
+        if(!this.projects.some(project => project.description)) return
+        this.description = document.createElement('p')
+        this.description.className = 'lab-description'
+        this.description.hidden = true
+        this.description.setAttribute('aria-live', 'polite')
+        this.game.domElement.append(this.description)
+    }
+
+    syncDescription(show)
+    {
+        if(!this.description) return
+        this.description.textContent = show ? this.navigation.current?.description || '' : ''
+        this.description.hidden = !this.description.textContent
     }
 
     setAdjacents()
@@ -538,6 +610,7 @@ export class LabArea extends Area
         // Arrow
         const arrowPrevious = this.references.items.get('arrowPrevious')[0]
         arrowPrevious.material = this.hover.inactiveMaterial
+        arrowPrevious.visible = this.projects.length > 1
         
         // Intersect
         const intersectPrevious = this.references.items.get('intersectPrevious')[0]
@@ -567,6 +640,7 @@ export class LabArea extends Area
         // Arrow
         const arrowNext = this.references.items.get('arrowNext')[0]
         arrowNext.material = this.hover.inactiveMaterial
+        arrowNext.visible = this.projects.length > 1
         
         // Intersect
         const intersectNext = this.references.items.get('intersectNext')[0]
@@ -592,6 +666,11 @@ export class LabArea extends Area
         })
     }
 
+    exhibitTitle(project)
+    {
+        return project.titleKey ? this.game.i18n.t(project.titleKey) : project.title
+    }
+
     setTitle()
     {
         this.title = {}
@@ -613,7 +692,7 @@ export class LabArea extends Area
         const drawTitle = () =>
         {
             if(this.navigation.current)
-                this.title.textCanvas.updateText(this.game.i18n.t(this.navigation.current.titleKey))
+                this.title.textCanvas.updateText(this.exhibitTitle(this.navigation.current))
         }
         this.game.i18n.events.on('change', drawTitle)
 
@@ -741,7 +820,7 @@ export class LabArea extends Area
         {
             if(this.navigation.current.url)
             {
-                window.open(this.navigation.current.url, '_blank')
+                window.open(this.navigation.current.url, '_blank', 'noopener,noreferrer')
             }
         }
     }
@@ -797,13 +876,13 @@ export class LabArea extends Area
             this.scroller.minis = {}
             this.scroller.minis.inter = 0.9
             this.scroller.minis.items = []
-            this.scroller.minis.total = labData.length * this.scroller.minis.inter
+            this.scroller.minis.total = this.projects.length * this.scroller.minis.inter
             this.scroller.minis.current = null
             this.scroller.minis.width = 1920 / 8
             this.scroller.minis.height = 1080 / 8
 
             let i = 0
-            for(const project of labData)
+            for(const project of this.projects)
             {
                 const mini = {}
                 mini.index = i
@@ -845,21 +924,13 @@ export class LabArea extends Area
                         if(mini.startedLoading)
                             return
 
-                        const loader = this.game.resourcesLoader.getLoader('textureKtx')
-
-                        loader.load(
-                            `lab/images/${project.imageMini}`,
+                        this.loadCover(
+                            project.imageMini,
                             (loadedTexture) =>
                             {
                                 const alpha = uniform(0)
                                 const textureColor = texture(loadedTexture).rgb
                                 gsap.to(alpha, { value: 1, duration: 1, overwrite: true })
-
-                                loadedTexture.colorSpace = THREE.SRGBColorSpace
-                                loadedTexture.flipY = false
-                                loadedTexture.magFilter = THREE.LinearFilter
-                                loadedTexture.minFilter = THREE.LinearFilter
-                                loadedTexture.generateMipmaps = false
 
                                 const material = new MeshDefaultMaterial({
                                     colorNode: textureColor,
@@ -884,7 +955,8 @@ export class LabArea extends Area
 
                                 imageMesh.material = material
                                 imageMesh.visible = true
-                            }
+                            },
+                            384
                         )
 
                         mini.startedLoading = true
@@ -907,7 +979,7 @@ export class LabArea extends Area
                     )
                     const drawTitle = () =>
                     {
-                        textCanvas.updateText(this.game.i18n.t(project.titleKey))
+                        textCanvas.updateText(this.exhibitTitle(project))
                         panelMesh.scale.x = textCanvas.getMeasure().width / this.texts.density + 0.2
                     }
                     drawTitle()
@@ -1012,8 +1084,8 @@ export class LabArea extends Area
         this.scroller.update = () =>
         {
             // Scroll
-            const centeringOffset = labData.length - 3.25
-            const closestProgress = Math.round((this.scroller.progress + this.navigation.index - centeringOffset) / labData.length) * labData.length - this.navigation.index + centeringOffset
+            const centeringOffset = this.projects.length === 1 ? 0 : this.projects.length - 3.25
+            const closestProgress = Math.round((this.scroller.progress + this.navigation.index - centeringOffset) / this.projects.length) * this.projects.length - this.navigation.index + centeringOffset
             this.scroller.targetProgress = closestProgress
 
             // Active text
@@ -1285,11 +1357,12 @@ export class LabArea extends Area
 
     open()
     {
-        if(this.state === LabArea.STATE_OPEN || this.state === LabArea.STATE_OPENING)
+        if(!this.projects.length || this.state === LabArea.STATE_OPEN || this.state === LabArea.STATE_OPENING)
             return
 
         // State
         this.state = LabArea.STATE_OPENING
+        this.syncDescription(true)
 
         if(this.stateTransition)
             this.stateTransition.kill()
@@ -1322,8 +1395,8 @@ export class LabArea extends Area
         }
 
         // Cursor
-        this.adjacents.nextIntersect.active = true
-        this.adjacents.previousIntersect.active = true
+        this.adjacents.nextIntersect.active = this.projects.length > 1
+        this.adjacents.previousIntersect.active = this.projects.length > 1
         this.url.intersect.active = true
 
         // Deactivate physical vehicle
@@ -1331,7 +1404,7 @@ export class LabArea extends Area
 
         // Buttons
         this.game.inputs.interactiveButtons.clearItems()
-        this.game.inputs.interactiveButtons.addItems(['previous', 'next', 'open', 'close'])
+        this.game.inputs.interactiveButtons.addItems(this.projects.length > 1 ? ['previous', 'next', 'open', 'close'] : ['open', 'close'])
 
         // Sound
         const sound = this.game.audio.groups.get('click')
@@ -1339,7 +1412,7 @@ export class LabArea extends Area
             sound.play(true)
 
         // Achievement
-        this.game.achievements.setProgress('lab', this.navigation.current.title)
+        this.game.achievements.setProgress('lab', this.navigation.current.achievementKey ?? this.navigation.current.title)
     }
 
     close()
@@ -1349,6 +1422,7 @@ export class LabArea extends Area
 
         // State
         this.state = LabArea.STATE_CLOSING
+        this.syncDescription(false)
 
         if(this.stateTransition)
             this.stateTransition.kill()
@@ -1418,10 +1492,10 @@ export class LabArea extends Area
         // Loop index
         let loopIndex = index
 
-        if(loopIndex > labData.length - 1)
+        if(loopIndex > this.projects.length - 1)
             loopIndex = 0
         else if(loopIndex < 0)
-            loopIndex = labData.length - 1
+            loopIndex = this.projects.length - 1
 
         // Already active
         if(this.navigation.index === loopIndex)
@@ -1429,14 +1503,15 @@ export class LabArea extends Area
 
         // Direction
         if(direction === null)
-            direction = signedModDelta(loopIndex, this.navigation.index, labData.length) > 0 ? LabArea.DIRECTION_PREVIOUS : LabArea.DIRECTION_NEXT
+            direction = signedModDelta(loopIndex, this.navigation.index, this.projects.length) > 0 ? LabArea.DIRECTION_PREVIOUS : LabArea.DIRECTION_NEXT
 
         // Save
         this.navigation.index = loopIndex
-        this.navigation.current = labData[this.navigation.index]
-        this.navigation.previous = labData[(this.navigation.index - 1) < 0 ? labData.length - 1 : this.navigation.index - 1]
-        this.navigation.next = labData[(this.navigation.index + 1) % labData.length]
+        this.navigation.current = this.projects[this.navigation.index]
+        this.navigation.previous = this.projects[(this.navigation.index - 1) < 0 ? this.projects.length - 1 : this.navigation.index - 1]
+        this.navigation.next = this.projects[(this.navigation.index + 1) % this.projects.length]
         this.navigation.direction = direction
+        this.syncDescription(this.state === LabArea.STATE_OPEN || this.state === LabArea.STATE_OPENING)
 
         // Update components
         this.title.update(direction)
@@ -1449,14 +1524,14 @@ export class LabArea extends Area
         // Sounds
         if(!silent)
         {
-            this.game.audio.groups.get('click').play()
-            this.game.audio.groups.get('slide').play()
-            this.game.audio.groups.get('assemble').play()
+            this.game.audio.groups.get('click')?.play()
+            this.game.audio.groups.get('slide')?.play()
+            this.game.audio.groups.get('assemble')?.play()
         }
 
         // Achievements
         if(this.state === LabArea.STATE_OPEN)
-            this.game.achievements.setProgress('lab', this.navigation.current.title)
+            this.game.achievements.setProgress('lab', this.navigation.current.achievementKey ?? this.navigation.current.title)
     }
 
     update()

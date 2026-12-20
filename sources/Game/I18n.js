@@ -25,7 +25,15 @@ export class I18n
 
     t(key)
     {
-        return translate(this.language, key)
+        return this.showcaseProfile?.[this.language]?.[key] || translate(this.language, key)
+    }
+
+    setShowcaseProfile(messages)
+    {
+        if(!messages) return
+        this.showcaseProfile = messages
+        this.render()
+        this.events.trigger('change', [this.language])
     }
 
     setLanguage(language)
