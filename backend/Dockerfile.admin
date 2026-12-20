@@ -1,0 +1,24 @@
+# Build context is the repository root: docker build -f backend/Dockerfile.admin .
+FROM node:24-alpine AS ui
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --force
+COPY admin.vite.config.js ./
+COPY sources/admin ./sources/admin
+RUN npx --no-install vite build --config admin.vite.config.js
+
+FROM golang:1.24-alpine AS go-build
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/ .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /cheng-race .
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates
+COPY --from=go-build /cheng-race /usr/local/bin/cheng-race
+COPY --from=ui /app/dist-admin /app/admin
+ENV RACE_LISTEN_ADDR=0.0.0.0:8080 CHENG_ADMIN_UI_DIR=/app/admin
+EXPOSE 8080
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/cheng-race"]

@@ -135,7 +135,10 @@ func runMain(migrate bool, admin, id string) error {
 		if err := store.applyWhisperMigration(start); err != nil {
 			return fmt.Errorf("could not apply whispers migration: %w", err)
 		}
-		log.Print("race and whispers schemas ready")
+		if _, err := store.db.Exec(start, portfolioMigration); err != nil {
+			return fmt.Errorf("could not apply portfolio migration: %w", err)
+		}
+		log.Print("race, whispers and portfolio schemas ready")
 		return nil
 	}
 
@@ -177,8 +180,16 @@ func runMain(migrate bool, admin, id string) error {
 		service.whispers = newWhispersHub(store, service, secret)
 		go service.whispers.poll(ctx)
 	}
+	adminPanel, err := newAdminHTTP(store, origins, whispersEnabled)
+	if err != nil {
+		return err
+	}
+	// Preserve the existing WebSocket routes; only mount HTTP admin and portfolio routes here.
+	mux := http.NewServeMux()
+	adminPanel.register(mux)
+	mux.Handle("/", service.handler())
 	server := &http.Server{
-		Addr: address, Handler: service.handler(), ReadHeaderTimeout: 5 * time.Second,
+		Addr: address, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10,
 	}
 	go service.rollover(ctx)
