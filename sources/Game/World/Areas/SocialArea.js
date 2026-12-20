@@ -4,16 +4,20 @@ import { InteractivePoints } from '../../InteractivePoints.js'
 import socialData from '../../../data/social.js'
 import { InstancedGroup } from '../../InstancedGroup.js'
 import { Area } from './Area.js'
+import { Game } from '../../Game.js'
 import { View } from '../../View.js'
 
 export class SocialArea extends Area
 {
     constructor(model)
     {
-        // Do not attach the original author's accounts to this profile.
+        // Fixed artwork belongs only with its matching active stand.
+        const links = Game.getInstance().showcase?.social ?? socialData
+        const githubStand = links.some(link => link.slot === 5 && new URL(link.url).hostname === 'github.com')
         for(const child of [...model.children])
         {
-            if(/^(x|bluesky|youtube|mail|twitch|linkedIn|discord)PhysicalDynamic/i.test(child.name))
+            if(/^(x|bluesky|youtube|mail|twitch|linkedIn|discord)PhysicalDynamic/i.test(child.name) ||
+                !githubStand && /^githubPhysicalDynamic/i.test(child.name))
                 child.removeFromParent()
         }
         super(model)
@@ -29,7 +33,7 @@ export class SocialArea extends Area
             })
         }
 
-        this.setLinks()
+        this.setLinks(links)
         this.setFans()
         this.setOnlyFans()
         this.setStatue()
@@ -37,10 +41,10 @@ export class SocialArea extends Area
         this.setAchievement()
     }
 
-    setLinks()
+    setLinks(links)
     {
         const radius = 6
-        for(const link of (this.game.showcase?.social ?? socialData))
+        for(const link of links)
         {
             const angle = link.slot * Math.PI / 7
             const position = this.center.clone()

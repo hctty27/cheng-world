@@ -1524,9 +1524,9 @@ export class LabArea extends Area
         // Sounds
         if(!silent)
         {
-            this.game.audio.groups.get('click').play()
-            this.game.audio.groups.get('slide').play()
-            this.game.audio.groups.get('assemble').play()
+            this.game.audio.groups.get('click')?.play()
+            this.game.audio.groups.get('slide')?.play()
+            this.game.audio.groups.get('assemble')?.play()
         }
 
         // Achievements
