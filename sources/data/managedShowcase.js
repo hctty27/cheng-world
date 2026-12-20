@@ -43,7 +43,7 @@ export function managedShowcase(payload)
     for(const row of social.slice(0, 8))
     {
         const slot = row?.slot
-        const name = copy(row?.name, 48)
+        const name = copy(row?.name, 32)
         const url = safeHTTPS(row?.url)
         if(row?.visible === false || !name || !url || !Number.isInteger(slot) ||
             slot < 0 || slot > 7 || slots.has(slot)) continue
@@ -60,7 +60,7 @@ export function managedShowcase(payload)
         const title = copy(row?.title, 64)
         const url = safeHTTPS(row?.url)
         if(row?.visible === false || !title || !url || typeof id !== 'string' ||
-            !/^[a-zA-Z0-9_.-]{1,64}$/.test(id) || ids.has(id)) continue
+            !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(id) || ids.has(id)) continue
         ids.add(id)
         const stock = stockLab.get(id)
         const cover = safeHTTPS(row.cover)
