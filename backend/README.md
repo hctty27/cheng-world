@@ -43,6 +43,6 @@ TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test
 
 - 另加了 `003_portfolio.sql`，按原流程用服务二进制的 `-migrate` 运行，只新增项目表，不改原留言表或状态。先在独立测试库验证，再迁移正式库。
 - 测试/部署镜像：仓库根目录执行 `docker build -f backend/Dockerfile.admin -t cheng-race-admin .`。原 Dockerfile 的构建方式不变。本地也可在仓库根目录执行 `npx vite build --config admin.vite.config.js`，用 `CHENG_ADMIN_UI_DIR` 指向生成的 `dist-admin`。
-- 管理页为同一个 Go 服务的 `/admin/`。保持服务在私有监听地址或受限容器网络，只从 HTTPS 入口访问。设置独立、随机的 `CHENG_ADMIN_KEY`（32 随机字节以上、无填充 base64url），不复用比赛令牌密钥，不写入代码、网页或浏览器存储。未设置时不挂载管理路由；镜像启用了管理网页目录时，缺少密钥会拒绝启动。也可在入口对管理页及 `/api/admin/*` 叠加访问控制。普通玩家无需登录。
+- 管理页是同一个 Go 服务的 `/admin/`。使用 Cloudflare Access 的邮箱验证码登录，不再使用单独的管理密钥。把 `/admin`、`/admin/*`、`/api/admin`、`/api/admin/*` 配给同一个 Access 应用，只允许管理员邮箱；**不要**保护游戏公开接口。保持 Go 仅在私有网络中监听。设置 `CHENG_ADMIN_ACCESS_ISSUER`（团队 HTTPS 域名）、`CHENG_ADMIN_ACCESS_AUD`（该 Access 应用的 AUD）、`CHENG_ADMIN_ACCESS_EMAIL`（管理员邮箱）和 `CHENG_ADMIN_ORIGIN`（公开后台的精确 HTTPS Origin）。Go 验证 Access 签名、应用和用户身份，写接口还检查同源请求。未配置 Access 时不挂载管理路由；带后台网页的镜像如果配置缺失会拒绝启动。普通玩家不受影响。
 - 封面暂用 HTTPS 图片直链，可不填，使用自有图片并允许游戏原站跨域读取。草稿和已发布快照分离；首次发布前保留原展区，发布空列表后则展示空展区。游戏默认从现有比赛 API 同源的 `/api/projects` 读取，可用 `VITE_PROJECTS_API_URL` 覆盖；测试站 Origin 必须在测试 Go 服务的 `RACE_ALLOWED_ORIGINS` 中。后端不可用时回退到随游戏打包的展区。
 - 留言审核复用现有 `WHISPERS_ENABLED` 和数据库操作。拒绝／撤下仍会清空原文，不可恢复；通过后由原有地图刷新机制同步。

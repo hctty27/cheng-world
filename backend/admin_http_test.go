@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -18,7 +17,7 @@ import (
 
 func TestAdminRejectsUnauthenticatedRequestsBeforeStorage(t *testing.T) {
 	m := http.NewServeMux()
-	a := adminHTTP{enabled: true, keyHash: sha256.Sum256([]byte("test"))}
+	a := adminHTTP{authorize: func(r *http.Request) bool { return false }}
 	a.register(m)
 	for _, p := range []string{"/api/admin/projects", "/api/admin/whispers"} {
 		r := httptest.NewRequest("GET", p, nil)
@@ -88,13 +87,15 @@ func TestPortfolioAndWhisperAdminPostgres(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	(&adminHTTP{store: store, enabled: true, keyHash: sha256.Sum256([]byte("test")), whispers: true,
+	(&adminHTTP{store: store, authorize: func(r *http.Request) bool { return r.Header.Get(accessAssertion) == "fixture" }, adminOrigin: "https://admin.example", whispers: true,
 		origins: map[string]bool{"https://game.example": true}}).register(mux)
 	request := func(method, path, body string, code int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		if strings.HasPrefix(path, "/api/admin/") {
-			r.Header.Set("Authorization", "Bearer test")
+			r.Header.Set(accessAssertion, "fixture")
+			r.Header.Set("Origin", "https://admin.example")
+			r.Header.Set("X-Cheng-Admin", "1")
 		}
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
