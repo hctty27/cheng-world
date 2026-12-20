@@ -190,7 +190,7 @@ export class Game
             this.world.intro.updateProgress(1 - toLoad / total)
         })
 
-        const [ newResources, RAPIER, vehicle ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial() ])
+        const [ newResources, RAPIER, vehicle, seasons ] = await Promise.all([ resourcesPromise, rapierPromise, this.vehicles.initial(), this.world.seasonsReady ])
         this.view.driving.refreshVehicle()
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources }
@@ -219,7 +219,7 @@ export class Game
         // this.monitoring = new Monitoring()
         this.physicalVehicle.fitVehicle(this.vehicles.current.fit)
         this.visualVehicle = new VisualVehicle(this, vehicle.clone(), this.vehicles.current)
-        this.world.step(1)
+        this.world.step(1, seasons)
         this.overlay = new Overlay()
         this.options.ui.ready = true
 

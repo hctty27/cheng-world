@@ -19,7 +19,7 @@ func TestAdminRejectsUnauthenticatedRequestsBeforeStorage(t *testing.T) {
 	m := http.NewServeMux()
 	a := adminHTTP{authorize: func(r *http.Request) bool { return false }}
 	a.register(m)
-	for _, p := range []string{"/api/admin/projects", "/api/admin/whispers"} {
+	for _, p := range []string{"/api/admin/projects", "/api/admin/whispers", "/api/admin/world-season"} {
 		r := httptest.NewRequest("GET", p, nil)
 		r.Header.Set("Authorization", "Bearer wrong")
 		w := httptest.NewRecorder()
@@ -37,7 +37,7 @@ func TestAdminRejectsUnauthenticatedRequestsBeforeStorage(t *testing.T) {
 	}
 }
 
-func TestPortfolioAndWhisperAdminPostgres(t *testing.T) {
+func TestPortfolioWhisperAndSeasonAdminPostgres(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not configured")
@@ -75,8 +75,10 @@ func TestPortfolioAndWhisperAdminPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := db.Exec(ctx, portfolioMigration); err != nil {
-			t.Fatal(err)
+		for _, migration := range []string{portfolioMigration, worldSeasonMigration} {
+			if _, err := db.Exec(ctx, migration); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	id := randomID(16)
@@ -140,6 +142,47 @@ func TestPortfolioAndWhisperAdminPostgres(t *testing.T) {
 	request("POST", "/api/admin/projects/publish", `{"revision":2,"projects":[]}`, 200)
 	if pub := getPublic(); !pub.Configured || pub.Projects == nil || len(pub.Projects) != 0 {
 		t.Fatal(pub)
+	}
+	seasonPath := "/api/admin/world-season"
+	var initial seasonSettings
+	if err := json.Unmarshal(request("GET", seasonPath, "", 200).Body.Bytes(), &initial); err != nil ||
+		initial.Revision != 0 || !initial.Enabled || initial.From != "12-01" || initial.Through != "12-31" {
+		t.Fatal(initial, err)
+	}
+	const update = `{"revision":0,"enabled":false,"from":"12-29","through":"01-04"}`
+	request("PUT", seasonPath, `{"revision":0,"enabled":true,"from":"02-30","through":"12-31"}`, 400)
+	request("PUT", seasonPath, `{"revision":0,"from":"02-29","through":"12-31"}`, 400)
+	request("PUT", seasonPath, `{"enabled":true,"from":"12-01","through":"12-31"}`, 400)
+	for _, origin := range []string{"https://other.example", "https://admin.example"} {
+		req := httptest.NewRequest("PUT", seasonPath, strings.NewReader(update))
+		req.Header.Set(accessAssertion, "fixture")
+		req.Header.Set("Origin", origin)
+		if origin != "https://admin.example" {
+			req.Header.Set("X-Cheng-Admin", "1")
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != 403 || w.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Fatalf("invalid write accepted: %d %s", w.Code, w.Body)
+		}
+	}
+	request("PUT", seasonPath, update, 200)
+	request("PUT", seasonPath, update, 409)
+	if _, err := db.Exec(ctx, worldSeasonMigration); err != nil {
+		t.Fatal(err)
+	}
+	for origin, code := range map[string]int{"https://game.example": 200, "https://other.example": 403} {
+		req := httptest.NewRequest("GET", "/api/world-season", nil)
+		req.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != code {
+			t.Fatal(w.Code, w.Body)
+		}
+		if code == 200 && (w.Header().Get("Access-Control-Allow-Origin") != origin ||
+			strings.TrimSpace(w.Body.String()) != `{"enabled":false,"from":"12-29","through":"01-04"}`) {
+			t.Fatal(w.Header(), w.Body)
+		}
 	}
 	if list := request("GET", "/api/admin/whispers?status=pending", "", 200); !strings.Contains(list.Body.String(), "已有留言") {
 		t.Fatal(list.Body)
