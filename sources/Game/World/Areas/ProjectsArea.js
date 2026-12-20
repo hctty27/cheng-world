@@ -57,7 +57,8 @@ export class ProjectsArea extends Area
         this.setAchievement()
 
         this.changeProject(0, ProjectsArea.DIRECTION_NEXT, false, true)
-        this.loadManagedProjects()
+        // Loading starts after the startup frame; it never blocks entering the world.
+        setTimeout(() => this.loadManagedProjects(), 0)
 
         // Debug
         if(this.game.debug.active)
@@ -70,15 +71,21 @@ export class ProjectsArea extends Area
     async loadManagedProjects()
     {
         const endpoint = projectAPI(import.meta.env.VITE_PROJECTS_API_URL, import.meta.env.VITE_RACE_SERVER_URL)
-        if(!endpoint) return
+        if(!endpoint || this.catalogLoading || this.catalogChecked) return
+        this.catalogLoading = true
         try
         {
-            const response = await fetch(endpoint, { signal: AbortSignal.timeout(4000), credentials: 'omit' })
+            const response = await fetch(endpoint, { signal: AbortSignal.timeout(15000), credentials: 'omit' })
             if(!response.ok) return
             this.pendingProjects = managedProjects(await response.json())
+            this.catalogChecked = true
             if(this.state === ProjectsArea.STATE_CLOSED) this.applyManagedProjects()
         }
-        catch { /* The bundled exhibit still works when the backend is offline. */ }
+        catch(error)
+        {
+            console.warn('Project catalog unavailable; using bundled projects.', error)
+        }
+        finally { this.catalogLoading = false }
     }
 
     applyManagedProjects()
@@ -1364,6 +1371,7 @@ export class ProjectsArea extends Area
             return
 
         this.applyManagedProjects()
+        this.loadManagedProjects()
 
         // State
         this.state = ProjectsArea.STATE_OPENING
@@ -1421,7 +1429,8 @@ export class ProjectsArea extends Area
             sound.play(true)
 
         // Achievements
-        this.game.achievements.setProgress('projects', this.navigation.current.title)
+        if(this.navigation.current.url)
+            this.game.achievements.setProgress('projects', this.navigation.current.title)
     }
 
     close()
@@ -1576,7 +1585,7 @@ export class ProjectsArea extends Area
         this.changeImage(imageIndex, direction, silent)
 
         // Achievements
-        if(this.state === ProjectsArea.STATE_OPEN)
+        if(this.state === ProjectsArea.STATE_OPEN && this.navigation.current.url)
             this.game.achievements.setProgress('projects', this.navigation.current.title)
     }
 
