@@ -599,6 +599,31 @@ export class Achievements
         this.finishProjectCatalogLoad()
     }
 
+    setLabCatalog(exhibits)
+    {
+        const group = this.groups.get('lab')
+        const keys = new Set(exhibits.map(item => item.achievementKey))
+        group.eligibleKeys = keys
+        let migrated = false
+        for(const { legacyTitle, achievementKey } of exhibits)
+        {
+            if(legacyTitle && group.progress.has(legacyTitle) && !group.progress.has(achievementKey))
+            {
+                group.progress.add(achievementKey)
+                migrated = true
+            }
+        }
+        if(migrated) this.storage.save()
+        for(const achievement of group.items)
+        {
+            achievement.total = keys.size
+            achievement.progressTotalElement.textContent = keys.size
+        }
+        group.updateItems(true)
+        this.globalProgress.update()
+        this.rewards.update()
+    }
+
     finishProjectCatalogLoad()
     {
         this.projectCatalogPending = false

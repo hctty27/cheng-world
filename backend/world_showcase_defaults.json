@@ -1,0 +1,136 @@
+{
+  "profile": {
+    "zh-CN": {
+      "name": "程",
+      "role": "Java 服务端开发工程师",
+      "intro": "我用 Java 和 Go 写服务，也做游戏和开发工具。离开键盘后，我喜欢去山里徒步，或是开车去看看远处的风景。",
+      "careerTitle": "技术与兴趣"
+    },
+    "zh-TW": {
+      "name": "程",
+      "role": "Java 後端工程師",
+      "intro": "我用 Java 和 Go 寫服務，也做遊戲和開發工具。離開鍵盤後，我喜歡去山裡健行，或是開車去看看遠處的風景。",
+      "careerTitle": "技術與興趣"
+    },
+    "en": {
+      "name": "Cheng",
+      "role": "Java backend engineer",
+      "intro": "I build services in Java and Go, along with games and developer tools. Away from the keyboard, I like hiking mountain trails and taking the scenic route on road trips.",
+      "careerTitle": "Skills & interests"
+    }
+  },
+  "social": [
+    {
+      "name": "GitHub",
+      "url": "https://github.com/hctty27",
+      "slot": 5,
+      "visible": true
+    }
+  ],
+  "lab": [
+    {
+      "id": "lab.BlackHole",
+      "title": "Black Hole",
+      "description": "",
+      "url": "https://awwwards-2022-workshop.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.InfiniteWorld",
+      "title": "Infinite World",
+      "description": "",
+      "url": "https://infinite-world.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.MyRoomin3D",
+      "title": "My Room in 3D",
+      "description": "",
+      "url": "https://my-room-in-3d.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.ParticlesSystem",
+      "title": "Particles System",
+      "description": "",
+      "url": "https://three-js-tsl-particles-system.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.StylizedLowPoly",
+      "title": "Stylized Low Poly",
+      "description": "",
+      "url": "https://stylized-low-poly.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.Holographicterrain",
+      "title": "Holographic terrain",
+      "description": "",
+      "url": "https://experiment-holographic-terrain.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.WoodkidVolcanoRobot",
+      "title": "Woodkid Volcano Robot",
+      "description": "",
+      "url": "https://experiment-woodkid-volcano-robot.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.BounceFriday",
+      "title": "Bounce Friday",
+      "description": "",
+      "url": "https://threejs-journey.com/apps/bounce-friday/",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.VFXflames",
+      "title": "VFX flames",
+      "description": "",
+      "url": "https://threejs.org/examples/webgpu_tsl_vfx_flames.html",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.VFXtornado",
+      "title": "VFX tornado",
+      "description": "",
+      "url": "https://threejs.org/examples/webgpu_tsl_vfx_tornado.html",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.DOOMPortal",
+      "title": "DOOM Portal",
+      "description": "",
+      "url": "https://doom-portal-in-webgl.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.OrganicSphere",
+      "title": "Organic Sphere",
+      "description": "",
+      "url": "https://organic-sphere.vercel.app",
+      "cover": "",
+      "visible": true
+    },
+    {
+      "id": "lab.Attractors",
+      "title": "Attractors",
+      "description": "",
+      "url": "https://threejs.org/examples/webgpu_tsl_compute_attractors_particles.html",
+      "cover": "",
+      "visible": true
+    }
+  ]
+}

@@ -5,6 +5,8 @@ import { Button } from './ui/button'
 import Input from './ui/input/Input.vue'
 import Switch from './ui/switch/Switch.vue'
 import Textarea from './ui/textarea/Textarea.vue'
+import ShowcaseEditor from './ShowcaseEditor.vue'
+import type { ShowcaseDraft } from './showcase'
 
 type Project = { title: string; description: string; url: string; cover: string; visible: boolean }
 type Draft = { revision: number; projects: Project[] }
@@ -15,10 +17,11 @@ const statusLabels: Record<Status,string> = { pending: '待审核', approved: '�
 const tabs: Status[] = ['pending','approved','discarded']
 const ready = ref(false)
 const busy = ref(false)
-const panel = ref<'projects'|'whispers'|'seasons'>('projects')
+const panel = ref<'projects'|'whispers'|'seasons'|'showcase'>('projects')
 const panelCopy = {
     projects: { crumb: '项目', title: '项目展区', intro: '编辑游戏里展示的作品。保存草稿不会改变玩家看到的内容。' },
     whispers: { crumb: '留言', title: '地图留言', intro: '审核玩家留在地图上的留言，只有通过的留言才会公开。' },
+    showcase: { crumb: '地图展台', title: '个人资料与地图展台', intro: '编辑开场资料、社交链接和实验室作品，发布后玩家刷新即可看到。' },
     seasons: { crumb: '节日活动', title: '节日活动', intro: '管理原地图里的节日布置。日期每年重复，按北京时间计算。' },
 }
 const season = ref<Season | null>(null)
@@ -159,6 +162,40 @@ function confirmSeason(event: MouseEvent) {
         })
     }, event.currentTarget)
 }
+const showcase = ref<ShowcaseDraft | null>(null)
+const showcaseBaseline = ref('')
+const showcaseDirty = computed(() => !!showcase.value && JSON.stringify(showcase.value.content) !== showcaseBaseline.value)
+function applyShowcase(next: ShowcaseDraft) {
+    showcase.value = next
+    showcaseBaseline.value = JSON.stringify(next.content)
+}
+function loadShowcase() {
+    return action(async () => applyShowcase(await api<ShowcaseDraft>('world-showcase')))
+}
+function showShowcase() {
+    panel.value = 'showcase'
+    error.value = ''
+    note.value = ''
+    if (!showcase.value) void loadShowcase()
+}
+function reloadShowcase(event: MouseEvent) {
+    if (showcaseDirty.value) openConfirmation({ title: '重新载入展台草稿？', text: '尚未保存的编辑会丢失，线上内容不会改变。', run: loadShowcase }, event.currentTarget)
+    else void loadShowcase()
+}
+function saveShowcase(publish: boolean) {
+    return action(async () => {
+        if (!showcase.value) return
+        const { revision, content } = showcase.value
+        applyShowcase(await api<ShowcaseDraft>(publish ? 'world-showcase/publish' : 'world-showcase', publish ? 'POST' : 'PUT', { revision, content }))
+        note.value = publish ? '地图展台已发布，玩家重新打开游戏后生效。' : '草稿已保存，线上内容没有变化。'
+    })
+}
+function confirmShowcase(event: MouseEvent) {
+    if (!showcase.value) return
+    const { social, lab } = showcase.value.content
+    const text = `将公开更新三种语言的个人资料，并展示 ${social.filter(p => p.visible).length} 个社交链接、${lab.filter(p => p.visible).length} 个实验室作品。未启用的条目不会展示。`
+    openConfirmation({ title: '发布地图展台？', text, run: () => saveShowcase(true) }, event.currentTarget)
+}
 function moderate(row: Whisper, kind: 'approve'|'delete', event: MouseEvent) {
     const run = () => action(async () => {
         await api(`whispers/${row.id}/${kind}`, 'POST')
@@ -187,6 +224,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
         <symbol id="cw-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
         <symbol id="cw-chat" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-8 8 8 8 0 0 1-3.5-.8L4 20l.8-4.5A8 8 0 1 1 20 12Z"/><path d="M8.5 12h7"/></symbol>
         <symbol id="cw-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16m-12 4h3"/></symbol>
+        <symbol id="cw-world" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Zm6-2v14m6-12v14"/></symbol>
         <symbol id="cw-out" viewBox="0 0 24 24"><path d="M14 5h5v5m0-5-8 8m5 1v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h4"/></symbol>
         <symbol id="cw-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5m4-12 4 4-4 4m4-4H9"/></symbol>
         <symbol id="cw-refresh" viewBox="0 0 24 24"><path d="M19 10a7 7 0 0 0-12-4L4 9m0-5v5h5m-4 5a7 7 0 0 0 12 4l3-3m0 5v-5h-5"/></symbol>
@@ -203,6 +241,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                 <Button :aria-current="panel === 'projects' ? 'page' : undefined" :disabled="busy" @click="panel='projects'; error=''; note=''"><svg class="icon" aria-hidden="true"><use :href="'#cw-grid'"/></svg>项目管理</Button>
                 <Button :aria-current="panel === 'whispers' ? 'page' : undefined" :disabled="busy" @click="showWhispers"><svg class="icon" aria-hidden="true"><use :href="'#cw-chat'"/></svg>留言审核</Button>
                 <Button :aria-current="panel === 'seasons' ? 'page' : undefined" :disabled="busy" @click="showSeasons"><svg class="icon" aria-hidden="true"><use href="#cw-calendar"/></svg>节日活动</Button>
+                <Button :aria-current="panel === 'showcase' ? 'page' : undefined" :disabled="busy" @click="showShowcase"><svg class="icon" aria-hidden="true"><use href="#cw-world"/></svg>地图展台</Button>
             </nav>
             <div class="rail-foot">
                 <a href="https://hcsi.cc/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use :href="'#cw-out'"/></svg><span>打开游戏</span></a>
@@ -295,6 +334,20 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                         </div>
                     </article>
                     <div class="pager"><Button :disabled="busy || page===0" @click="action(() => fetchWhispers(status,page-1))">上一页</Button><span>第 {{ page+1 }} 页</span><Button :disabled="busy || whispers.length<50" @click="action(() => fetchWhispers(status,page+1))">下一页</Button></div>
+                </section>
+                <section v-else-if="panel === 'showcase'" aria-label="个人资料与地图展台配置">
+                    <div v-if="!showcase" class="surface empty">
+                        <p v-if="busy">正在载入地图展台…</p>
+                        <Button v-else @click="loadShowcase">重新载入</Button>
+                    </div>
+                    <template v-else>
+                        <ShowcaseEditor :content="showcase.content" :busy="busy" />
+                        <div class="savebar">
+                            <Button variant="ghost" :disabled="busy" @click="reloadShowcase">重新载入</Button>
+                            <Button :disabled="busy || !showcaseDirty" @click="saveShowcase(false)">保存草稿</Button>
+                            <Button variant="default" :disabled="busy" @click="confirmShowcase">发布展台</Button>
+                        </div>
+                    </template>
                 </section>
                 <section v-else aria-label="节日配置">
                     <div v-if="!season" class="surface empty">

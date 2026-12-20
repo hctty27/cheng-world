@@ -40,7 +40,7 @@ export class SocialArea extends Area
     setLinks()
     {
         const radius = 6
-        for(const link of socialData)
+        for(const link of (this.game.showcase?.social ?? socialData))
         {
             const angle = link.slot * Math.PI / 7
             const position = this.center.clone()

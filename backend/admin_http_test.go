@@ -19,7 +19,7 @@ func TestAdminRejectsUnauthenticatedRequestsBeforeStorage(t *testing.T) {
 	m := http.NewServeMux()
 	a := adminHTTP{authorize: func(r *http.Request) bool { return false }}
 	a.register(m)
-	for _, p := range []string{"/api/admin/projects", "/api/admin/whispers", "/api/admin/world-season"} {
+	for _, p := range []string{"/api/admin/projects", "/api/admin/whispers", "/api/admin/world-season", "/api/admin/world-showcase"} {
 		r := httptest.NewRequest("GET", p, nil)
 		r.Header.Set("Authorization", "Bearer wrong")
 		w := httptest.NewRecorder()
@@ -37,7 +37,7 @@ func TestAdminRejectsUnauthenticatedRequestsBeforeStorage(t *testing.T) {
 	}
 }
 
-func TestPortfolioWhisperAndSeasonAdminPostgres(t *testing.T) {
+func TestPortfolioWhisperSeasonAndShowcaseAdminPostgres(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not configured")
@@ -75,7 +75,7 @@ func TestPortfolioWhisperAndSeasonAdminPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		for _, migration := range []string{portfolioMigration, worldSeasonMigration} {
+		for _, migration := range []string{portfolioMigration, worldSeasonMigration, worldShowcaseMigration} {
 			if _, err := db.Exec(ctx, migration); err != nil {
 				t.Fatal(err)
 			}
@@ -184,6 +184,84 @@ func TestPortfolioWhisperAndSeasonAdminPostgres(t *testing.T) {
 			t.Fatal(w.Header(), w.Body)
 		}
 	}
+	showcasePath := "/api/admin/world-showcase"
+	readShowcase := func() showcaseDraft {
+		t.Helper()
+		var d showcaseDraft
+		if err := json.Unmarshal(request("GET", showcasePath, "", 200).Body.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	publicShowcase := func(origin string, status int) string {
+		t.Helper()
+		req := httptest.NewRequest("GET", "/api/world-showcase", nil)
+		req.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != status || (w.Header().Get("Access-Control-Allow-Origin") == origin) != (status == 200) {
+			t.Fatal(w.Code, w.Header(), w.Body)
+		}
+		return strings.TrimSpace(w.Body.String())
+	}
+	d := readShowcase()
+	if d.Published || d.Revision != 0 || len(d.Content.Social) != 1 || len(d.Content.Lab) != 13 {
+		t.Fatal("default showcase not seeded in the editor")
+	}
+	payload := func(rev int64) string {
+		t.Helper()
+		data, err := json.Marshal(showcaseInput{Revision: &rev, Content: d.Content})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	d.Content.Lab[0].Title = "Unpublished entry"
+	d.Content.Lab[0].Visible = false
+	first := payload(0)
+	if w := publicShowcase("https://game.example", 200); w != `{"configured":false}` {
+		t.Fatal(w)
+	}
+	publicShowcase("https://other.example", 403)
+	req = httptest.NewRequest("PUT", showcasePath, strings.NewReader(first))
+	req.Header.Set(accessAssertion, "fixture")
+	req.Header.Set("Origin", "https://admin.example")
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+	if w.Code != 403 {
+		t.Fatal("accepted write without required header", w.Code)
+	}
+	request("PUT", showcasePath, first, 200)
+	if updated := readShowcase(); updated.Revision != 1 || updated.Published || updated.Content.Lab[0].Title != "Unpublished entry" {
+		t.Fatal(updated)
+	}
+	if w := publicShowcase("https://game.example", 200); w != `{"configured":false}` {
+		t.Fatal("draft became public", w)
+	}
+	request("POST", showcasePath+"/publish", first, 409)
+	request("POST", showcasePath+"/publish", payload(1), 200)
+	before := publicShowcase("https://game.example", 200)
+	var published showcasePublic
+	if err := json.Unmarshal([]byte(before), &published); err != nil || !published.Configured ||
+		published.Content == nil || len(published.Content.Lab) != 12 || strings.Contains(before, "Unpublished entry") ||
+		strings.Contains(before, `"revision"`) {
+		t.Fatal(before, err)
+	}
+	savedLab := d.Content.Lab
+	d.Content.Lab = []showcaseLab{}
+	d.Content.Social = []showcaseSocial{}
+	request("PUT", showcasePath, payload(2), 200)
+	if after := publicShowcase("https://game.example", 200); before != after {
+		t.Fatal("saved draft changed public snapshot", after)
+	}
+	request("POST", showcasePath+"/publish", payload(3), 200)
+	if after := publicShowcase("https://game.example", 200); !strings.Contains(after, `"social":[],"lab":[]`) {
+		t.Fatal(after)
+	}
+	d.Content.Lab = savedLab
+	d.Content.Lab[1].URL = "javascript:alert(1)"
+	request("PUT", showcasePath, payload(4), 400)
+
 	if list := request("GET", "/api/admin/whispers?status=pending", "", 200); !strings.Contains(list.Body.String(), "已有留言") {
 		t.Fatal(list.Body)
 	}
