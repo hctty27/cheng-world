@@ -2,13 +2,11 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -25,29 +23,34 @@ type adminStore interface {
 }
 
 type adminHTTP struct {
-	store    adminStore
-	keyHash  [32]byte
-	enabled  bool
-	whispers bool
-	ui       string
-	origins  map[string]bool
+	store       adminStore
+	authorize   func(*http.Request) bool
+	adminOrigin string
+	whispers    bool
+	ui          string
+	origins     map[string]bool
 }
 
 func newAdminHTTP(store adminStore, origins map[string]bool, whispers bool) (*adminHTTP, error) {
 	a := &adminHTTP{store: store, origins: origins, whispers: whispers, ui: strings.TrimSpace(os.Getenv("CHENG_ADMIN_UI_DIR"))}
-	key := os.Getenv("CHENG_ADMIN_KEY")
-	if key == "" {
+	issuer := strings.TrimSpace(os.Getenv("CHENG_ADMIN_ACCESS_ISSUER"))
+	if issuer == "" {
 		if a.ui != "" {
-			return nil, errors.New("CHENG_ADMIN_UI_DIR requires CHENG_ADMIN_KEY")
+			return nil, errors.New("CHENG_ADMIN_UI_DIR requires Cloudflare Access configuration")
 		}
 		return a, nil
 	}
-	raw, err := base64.RawURLEncoding.Strict().DecodeString(key)
-	if err != nil || len(raw) < 32 {
-		return nil, errors.New("CHENG_ADMIN_KEY must contain at least 32 random bytes in unpadded base64url")
+	verifier, err := newAccessVerifier(issuer, os.Getenv("CHENG_ADMIN_ACCESS_AUD"), os.Getenv("CHENG_ADMIN_ACCESS_EMAIL"))
+	if err != nil {
+		return nil, err
 	}
-	a.enabled = true
-	a.keyHash = sha256.Sum256([]byte(key))
+	a.adminOrigin = os.Getenv("CHENG_ADMIN_ORIGIN")
+	origin, err := url.Parse(a.adminOrigin)
+	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" ||
+		a.adminOrigin != "https://"+origin.Host || origin.User != nil {
+		return nil, errors.New("CHENG_ADMIN_ORIGIN must be an exact HTTPS origin")
+	}
+	a.authorize = verifier.authorize
 	if a.ui != "" {
 		if f, err := os.Stat(filepath.Join(a.ui, "index.html")); err != nil || !f.Mode().IsRegular() {
 			return nil, errors.New("admin UI build not found")
@@ -70,21 +73,24 @@ func (a *adminHTTP) protect(f http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		candidate := sha256.Sum256([]byte(key))
-		if !ok || subtle.ConstantTimeCompare(candidate[:], a.keyHash[:]) != 1 {
-			adminError(w, http.StatusUnauthorized, "管理密钥无效")
+		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		defer cancel()
+		if !a.authorize(r.WithContext(ctx)) {
+			adminError(w, http.StatusUnauthorized, "Cloudflare 登录无效或已过期")
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
+		if r.Method != http.MethodGet && r.Method != http.MethodHead &&
+			(r.Header.Get("Origin") != a.adminOrigin || r.Header.Get("X-Cheng-Admin") != "1") {
+			adminError(w, http.StatusForbidden, "无效操作来源")
+			return
+		}
 		f(w, r.WithContext(ctx))
 	}
 }
 
 func (a *adminHTTP) register(m *http.ServeMux) {
 	m.HandleFunc("GET /api/projects", a.public)
-	if !a.enabled {
+	if a.authorize == nil {
 		return
 	}
 	m.HandleFunc("GET /api/admin/projects", a.protect(a.projects))
@@ -93,9 +99,9 @@ func (a *adminHTTP) register(m *http.ServeMux) {
 	m.HandleFunc("GET /api/admin/whispers", a.protect(a.whisperList))
 	m.HandleFunc("POST /api/admin/whispers/{id}/{action}", a.protect(a.whisperAction))
 	if a.ui != "" {
-		m.HandleFunc("GET /admin/{$}", a.securePage(func(w http.ResponseWriter, r *http.Request) {
+		m.HandleFunc("GET /admin/{$}", a.protect(a.securePage(func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFile(w, r, filepath.Join(a.ui, "index.html"))
-		}))
+		})))
 		m.HandleFunc("GET /admin/assets/{file}", a.securePage(func(w http.ResponseWriter, r *http.Request) {
 			name := r.PathValue("file")
 			ext := filepath.Ext(name)

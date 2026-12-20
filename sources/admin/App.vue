@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 type Project = { title: string; description: string; url: string; cover: string; visible: boolean }
 type Draft = { revision: number; projects: Project[] }
@@ -7,8 +7,6 @@ type Whisper = { id: string; message: string; position: [number, number, number]
 type Status = 'pending' | 'approved' | 'discarded'
 const statusLabels: Record<Status,string> = { pending: '待审核', approved: '已公开', discarded: '已拒绝／撤下' }
 const tabs: Status[] = ['pending','approved','discarded']
-const formKey = ref('')
-const token = ref('')
 const ready = ref(false)
 const busy = ref(false)
 const panel = ref<'projects'|'whispers'>('projects')
@@ -24,11 +22,11 @@ const note = ref('')
 const confirmation = ref<{ title: string; text: string; run: () => Promise<void> } | null>(null)
 
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-    const headers: Record<string,string> = { Authorization: 'Bearer ' + token.value }
+    const headers: Record<string,string> = method === 'GET' ? {} : { 'X-Cheng-Admin': '1' }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
-    const response = await fetch('/api/admin/' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' })
+    const response = await fetch('/api/admin/' + path, { method, headers, credentials: 'same-origin', redirect: 'error', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' })
     const data = await response.json().catch(() => null)
-    if (response.status === 401) { ready.value = false; token.value = ''; formKey.value = '' }
+    if (response.status === 401) ready.value = false
     if (!response.ok) throw new Error(data?.error || '请求失败，请稍后再试')
     return data
 }
@@ -47,24 +45,13 @@ function apply(next: Draft) {
     baseline.value = JSON.stringify(next.projects)
 }
 
-function login() {
-    return action(async () => {
-        token.value = formKey.value.trim()
-        apply(await api<Draft>('projects'))
-        formKey.value = ''
-        ready.value = true
-    })
-}
+onMounted(() => action(async () => {
+    apply(await api<Draft>('projects'))
+    ready.value = true
+}))
 
 function logout() {
-    ready.value = false
-    token.value = ''
-    whispers.value = []
-    panel.value = 'projects'
-    preview.value = false
-    draft.value = { revision: 0, projects: [] }
-    error.value = ''
-    note.value = ''
+    window.location.assign('/cdn-cgi/access/logout')
 }
 
 function add() { draft.value.projects.push({ title: '', description: '', url: '', cover: '', visible: false }) }
@@ -123,17 +110,19 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
 <template>
     <main>
         <header class="mast">
-            <div><p class="eyebrow">CHENG WORLD / 管理后台</p><h1>{{ ready ? '内容管理' : '管理员登录' }}</h1></div>
+            <div><p class="eyebrow">CHENG WORLD / 管理后台</p><h1>{{ ready ? '内容管理' : '管理后台' }}</h1></div>
             <button v-if="ready" :disabled="busy" class="quiet" @click="logout">退出</button>
         </header>
         <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
         <p v-if="note" class="feedback" role="status">{{ note }}</p>
 
-        <form v-if="!ready" class="card login" @submit.prevent="login">
-            <p>输入管理员密钥。密钥不保存在浏览器里，刷新后需要重新输入。</p>
-            <label>管理密钥<input v-model="formKey" required type="password" autocomplete="off" spellcheck="false"></label>
-            <button class="primary" :disabled="busy || !formKey.trim()">登录</button>
-        </form>
+        <section v-if="!ready" class="card login" aria-live="polite">
+            <p v-if="busy">正在验证 Cloudflare 邮箱登录…</p>
+            <template v-else>
+                <p>没能读取当前登录。可以先重新加载，或退出后重新使用邮箱验证码。</p>
+                <div class="buttons"><a href="/admin/">重新加载</a><button @click="logout">退出登录</button></div>
+            </template>
+        </section>
 
         <template v-else>
             <nav aria-label="管理菜单">
