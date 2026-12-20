@@ -3,6 +3,7 @@ import { Game } from '../../Game.js'
 import { InteractivePoints } from '../../InteractivePoints.js'
 import gsap from 'gsap'
 import projectsData from '../../../data/projects.js'
+import { projectAPI, managedProjects } from '../../../data/managedProjects.js'
 import { TextCanvas } from '../../TextCanvas.js'
 import { add, color, float, Fn, If, luminance, mix, mul, normalWorld, positionGeometry, sin, step, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { Inputs } from '../../Inputs/Inputs.js'
@@ -32,6 +33,7 @@ export class ProjectsArea extends Area
         }
         
         this.state = ProjectsArea.STATE_CLOSED
+        this.projects = projectsData
 
         this.setSounds()
         this.setInteractivePoint()
@@ -55,6 +57,7 @@ export class ProjectsArea extends Area
         this.setAchievement()
 
         this.changeProject(0, ProjectsArea.DIRECTION_NEXT, false, true)
+        this.loadManagedProjects()
 
         // Debug
         if(this.game.debug.active)
@@ -62,6 +65,37 @@ export class ProjectsArea extends Area
             this.debugPanel.addButton({ title: 'open', label: 'open' }).on('click', () => { this.open() })
             this.debugPanel.addButton({ title: 'close', label: 'close' }).on('click', () => { this.close() })
         }
+    }
+
+    async loadManagedProjects()
+    {
+        const endpoint = projectAPI(import.meta.env.VITE_PROJECTS_API_URL, import.meta.env.VITE_RACE_SERVER_URL)
+        if(!endpoint) return
+        try
+        {
+            const response = await fetch(endpoint, { signal: AbortSignal.timeout(4000), credentials: 'omit' })
+            if(!response.ok) return
+            this.pendingProjects = managedProjects(await response.json())
+            if(this.state === ProjectsArea.STATE_CLOSED) this.applyManagedProjects()
+        }
+        catch { /* The bundled exhibit still works when the backend is offline. */ }
+    }
+
+    applyManagedProjects()
+    {
+        if(!this.pendingProjects) return
+        this.projects = this.pendingProjects
+        this.pendingProjects = null
+        // The built-in exhibit uses compressed textures. Published covers use standard image textures.
+        for(const resource of this.images.resources.values()) resource.texture?.dispose()
+        this.images.resources.clear()
+        this.images.material?.dispose()
+        this.images.textureOld?.dispose()
+        this.images.textureNew?.dispose()
+        this.images.mesh.visible = false
+        this.images.initiated = false
+        this.images.loadProgress.value = 0
+        this.changeProject(0, ProjectsArea.DIRECTION_NEXT, true, true)
     }
 
     setSounds()
@@ -447,28 +481,29 @@ export class ProjectsArea extends Area
                 projectIndex -= 1
 
                 if(projectIndex < 0)
-                    projectIndex = projectsData.length - 1
+                    projectIndex = this.projects.length - 1
 
-                imageIndex = projectsData[projectIndex].images.length - 1
+                imageIndex = this.projects[projectIndex].images.length - 1
             }
             else if(imageIndex > this.navigation.current.images.length - 1)
             {
                 projectIndex += 1
 
-                if(projectIndex > projectsData.length - 1)
+                if(projectIndex > this.projects.length - 1)
                     projectIndex = 0
 
                 imageIndex = 0
             }
 
-            const key = projectsData[projectIndex].images[imageIndex]
+            const key = this.projects[projectIndex].images[imageIndex]
             const resource = this.images.getResourceAndLoad(key)
         }
 
         // Get resource and load
         this.images.getResourceAndLoad = (key) =>
         {
-            const path = `projects/images/${key}`
+            const builtin = this.projects === projectsData
+            const path = builtin ? `projects/images/${key}` : key
             
             // Try to retrieve resource
             let resource = this.images.resources.get(key)
@@ -479,27 +514,43 @@ export class ProjectsArea extends Area
                 resource = {}
                 resource.loaded = false
 
-                const loader = this.game.resourcesLoader.getLoader('textureKtx')
-
-                loader.load(
-                    path,
-                    (loadedTexture) =>
-                    {
-                        resource.texture = loadedTexture
-                        resource.colorSpace = THREE.SRGBColorSpace
-                        resource.flipY = false
-                        resource.magFilter = THREE.LinearFilter
-                        resource.minFilter = THREE.LinearFilter
-                        resource.generateMipmaps = false
-
-                        resource.loaded = true
-                        
-                        this.images.loadEnded(key)
-                    }
-                )
-
-                // Save
                 this.images.resources.set(key, resource)
+                const loaded = (loadedTexture) =>
+                {
+                    if(this.images.resources.get(key) !== resource)
+                    {
+                        loadedTexture.dispose()
+                        return
+                    }
+                    resource.texture = loadedTexture
+                    resource.texture.colorSpace = THREE.SRGBColorSpace
+                    resource.texture.flipY = !builtin
+                    resource.texture.magFilter = THREE.LinearFilter
+                    resource.texture.minFilter = THREE.LinearFilter
+                    resource.texture.generateMipmaps = false
+                    resource.loaded = true
+                    this.images.loadEnded(key)
+                }
+                const placeholder = () =>
+                {
+                    const canvas = document.createElement('canvas')
+                    canvas.width = 64
+                    canvas.height = 36
+                    const ctx = canvas.getContext('2d')
+                    ctx.fillStyle = '#273c33'
+                    ctx.fillRect(0, 0, 64, 36)
+                    ctx.fillStyle = '#adc9b0'
+                    ctx.fillRect(12, 22, 40, 1)
+                    loaded(new THREE.CanvasTexture(canvas))
+                }
+
+                if(builtin)
+                    this.game.resourcesLoader.getLoader('textureKtx').load(path, loaded)
+                else if(path)
+                    new THREE.TextureLoader().load(path, loaded, undefined, placeholder)
+                else
+                    queueMicrotask(placeholder)
+
             }
 
 
@@ -1046,7 +1097,7 @@ export class ProjectsArea extends Area
         {
             if(this.navigation.current.url)
             {
-                window.open(this.navigation.current.url, '_blank')
+                window.open(this.navigation.current.url, '_blank', 'noopener,noreferrer')
             }
         }
     }
@@ -1312,6 +1363,8 @@ export class ProjectsArea extends Area
         if(this.state === ProjectsArea.STATE_OPEN || this.state === ProjectsArea.STATE_OPENING)
             return
 
+        this.applyManagedProjects()
+
         // State
         this.state = ProjectsArea.STATE_OPENING
 
@@ -1488,16 +1541,16 @@ export class ProjectsArea extends Area
         // Loop index
         let loopIndex = index
 
-        if(loopIndex > projectsData.length - 1)
+        if(loopIndex > this.projects.length - 1)
             loopIndex = 0
         else if(loopIndex < 0)
-            loopIndex = projectsData.length - 1
+            loopIndex = this.projects.length - 1
 
         // Save
         this.navigation.index = loopIndex
-        this.navigation.current = projectsData[this.navigation.index]
-        this.navigation.previous = projectsData[(this.navigation.index - 1) < 0 ? projectsData.length - 1 : this.navigation.index - 1]
-        this.navigation.next = projectsData[(this.navigation.index + 1) % projectsData.length]
+        this.navigation.current = this.projects[this.navigation.index]
+        this.navigation.previous = this.projects[(this.navigation.index - 1) < 0 ? this.projects.length - 1 : this.navigation.index - 1]
+        this.navigation.next = this.projects[(this.navigation.index + 1) % this.projects.length]
 
         // Update components
         this.attributes.update()

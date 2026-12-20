@@ -38,3 +38,11 @@ TEST_DATABASE_URL='postgres://localhost/cheng_race_test?sslmode=disable' go test
 - 审核需要服务所在受控环境内的命令行与数据库权限，没有公开管理入口。先用 `go run . -whisper-admin=list` 检查待审列表，再执行 `go run . -whisper-admin=approve -whisper-id <id>` 发布，或 `go run . -whisper-admin=delete -whisper-id <id>` 拒绝/撤下并清除正文、国旗。部署容器后可通过同一容器入口传递这些参数。审批后约 3 秒内同步；地图最多展示最近批准的 30 条。
 - 授权运维任务可定期运行 `-whisper-admin=prune`，清理超过 7 天的待审、30 天的删除记录和发布超 365 天的留言。默认不自动执行删除。
 - WebSocket 二进制 MessagePack：`whispersHello {token?}` → `whispersInit {token,whispers}`；提交 `whispersInsert {requestId,position:[x,y,z],message,countryCode?}` → `whispersAck {requestId,ok,id?,status?,error?}`。初始和实时快照 `whispersSnapshot {whispers}` 都只包含已批准项 `{id,position,message,countryCode,createdAt}`；`createdAt` 是毫秒时间戳。
+
+## 内容管理后台（项目配置 / 留言审核）
+
+- 另加了 `003_portfolio.sql`，按原流程用服务二进制的 `-migrate` 运行，只新增项目表，不改原留言表或状态。先在独立测试库验证，再迁移正式库。
+- 测试/部署镜像：仓库根目录执行 `docker build -f backend/Dockerfile.admin -t cheng-race-admin .`。原 Dockerfile 的构建方式不变。本地也可在仓库根目录执行 `npx vite build --config admin.vite.config.js`，用 `CHENG_ADMIN_UI_DIR` 指向生成的 `dist-admin`。
+- 管理页为同一个 Go 服务的 `/admin/`。保持服务在私有监听地址或受限容器网络，只从 HTTPS 入口访问。设置独立、随机的 `CHENG_ADMIN_KEY`（32 随机字节以上、无填充 base64url），不复用比赛令牌密钥，不写入代码、网页或浏览器存储。未设置时不挂载管理路由；镜像启用了管理网页目录时，缺少密钥会拒绝启动。也可在入口对管理页及 `/api/admin/*` 叠加访问控制。普通玩家无需登录。
+- 封面暂用 HTTPS 图片直链，可不填，使用自有图片并允许游戏原站跨域读取。草稿和已发布快照分离；首次发布前保留原展区，发布空列表后则展示空展区。游戏默认从现有比赛 API 同源的 `/api/projects` 读取，可用 `VITE_PROJECTS_API_URL` 覆盖；测试站 Origin 必须在测试 Go 服务的 `RACE_ALLOWED_ORIGINS` 中。后端不可用时回退到随游戏打包的展区。
+- 留言审核复用现有 `WHISPERS_ENABLED` 和数据库操作。拒绝／撤下仍会清空原文，不可恢复；通过后由原有地图刷新机制同步。

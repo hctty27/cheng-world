@@ -39,6 +39,9 @@ jobs:
 
       - name: Test and build
         run: npm run build
+
+      - name: Build admin UI
+        run: npx --no-install vite build --config admin.vite.config.js
   backend:
     name: Go backend tests
     runs-on: ubuntu-latest
