@@ -1,5 +1,8 @@
 import * as THREE from 'three/webgpu'
 import achievementsData from '../data/achievements.js'
+import projectsData from '../data/projects.js'
+import { projectAPI } from '../data/managedProjects.js'
+import { countCatalogVisits, projectAchievementCatalog } from '../data/projectAchievement.js'
 import { Game } from './Game.js'
 import { timeToReadableString } from './utilities/time.js'
 import { uniform } from 'three/tsl'
@@ -12,6 +15,7 @@ export class Achievements
         this.game = Game.getInstance()
 
         this.events = new Events()
+        this.projectCatalogPending = !!projectAPI(import.meta.env.VITE_PROJECTS_API_URL, import.meta.env.VITE_RACE_SERVER_URL)
 
         this.setStorage()
         this.setMenu()
@@ -128,7 +132,7 @@ export class Achievements
             this.globalProgress.totalElement.textContent = this.globalProgress.totalCount
             this.globalProgress.currentElement.textContent = this.globalProgress.achievedCount
             
-            if(this.globalProgress.achievedCount === this.globalProgress.totalCount)
+            if(!this.projectCatalogPending && this.globalProgress.achievedCount === this.globalProgress.totalCount)
             {
                 // Achieve
                 if(!this.globalProgress.achieved)
@@ -145,6 +149,11 @@ export class Achievements
                     this.globalProgress.achieved = true
                     this.globalProgress.element.classList.add('is-achieved')
                 }
+            }
+            else if(this.globalProgress.achieved)
+            {
+                this.globalProgress.achieved = false
+                this.globalProgress.element.classList.remove('is-achieved')
             }
         }
 
@@ -271,7 +280,7 @@ export class Achievements
                         item.element.classList.add('is-locked')
                         item.element.classList.add('has-tooltip')
 
-                        if(item === this.rewards.current)
+                        if(!this.projectCatalogPending && item === this.rewards.current)
                         {
                             this.rewards.set(this.rewards.default.name)
                         }
@@ -279,7 +288,7 @@ export class Achievements
                     item.tooltipTextElement.textContent = item.threshold
 
                     // Current should be locked (shouldn't happen but you never know)
-                    if(item === this.rewards.current)
+                    if(!this.projectCatalogPending && item === this.rewards.current)
                     {
                         this.rewards.set(this.rewards.default.name)
                     }
@@ -303,6 +312,7 @@ export class Achievements
                 group.progress = new Set()
             }
         }
+        this.groups.get('projects').eligibleKeys = projectAchievementCatalog(projectsData, projectsData).keys
     }
 
     createGroup(name)
@@ -310,32 +320,41 @@ export class Achievements
         // Create
         const group = {
             progress: 0,
-            items: []
+            items: [],
+            eligibleKeys: null
         }
+
+        const getProgress = () => group.progress instanceof Set ? countCatalogVisits(group.eligibleKeys, group.progress) : group.progress
 
         // Set progress method
         group.setProgress = (_progress, _silent = false) =>
         {
-            let oldProgress = group.progress instanceof Set ? group.progress.size : group.progress
+            const oldProgress = getProgress()
+            let changed = false
 
             if(group.progress instanceof Set)
             {
                 const ids = _progress instanceof Array ? _progress : [ _progress ]
                 for(const id of ids)
+                {
+                    if(group.progress.has(id) || (!_silent && group.eligibleKeys && !group.eligibleKeys.has(id))) continue
                     group.progress.add(id)
+                    changed = true
+                }
             }
             else
             {
                 if(_progress !== group.progress)
+                {
                     group.progress = _progress
+                    changed = true
+                }
             }
 
-            const newProgress = group.progress instanceof Set ? group.progress.size : group.progress
-            const progressDelta = newProgress - oldProgress
-            if(progressDelta)
+            if(getProgress() !== oldProgress)
                 group.updateItems(_silent)
 
-            return progressDelta
+            return changed
         }
 
         // Add progress method
@@ -347,7 +366,7 @@ export class Achievements
         // Update items of group
         group.updateItems = (_silent) =>
         {
-            const groupProgress = group.progress instanceof Set ? group.progress.size : group.progress
+            const groupProgress = getProgress()
 
             for(const achievement of group.items)
             {
@@ -357,12 +376,17 @@ export class Achievements
                 achievement.progressCurrentElement.textContent = progress
 
                 // Bar
-                achievement.barFillElement.style.transform = `scaleX(${progress / achievement.total})`
+                achievement.barFillElement.style.transform = `scaleX(${achievement.total ? progress / achievement.total : 1})`
 
                 // Achieved
                 if(!achievement.achieved && progress === achievement.total)
                 {
                     achievement.achieve(_silent)
+                }
+                else if(achievement.achieved && progress < achievement.total)
+                {
+                    achievement.achieved = false
+                    achievement.itemElement.classList.remove('is-achieved')
                 }
             }
         }
@@ -382,6 +406,8 @@ export class Achievements
                 achievement.achieved = false
                 achievement.itemElement.classList.remove('is-achieved')
             }
+            // A published empty catalog excludes the placeholder and cannot block completion.
+            if(group.eligibleKeys?.size === 0) group.updateItems(true)
         }
 
         // Save
@@ -412,7 +438,7 @@ export class Achievements
                     <div class="progress">
                         <div class="check-icon"></div>
                         <span class="check"></span>
-                        <span class="current">${0}</span> / <span>${total}</span>
+                        <span class="current">${0}</span> / <span class="total">${total}</span>
                     </div>
                 </div>
                 <div class="bar">
@@ -426,6 +452,7 @@ export class Achievements
             this.game.i18n.render(achievement.itemElement)
 
             achievement.progressCurrentElement = achievement.itemElement.querySelector('.current')
+            achievement.progressTotalElement = achievement.itemElement.querySelector('.total')
             achievement.barFillElement = achievement.itemElement.querySelector('.bar .fill')
             
             itemsElement.append(achievement.itemElement)
@@ -459,7 +486,7 @@ export class Achievements
                             <div class="progress">
                                 <div class="check-icon"></div>
                                 <span class="check"></span>
-                                <span class="current">${total}</span> / <span>${total}</span>
+                                <span class="current">${achievement.total}</span> / <span>${achievement.total}</span>
                             </div>
                         </div>
                         <div class="bottom">
@@ -545,6 +572,38 @@ export class Achievements
 
             this.game.i18n.bind(button, 'rewards.reset')
         })
+    }
+
+    setProjectCatalog(projects)
+    {
+        const group = this.groups.get('projects')
+        const { keys, legacyKeys } = projectAchievementCatalog(projects, projectsData)
+        group.eligibleKeys = keys
+
+        let migrated = false
+        for(const [title, key] of legacyKeys)
+        {
+            if(group.progress.has(title) && !group.progress.has(key))
+            {
+                group.progress.add(key)
+                migrated = true
+            }
+        }
+        if(migrated) this.storage.save()
+        for(const achievement of group.items)
+        {
+            achievement.total = keys.size
+            achievement.progressTotalElement.textContent = keys.size
+        }
+        group.updateItems(true)
+        this.finishProjectCatalogLoad()
+    }
+
+    finishProjectCatalogLoad()
+    {
+        this.projectCatalogPending = false
+        this.globalProgress.update()
+        this.rewards.update()
     }
 
     setProgress(name, progress)

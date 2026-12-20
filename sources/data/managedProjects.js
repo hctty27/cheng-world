@@ -1,3 +1,5 @@
+import { managedProjectAchievementKey } from './projectAchievement.js'
+
 const blank = Object.freeze({
     title: 'Cheng World', titleSmall: ['Cheng World'], url: '',
     attributes: {}, distinctions: [], images: ['']
@@ -40,7 +42,7 @@ export function managedProjects(payload)
     for(const p of payload.projects.slice(0, 40))
     {
         const url = safeHTTPS(p?.url)
-        if(!url || typeof p?.title !== 'string' || !p.title.trim()) continue
+        if(p?.visible === false || !url || typeof p?.title !== 'string' || !p.title.trim()) continue
         const title = p.title.slice(0,48)
         const description = typeof p.description === 'string' ? p.description.slice(0,160) : ''
         // Canvas panel is narrow, so break longer lines without constraining the editor to a locale.
@@ -51,5 +53,10 @@ export function managedProjects(payload)
             distinctions: [], images: [safeHTTPS(p.cover)]
         })
     }
+    const urls = new Map()
+    for(const entry of entries) urls.set(entry.url, (urls.get(entry.url) ?? 0) + 1)
+    for(const entry of entries)
+        entry.achievementKey = managedProjectAchievementKey(entry.url, urls.get(entry.url) > 1 ? entry.title : undefined)
+
     return entries.length ? entries : [blank]
 }

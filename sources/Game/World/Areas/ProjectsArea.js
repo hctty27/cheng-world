@@ -85,7 +85,11 @@ export class ProjectsArea extends Area
         {
             console.warn('Project catalog unavailable; using bundled projects.', error)
         }
-        finally { this.catalogLoading = false }
+        finally
+        {
+            this.catalogLoading = false
+            if(!this.pendingProjects && this.projects === projectsData) this.game.achievements.finishProjectCatalogLoad()
+        }
     }
 
     applyManagedProjects()
@@ -93,6 +97,7 @@ export class ProjectsArea extends Area
         if(!this.pendingProjects) return
         this.projects = this.pendingProjects
         this.pendingProjects = null
+        this.game.achievements.setProjectCatalog(this.projects)
         // The built-in exhibit uses compressed textures. Published covers use standard image textures.
         for(const resource of this.images.resources.values()) resource.texture?.dispose()
         this.images.resources.clear()
@@ -1430,7 +1435,7 @@ export class ProjectsArea extends Area
 
         // Achievements
         if(this.navigation.current.url)
-            this.game.achievements.setProgress('projects', this.navigation.current.title)
+            this.game.achievements.setProgress('projects', this.navigation.current.achievementKey ?? this.navigation.current.title)
     }
 
     close()
@@ -1586,7 +1591,7 @@ export class ProjectsArea extends Area
 
         // Achievements
         if(this.state === ProjectsArea.STATE_OPEN && this.navigation.current.url)
-            this.game.achievements.setProgress('projects', this.navigation.current.title)
+            this.game.achievements.setProgress('projects', this.navigation.current.achievementKey ?? this.navigation.current.title)
     }
 
     changeImage(imageIndex = 0, direction = null, silent = false)
