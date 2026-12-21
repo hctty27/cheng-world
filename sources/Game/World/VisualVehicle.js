@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { bindVehicleBrakeLamps } from '../Vehicles/BrakeLamps.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
@@ -37,6 +38,7 @@ export class VisualVehicle
     replace(model, vehicle)
     {
         const previous = this.parts
+        const previousBrakeLamps = this.brakeLamps
         this.model = model
         this.vehicle = vehicle
         this.setParts()
@@ -50,6 +52,7 @@ export class VisualVehicle
         this.parts.chassis.position.copy(previous.chassis.position)
         this.parts.chassis.quaternion.copy(previous.chassis.quaternion)
         previous.chassis.removeFromParent()
+        previousBrakeLamps?.dispose()
         previous.energy?.material.dispose()
     }
 
@@ -99,6 +102,8 @@ export class VisualVehicle
         // Chassis
         this.parts.chassis.rotation.reorder('YXZ')
         this.game.materials.updateVehicleObject(this.parts.chassis)
+        this.brakeLamps = bindVehicleBrakeLamps(this.parts.chassis, this.vehicle.id, options => new MeshDefaultMaterial(options))
+        this.brakeLamps?.update(this.game.player?.braking)
         this.game.scene.add(this.parts.chassis)
 
         // Blinker left
@@ -464,6 +469,7 @@ export class VisualVehicle
         }
 
         // Stop/back lights
+        this.brakeLamps?.update(this.game.player.braking)
         if(this.game.player.braking)
         {
             if(this.parts.stopLights)

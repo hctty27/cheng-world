@@ -122,6 +122,9 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
             if(parameters.unlitMix)
                 outputColor.assign(mix(outputColor, baseColor, float(parameters.unlitMix)))
 
+            if(parameters.emissionNode)
+                outputColor.addAssign(parameters.emissionNode)
+
             // Fog
             if(this.hasFog)
                 outputColor.assign(this.game.fog.strength.mix(outputColor, this.game.fog.color))
