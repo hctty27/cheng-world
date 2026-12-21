@@ -177,12 +177,12 @@ test('SU7 Pro switches without changing the default and retains the donor rear w
     for(const [index, suffix] of ['FrontL', 'FrontR', 'RearL', 'RearR'].entries())
     {
         const wheel = new Mesh(new BoxGeometry(.003, .007, .007))
-        wheel.name = `3DWheel${suffix}`
+        wheel.name = `3DWheel_${suffix.slice(0, -1)}_${suffix.at(-1)}`
         wheel.position.set(index % 2 ? -.0085 : .0085, .0034, index < 2 ? .015 : -.015)
         raw.add(wheel)
     }
     const wing = new Mesh(new BoxGeometry(.013, .001, .003))
-    wing.name = 'SU7ProRearWing'
+    wing.name = 'SU7_Pro_Rear_Wing'
     wing.position.set(0, .011, -.023)
     raw.add(wing)
     game.resourcesLoader.load = async ([[, path]]) => ({ vehicle: { scene: path === ultraPath ? scene : raw } })
@@ -195,7 +195,7 @@ test('SU7 Pro switches without changing the default and retains the donor rear w
     assert.equal(current.vehicle, su7Pro)
     assert.equal(preferences.get(storageKey), su7Pro.id)
     assert.equal(new VehicleManager(game).current, su7Pro)
-    assert.ok(current.model.getObjectByName('chassis').getObjectByName('SU7ProRearWing'))
+    assert.ok(current.model.getObjectByName('chassis').getObjectByName('SU7_Pro_Rear_Wing'))
     assert.equal(current.model.getObjectByName('wheelCylinder').children.length, 1)
     assert.equal(raw.children.length, 5)
     await manager.select(su7Ultra)
