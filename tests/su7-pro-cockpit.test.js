@@ -5,6 +5,8 @@ import { DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vect
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigSu7Pro } from '../sources/Game/Vehicles/rigSu7Pro.js'
 import { Su7ProCockpit } from '../sources/Game/Vehicles/Su7ProCockpit.js'
+import { proBadgeMaterialName, su7ProBadgeAt } from '../sources/Game/Vehicles/su7ProBadges.js'
+import { Matrix4 } from 'three'
 import { su7ProCabinParts } from '../sources/Game/Vehicles/su7ProCabinParts.js'
 import { su7Pro } from '../sources/data/vehicles.js'
 
@@ -24,6 +26,33 @@ test('The shipped Pro asset has a clear driver seat, independent steering and na
     assert.equal(wheel.children.length, 2)
     assert.ok(glass)
     assert.ok(chassis.getObjectByName('SU7_Pro_Rear_Wing'))
+    const countBadgeTriangles = (mesh, root) =>
+    {
+        mesh.updateWorldMatrix(true, false)
+        const transform = new Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld)
+        const { geometry } = mesh, index = geometry.index, position = geometry.attributes.position
+        const counts = { beijing: 0, su7: 0, max: 0, other: 0 }
+        for(let i = 0; i < index.count; i += 3)
+        {
+            const tags = [i,i+1,i+2].map(j =>
+                su7ProBadgeAt(new Vector3().fromBufferAttribute(position,index.getX(j)).applyMatrix4(transform)))
+            counts[tags[0] && tags.every(tag => tag === tags[0]) ? tags[0] : 'other']++
+        }
+        return counts
+    }
+    const oldDetails = scene.getObjectsByProperty('isMesh',true).find(mesh => /SM_RearKit.*_Base_062_.*Details_MAT/i.test(mesh.name))
+    const retainedDetails = chassis.getObjectByName(oldDetails.name)
+    const beijing = chassis.getObjectByName('su7ProBeijingRearBadge')
+    const su7 = chassis.getObjectByName('su7ProSU7RearBadge')
+    assert.equal(beijing.material.name,proBadgeMaterialName)
+    assert.equal(su7.material,beijing.material)
+    assert.equal(beijing.material.color.getHexString(),'161616')
+    assert.equal(retainedDetails.material,oldDetails.material)
+    assert.deepEqual(countBadgeTriangles(retainedDetails,chassis), { beijing:0,su7:0,max:0,other:retainedDetails.geometry.index.count/3 })
+    assert.ok(countBadgeTriangles(beijing,chassis).beijing > 100)
+    assert.ok(countBadgeTriangles(su7,chassis).su7 > 50)
+    assert.ok(oldDetails.geometry.index.count - beijing.geometry.index.count - su7.geometry.index.count - retainedDetails.geometry.index.count > 100)
+
 
     const [z,y,x] = su7Pro.inlineCabin.eye
     const head = new Vector3(-x,y,z)
