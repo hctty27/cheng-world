@@ -261,7 +261,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                 <Button :aria-current="panel === 'visits' ? 'page' : undefined" :disabled="busy" @click="showVisits"><svg class="icon" aria-hidden="true"><use href="#cw-visits"/></svg>访客日志</Button>
             </nav>
             <div class="rail-foot">
-                <a href="https://hcsi.cc/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use :href="'#cw-out'"/></svg><span>打开游戏</span></a>
+                <a href="https://cw.hcsi.cc/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use :href="'#cw-out'"/></svg><span>打开游戏</span></a>
                 <Button v-if="ready" :disabled="busy" @click="logout" aria-label="退出登录"><svg class="icon" aria-hidden="true"><use :href="'#cw-logout'"/></svg><span>退出登录</span></Button>
             </div>
         </aside>

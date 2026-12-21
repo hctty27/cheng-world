@@ -1,7 +1,7 @@
 // Only public information belongs here. Website metadata is rendered at build time.
 const github = 'https://github.com/hctty27'
 export const profile = {
-    site: 'https://hcsi.cc/',
+    site: 'https://cw.hcsi.cc/',
     github,
     repository: github + '/cheng-world',
     name: 'Cheng',
