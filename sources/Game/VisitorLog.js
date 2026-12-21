@@ -12,7 +12,7 @@ export function visitorTrackingAllowed(navigator)
 
 export class VisitorLog
 {
-    constructor(game, endpoint, { doc = document, storage, fetcher = globalThis.fetch, clock = Date.now } = {})
+    constructor(game, endpoint, { doc = document, storage, fetcher = (...args) => globalThis.fetch(...args), clock = Date.now } = {})
     {
         this.game = game
         this.endpoint = endpoint
