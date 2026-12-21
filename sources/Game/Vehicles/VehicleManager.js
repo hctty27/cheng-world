@@ -1,10 +1,12 @@
-import { su7Ultra, yu7, vehicles } from '../../data/vehicles.js'
+import { su7Ultra, yu7, su7Pro, defaultVehicle, vehicles } from '../../data/vehicles.js'
 import { rigSu7Ultra } from './rigSu7Ultra.js'
 import { rigYu7 } from './rigYu7.js'
+import { rigSu7Pro } from './rigSu7Pro.js'
 
 const blueprints = new Map([
     [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
-    [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }]
+    [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }],
+    [su7Pro, { path: 'vehicle/xiaomi-su7-pro-wing.glb?cb=2', rig: rigSu7Pro }]
 ])
 
 const storageKey = 'cheng-world.vehicle'
@@ -18,11 +20,12 @@ export class VehicleManager
         this.templates = new Map()
         this.catalog = catalog
         this.request = 0
-        this.current = su7Ultra
+        this.defaultVehicle = catalog.includes(defaultVehicle) ? defaultVehicle : catalog[0]
+        this.current = this.defaultVehicle
         try
         {
             const saved = localStorage.getItem(storageKey)
-            this.current = catalog.find(vehicle => vehicle.id === saved) ?? su7Ultra
+            this.current = catalog.find(vehicle => vehicle.id === saved) ?? this.defaultVehicle
         }
         catch { /* Ignore disabled or legacy storage. */ }
     }
@@ -64,17 +67,25 @@ export class VehicleManager
 
     async initial()
     {
-        let model
-        try { model = await this.load(this.current) }
-        catch(error)
+        const candidates = [...new Set([this.current, this.defaultVehicle, su7Ultra])]
+            .filter(vehicle => this.catalog.includes(vehicle))
+        let failure
+        for(const vehicle of candidates)
         {
-            if(this.current === su7Ultra) throw error
-            console.warn('Saved vehicle unavailable; using SU7 Ultra', error)
-            this.current = su7Ultra
-            model = await this.load(this.current)
+            try
+            {
+                const model = await this.load(vehicle)
+                this.current = vehicle
+                // A default or temporary fallback is not a player choice.
+                return model
+            }
+            catch(error)
+            {
+                failure ??= error
+                console.warn(`Could not load ${vehicle.id}`, error)
+            }
         }
-        this.saveSelection()
-        return model
+        throw failure ?? new Error('No vehicle available')
     }
 
     saveSelection()

@@ -18,22 +18,24 @@ function feed(kind, glass)
 
 export function splitUltraCabinMirrorGlass(chassis)
 {
+    return splitCabinMirrorGlass(chassis, /carInternal_Frame.*phong21/i, p =>
+        p.x >= .1929 && p.x <= .1936 && p.y >= -.1564 && p.y <= -.1203 && Math.abs(p.z) < .0760)
+}
+
+export function splitCabinMirrorGlass(chassis, pattern, inside, facing = normal => normal.x < -.35)
+{
     const frame = chassis.getObjectsByProperty('isMesh', true)
-        .find(mesh => /carInternal_Frame.*phong21/i.test(mesh.name))
+        .find(mesh => pattern.test(mesh.name))
     const bakedGeometry = frame?.geometry
     const position = bakedGeometry?.getAttribute('position')
     if(!position) return undefined
 
-    // The glass is part of the asset's interior-frame primitive. Keep its
-    // planar face and the shallow inner bevel. Its outer edge is at x=.19333;
-    // the darker outer bevel, shell and stalk stay factory-finished.
+    // Extract only native mirror polygons; retain the factory shell and bezel.
     // Work in the mounted car's (+X-forward) axes.
     chassis.updateWorldMatrix(true, true)
     const toChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert().multiply(frame.matrixWorld)
     const local = Array.from({ length: position.count }, (_, i) =>
         new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(toChassis))
-    const inside = p => p.x >= .1929 && p.x <= .1936 &&
-        p.y >= -.1564 && p.y <= -.1203 && Math.abs(p.z) < .0760
     const retained = [], lens = []
     const edge = new THREE.Vector3(), normal = new THREE.Vector3()
     const { index } = bakedGeometry
@@ -43,7 +45,7 @@ export function splitUltraCabinMirrorGlass(chassis)
     {
         const a = getIndex(i), b = getIndex(i + 1), c = getIndex(i + 2)
         if(inside(local[a]) && inside(local[b]) && inside(local[c]) &&
-            normal.subVectors(local[b], local[a]).cross(edge.subVectors(local[c], local[a])).normalize().x < -.35)
+            facing(normal.subVectors(local[b], local[a]).cross(edge.subVectors(local[c], local[a])).normalize()))
             lens.push(a, b, c)
         else retained.push(a, b, c)
     }
@@ -69,16 +71,17 @@ export function splitUltraCabinMirrorGlass(chassis)
     return { frame, bakedGeometry, housing, geometry }
 }
 
-function cabinMirror(chassis)
+function embeddedMirror(chassis, split, name, kind, offset)
 {
-    const surface = splitUltraCabinMirrorGlass(chassis)
+    const surface = split(chassis)
     if(!surface) return undefined
     const mount = new THREE.Group()
-    mount.name = 'ultraInteriorMirror'
+    mount.name = name
     mount.visible = false
     chassis.add(mount)
     const glass = new THREE.Mesh(surface.geometry)
-    const display = feed('cabin', glass)
+    const display = feed(kind, glass)
+    if(offset) display.offset.set(...offset)
     glass.material.dispose()
     glass.material = display.material
     mount.add(glass)
@@ -128,10 +131,12 @@ function leftMirror(chassis)
 
 export class UltraMirrors
 {
-    constructor(chassis)
+    constructor(chassis, { splitCabin = splitUltraCabinMirrorGlass, mirrorName = 'ultraInteriorMirror', includeLeft = true, leftSurface } = {})
     {
         this.chassis = chassis
-        this.feeds = [ cabinMirror(chassis), leftMirror(chassis) ].filter(Boolean)
+        const left = leftSurface ? embeddedMirror(chassis, leftSurface.split, leftSurface.name, 'left', leftSurface.offset)
+            : includeLeft ? leftMirror(chassis) : undefined
+        this.feeds = [ embeddedMirror(chassis, splitCabin, mirrorName, 'cabin'), left ].filter(Boolean)
         this.visible = false
         this.position = new THREE.Vector3()
         this.direction = new THREE.Vector3()

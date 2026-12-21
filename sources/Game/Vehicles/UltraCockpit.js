@@ -27,18 +27,19 @@ export function ultraSpeedKmh(speed)
 
 export class UltraCockpit
 {
-    constructor(chassis, steeringWheel)
+    constructor(chassis, steeringWheel, options = {})
     {
         this.chassis = chassis
         this.wheel = steeringWheel
         this.wheelParent = steeringWheel?.parent
         this.pivot = new THREE.Group()
         this.pivot.name = 'ultraSteeringPivot'
-        this.pivot.position.set(...ultraSteeringCenter)
+        this.pivot.position.set(...(options.steeringCenter ?? ultraSteeringCenter))
+        this.steeringAxis = options.steeringAxis ?? ultraSteeringAxis
         chassis.add(this.pivot)
         if(steeringWheel)
         {
-            const split = splitUltraSteeringGeometry(chassis, steeringWheel)
+            const split = options.steeringPreSplit ? null : splitUltraSteeringGeometry(chassis, steeringWheel)
             if(split)
             {
                 this.originalWheel = steeringWheel.geometry
@@ -52,11 +53,13 @@ export class UltraCockpit
         }
 
         this.wheelAngle = 0
-        this.mapScreen = this.screen(640, 384, ultraScreens.map, 'ultraCenterMap')
-        this.cluster = this.screen(480, 144, ultraScreens.speed, 'ultraSpeedometer')
+        const screens = options.screens ?? ultraScreens
+        const name = options.name ?? 'ultra'
+        this.mapScreen = this.screen(640, 384, screens.map, name + 'CenterMap')
+        this.cluster = this.screen(480, 144, screens.speed, name + 'Speedometer')
         this.map = new CockpitMap(this.mapScreen)
-        this.mirrors = new UltraMirrors(chassis)
-        this.ambientTrim = createUltraAmbientTrim(chassis)
+        this.mirrors = new UltraMirrors(chassis, options.mirrors)
+        this.ambientTrim = options.ambient === false ? null : createUltraAmbientTrim(chassis)
     }
 
     screen(width, height, spec, name)
@@ -95,7 +98,7 @@ export class UltraCockpit
     {
         this.active = true
         this.wheelAngle = ultraWheelAngle(this.wheelAngle, steering, game.ticker.deltaScaled ?? game.ticker.delta ?? 0)
-        this.pivot.quaternion.setFromAxisAngle(ultraSteeringAxis, this.wheelAngle)
+        this.pivot.quaternion.setFromAxisAngle(this.steeringAxis, this.wheelAngle)
         this.updateSpeed(speed)
         if(this.ambientTrim)
         {

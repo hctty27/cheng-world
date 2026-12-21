@@ -42,7 +42,20 @@ const yu7Assets = [
         contentType: 'image/svg+xml'
     }
 ]
-const releaseAssets = [ ...ultraAssets, ...yu7Assets ]
+const proAssets = [
+    {
+        fileName: 'vehicle/xiaomi-su7-pro-wing.glb',
+        parts: Array.from({ length: 12 }, (_, i) =>
+            new URL(`./local-assets/su7-pro/xiaomi-su7-pro-wing.glb.${String(i).padStart(2, '0')}`, import.meta.url)),
+        contentType: 'model/gltf-binary'
+    },
+    {
+        fileName: 'vehicle/SU7-PRO-CREDITS.md',
+        source: new URL('./local-assets/SU7-PRO-CREDITS.md', import.meta.url),
+        contentType: 'text/plain; charset=utf-8'
+    }
+]
+const releaseAssets = [ ...ultraAssets, ...yu7Assets, ...proAssets ]
 const vehicleAssets = {
     name: 'vehicle-assets',
     generateBundle()

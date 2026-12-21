@@ -3,9 +3,10 @@ import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { BoxGeometry, Group, Mesh } from 'three'
 import { VehicleManager } from '../sources/Game/Vehicles/VehicleManager.js'
-import { su7Ultra, yu7, vehicles } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7, su7Pro, defaultVehicle, vehicles } from '../sources/data/vehicles.js'
 
 const storageKey = 'cheng-world.vehicle'
+const proPath = 'vehicle/xiaomi-su7-pro-wing.glb?cb=2'
 const ultraPath = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
 
 function fixture(t, saved, catalog)
@@ -36,9 +37,27 @@ function fixture(t, saved, catalog)
     return { manager: new VehicleManager(game, catalog), game, scene, paths, preferences }
 }
 
-test('Production garage has only Ultra and YU7, with Ultra first', () =>
+function proFixture()
 {
-    assert.deepEqual(vehicles, [ su7Ultra, yu7 ])
+    const raw = new Group()
+    for(const [index, suffix] of ['FrontL', 'FrontR', 'RearL', 'RearR'].entries())
+    {
+        const wheel = new Mesh(new BoxGeometry(.003, .007, .007))
+        wheel.name = `3DWheel_${suffix.slice(0, -1)}_${suffix.at(-1)}`
+        wheel.position.set(index % 2 ? -.0085 : .0085, .0034, index < 2 ? .015 : -.015)
+        raw.add(wheel)
+    }
+    const wing = new Mesh(new BoxGeometry(.013, .001, .003))
+    wing.name = 'SU7_Pro_Rear_Wing'
+    wing.position.set(0, .011, -.023)
+    raw.add(wing)
+    return raw
+}
+
+test('Garage lists the default winged SU7 Pro first', () =>
+{
+    assert.equal(defaultVehicle, su7Pro)
+    assert.deepEqual(vehicles, [ su7Pro, su7Ultra, yu7 ])
     assert.equal(yu7.mapIcon, 'ui/map/player-yu7.svg')
     assert.equal(su7Ultra.mapIcon, 'ui/map/player-su7-ultra.svg')
     assert.ok(existsSync(new URL('../local-assets/xiaomi-su7-ultra.glb', import.meta.url)))
@@ -46,38 +65,40 @@ test('Production garage has only Ultra and YU7, with Ultra first', () =>
         assert.ok(!existsSync(new URL(`../static/${path}`, import.meta.url)), path)
 })
 
-for(const saved of [ undefined, 'xiaomi-su7-pro-2024', 'default', 'oldSchool', 'bugatti-tourbillon', 'xiaomi-su7-ultra' ])
-test(`An empty or saved ${saved} profile loads and records Ultra only`, async t =>
+for(const saved of [undefined, 'xiaomi-su7-pro-2024', 'default', 'oldSchool', 'bugatti-tourbillon'])
+test(`An empty or obsolete ${saved} choice loads SU7 Pro without persisting a default`, async t =>
 {
-    const { manager, scene, paths, preferences } = fixture(t, saved)
-    assert.equal(manager.current, su7Ultra)
+    const { manager, game, paths, preferences } = fixture(t, saved)
+    const raw = proFixture()
+    game.resourcesLoader.load = async ([[, path]]) => {
+        paths.push(path)
+        return { vehicle: { scene: raw } }
+    }
+    assert.equal(manager.current, su7Pro)
     const model = await manager.initial()
-    assert.equal(preferences.get(storageKey), su7Ultra.id)
-    assert.deepEqual(paths, [ultraPath])
-    assert.equal(scene.children.length, 4)
-    assert.equal(model.getObjectByName('wheelCylinder').children.length, 1)
-    assert.ok(model.getObjectByName('chassis'))
-    assert.equal(await manager.select(su7Ultra), true)
+    assert.equal(preferences.get(storageKey), saved)
+    assert.deepEqual(paths, [proPath])
+    assert.equal(raw.children.length, 5)
+    assert.ok(model.getObjectByName('SU7_Pro_Rear_Wing'))
+    assert.equal(await manager.select(su7Pro), true)
+    assert.equal(preferences.get(storageKey), su7Pro.id)
 })
 
-test('A missing or malformed Ultra fails rather than loading a substitute and can be retried', async t =>
+test('When the new default is unavailable, retry it on the next visit and use Ultra for this visit', async t =>
 {
-    const { manager, game, scene, preferences } = fixture(t, 'default')
-    const paths = []
+    const { manager, game, scene, preferences, paths } = fixture(t)
+    t.mock.method(console, 'warn', () => {})
     game.resourcesLoader.load = async ([[, path]]) =>
     {
         paths.push(path)
-        if(paths.length === 1) throw new Error('missing')
-        return { vehicle: { scene: paths.length === 2 ? new Group() : scene } }
+        if(path === proPath) throw new Error('missing')
+        return { vehicle: { scene } }
     }
-    await assert.rejects(manager.initial(), /missing/)
-    await assert.rejects(manager.initial(), /Incomplete SU7 Ultra/)
-    assert.equal(preferences.get(storageKey), 'default')
     await manager.initial()
-    assert.deepEqual(paths, [ultraPath, ultraPath, ultraPath])
-    assert.equal(preferences.get(storageKey), su7Ultra.id)
-    await assert.rejects(manager.select({ id: 'default' }), /Vehicle not available/)
-    assert.deepEqual(paths, [ultraPath, ultraPath, ultraPath])
+    assert.deepEqual(paths, [proPath, ultraPath])
+    assert.equal(manager.current, su7Ultra)
+    assert.equal(preferences.get(storageKey), undefined)
+    assert.equal(new VehicleManager(game).current, su7Pro)
 })
 
 function yu7Fixture()
@@ -98,9 +119,9 @@ function yu7Fixture()
     return raw
 }
 
-test('Production defaults to Ultra, switches YU7 in both directions and restores the last choice', async t =>
+test('Existing Ultra choice is retained, and YU7 can still be selected across visits', async t =>
 {
-    const { manager, game, scene, preferences } = fixture(t)
+    const { manager, game, scene, preferences } = fixture(t, su7Ultra.id)
     const changes = []
     const yu7Source = yu7Fixture()
     game.visualVehicle = { replace: (model, next) => changes.push([model, next]) }
@@ -120,29 +141,29 @@ test('Production defaults to Ultra, switches YU7 in both directions and restores
     assert.equal(changes[3], su7Ultra.fit)
 })
 
-test('If the saved YU7 model is absent, the game returns to Ultra without deleting either choice', async t =>
+test('Missing saved YU7 falls back to the default Pro without changing the saved choice', async t =>
 {
-    const { manager, game, scene, preferences } = fixture(t, yu7.id)
+    const { manager, game, preferences } = fixture(t, yu7.id)
     t.mock.method(console, 'warn', () => {})
     const paths = []
     game.resourcesLoader.load = async ([[, path]]) =>
     {
         paths.push(path)
-        if(path !== ultraPath) throw new Error('missing YU7')
-        return {vehicle: {scene}}
+        if(path !== proPath) throw new Error('missing YU7')
+        return {vehicle: {scene: proFixture()}}
     }
     assert.equal(manager.current, yu7)
     await manager.initial()
-    assert.equal(manager.current, su7Ultra)
-    assert.equal(preferences.get(storageKey), su7Ultra.id)
-    assert.deepEqual(paths, [ 'vehicle/xiaomi-yu7-2025.glb?cb=2', ultraPath ])
+    assert.equal(manager.current, su7Pro)
+    assert.equal(preferences.get(storageKey), yu7.id)
+    assert.deepEqual(paths, [ 'vehicle/xiaomi-yu7-2025.glb?cb=2', proPath ])
     await assert.rejects(manager.select(yu7), /missing YU7/)
-    assert.equal(manager.current, su7Ultra)
+    assert.equal(manager.current, su7Pro)
 })
 
 test('browse and driving share the validated YU7 rig; the hot switch commits before an async turn', async t =>
 {
-    const { manager, game, scene, paths } = fixture(t)
+    const { manager, game, scene, paths } = fixture(t, su7Ultra.id)
     const download = Promise.withResolvers()
     const notifications = []
     game.resourcesLoader.load = async ([[, path]]) =>
@@ -168,4 +189,25 @@ test('browse and driving share the validated YU7 rig; the hot switch commits bef
     assert.equal(await manager.select(su7Ultra), true)
     assert.equal(await manager.select(yu7), true)
     assert.equal(paths.length, 2)
+})
+
+test('Choosing SU7 Pro from another car retains its donor rear wing', async t =>
+{
+    const { manager, game, scene, preferences } = fixture(t, su7Ultra.id)
+    const raw = proFixture()
+    game.resourcesLoader.load = async ([[, path]]) => ({ vehicle: { scene: path === ultraPath ? scene : raw } })
+    let current
+    game.visualVehicle = { replace: (model, vehicle) => { current = { model, vehicle } } }
+    game.physicalVehicle = { fitVehicle: () => {} }
+    await manager.initial()
+    assert.equal(manager.current, su7Ultra)
+    await manager.select(su7Pro)
+    assert.equal(current.vehicle, su7Pro)
+    assert.equal(preferences.get(storageKey), su7Pro.id)
+    assert.equal(new VehicleManager(game).current, su7Pro)
+    assert.ok(current.model.getObjectByName('chassis').getObjectByName('SU7_Pro_Rear_Wing'))
+    assert.equal(current.model.getObjectByName('wheelCylinder').children.length, 1)
+    assert.equal(raw.children.length, 5)
+    await manager.select(su7Ultra)
+    assert.equal(manager.current, su7Ultra)
 })

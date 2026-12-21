@@ -22,3 +22,8 @@ dist
 !/local-assets/yu7/xiaomi-yu7-2025.glb.03
 
 /dist-admin/
+
+!/local-assets/SU7-PRO-CREDITS.md
+!/local-assets/su7-pro/
+/local-assets/su7-pro/*
+!/local-assets/su7-pro/xiaomi-su7-pro-wing.glb.[01][0-9]

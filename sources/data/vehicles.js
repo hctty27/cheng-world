@@ -44,4 +44,24 @@ export const yu7 = {
     }
 }
 
-export const vehicles = [su7Ultra, yu7]
+export const su7Pro = {
+    id: 'xiaomi-su7-pro-wing', name: 'garage.su7Pro', detail: 'garage.su7ProDetail',
+    electric: true, fixedPaint: true,
+    inlineCabin: { profile: 'su7-pro', eye: [ -.264, -.151, .082 ], pitch: -.12, fov: 72 },
+    mapIcon: 'ui/map/player-su7-pro.svg',
+    garagePoster: 'vehicle/posters/su7-pro.webp',
+    credit: modelCredit('2024 Xiaomi SU7 Max (base model)', '2024-xiaomi-su7-max-db30dd1e254243b4ba002c6ce65df052', 'SU7-PRO-CREDITS.md'),
+    fit: {
+        x: 1, z: 0.568, radius: 0.253, wheelY: -0.74, restLength: 1.07,
+        closeFenders: true,
+        trail: [ -1.62, -0.5, 0.47 ],
+        colliders: [
+            [ 1.46, 0.24, 0.64, 0, -0.55 ],
+            [ 0.68, 0.16, 0.52, -0.12, -0.17 ],
+            [ 1.65, 0.2, 0.64, 0, -0.6 ]
+        ]
+    }
+}
+
+export const defaultVehicle = su7Pro
+export const vehicles = [defaultVehicle, su7Ultra, yu7]
