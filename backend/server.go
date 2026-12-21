@@ -414,14 +414,16 @@ func (s *raceServer) rollover(ctx context.Context) {
 
 func (s *raceServer) handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /race", s.race)
-	if s.whispers != nil {
-		mux.HandleFunc("GET /whispers", s.whispers.handle)
+	for _, prefix := range []string{"", "/api"} {
+		mux.HandleFunc("GET "+prefix+"/race", s.race)
+		if s.whispers != nil {
+			mux.HandleFunc("GET "+prefix+"/whispers", s.whispers.handle)
+		}
+		mux.HandleFunc("GET "+prefix+"/healthz", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write([]byte("ok\n"))
+		})
 	}
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write([]byte("ok\n"))
-	})
 	return mux
 }
 
