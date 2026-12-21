@@ -1,10 +1,12 @@
-import { su7Ultra, yu7, vehicles } from '../../data/vehicles.js'
+import { su7Ultra, yu7, teslaRoadster, vehicles } from '../../data/vehicles.js'
 import { rigSu7Ultra } from './rigSu7Ultra.js'
 import { rigYu7 } from './rigYu7.js'
+import { rigRoadster } from './rigRoadster.js'
 
 const blueprints = new Map([
     [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
-    [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }]
+    [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }],
+    [teslaRoadster, { path: 'vehicle/tesla-roadster-2020.glb?cb=1', rig: rigRoadster }]
 ])
 
 const storageKey = 'cheng-world.vehicle'

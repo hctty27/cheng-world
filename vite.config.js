@@ -42,7 +42,19 @@ const yu7Assets = [
         contentType: 'image/svg+xml'
     }
 ]
-const releaseAssets = [ ...ultraAssets, ...yu7Assets ]
+const roadsterAssets = [
+    {
+        fileName: 'vehicle/tesla-roadster-2020.glb',
+        source: new URL('./local-assets/tesla-roadster-2020.glb', import.meta.url),
+        contentType: 'model/gltf-binary'
+    },
+    {
+        fileName: 'vehicle/ROADSTER-CREDITS.md',
+        source: new URL('./local-assets/ROADSTER-CREDITS.md', import.meta.url),
+        contentType: 'text/plain; charset=utf-8'
+    }
+]
+const releaseAssets = [ ...ultraAssets, ...yu7Assets, ...roadsterAssets ]
 const vehicleAssets = {
     name: 'vehicle-assets',
     generateBundle()

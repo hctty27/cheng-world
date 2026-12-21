@@ -44,4 +44,29 @@ export const yu7 = {
     }
 }
 
-export const vehicles = [su7Ultra, yu7]
+export const teslaRoadster = {
+    id: 'tesla-roadster-2020', name: 'garage.roadster', detail: 'garage.roadsterDetail',
+    inlineCabin: null,
+    electric: true, fixedPaint: true,
+    mapIcon: 'ui/map/player-roadster.svg',
+    garagePoster: 'vehicle/posters/roadster.webp',
+    credit: {
+        title: 'Tesla Roadster 2020',
+        author: 'metarex.4d',
+        source: 'https://sketchfab.com/3d-models/tesla-roadster-2020-1fbf29e297bd4a17ac39a00a378441d8',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        notes: 'ROADSTER-CREDITS.md'
+    },
+    fit: {
+        ...su7Ultra.fit, z: .538, radius: .2225,
+        trail: [ -1.52, -.57, .42 ],
+        colliders: [
+            [ 1.48, .18, .64, 0, -.56 ],
+            [ .64, .105, .50, -.15, -.265 ],
+            [ 1.58, .16, .60, 0, -.61 ]
+        ]
+    }
+}
+
+export const vehicles = [su7Ultra, yu7, teslaRoadster]

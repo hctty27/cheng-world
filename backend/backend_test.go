@@ -320,3 +320,15 @@ func TestRaceWebSocket(t *testing.T) {
 		t.Fatalf("invalid, duplicate or unnormalized save: %v", db.results)
 	}
 }
+
+func TestRoadsterUsesSharedTrack(t *testing.T) {
+	for _, item := range []scope{
+		{trackID, "xiaomi-su7-ultra"},
+		{trackID, "xiaomi-yu7-2025"},
+		{trackID, "tesla-roadster-2020"},
+	} {
+		if !item.valid() {
+			t.Fatalf("vehicle must be accepted on the existing track: %v", item)
+		}
+	}
+}

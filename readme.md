@@ -156,8 +156,8 @@ Will do the following
 
 ## 车库
 
-本站默认驾驶小米 SU7 Ultra，也可在「设置 → 车库」切换到小米 YU7。之前保存的旧车型会回到 Ultra；若默认车型无法载入，页面提供重试入口。按 C 切换驾驶视角。
+本站默认驾驶小米 SU7 Ultra，也可在「设置 → 车库」切换到小米 YU7 或 Tesla Roadster。之前保存的旧车型会回到 Ultra；若默认车型无法载入，页面提供重试入口。按 C 切换驾驶视角。
 
-YU7 使用自己的原车座舱，支持第一人称、方向盘联动、中控实时地图和实时后视镜，不复用 Ultra 座舱。普通 `npm run dev` 和 `npm run build` 均包含两台车，不需要预览环境变量。构建会按编号拼接 YU7 的四个模型分片，不重新压缩或替换模型。
+YU7 使用自己的原车座舱，支持第一人称、方向盘联动、中控实时地图和实时后视镜，不复用 Ultra 座舱。普通 `npm run dev` 和 `npm run build` 均包含三台车，不需要预览环境变量。构建会按编号拼接 YU7 的四个模型分片，不重新压缩或替换模型。
 
-本个人站点以非商业用途展示这两款模型。作者、改动及 CC BY-NC-SA 4.0 许可见 [SU7 Ultra 模型署名](local-assets/SU7-ULTRA-CREDITS.md) 和 [YU7 模型署名](local-assets/YU7-CREDITS.md)；模型及贴图不适用仓库代码许可证。
+本个人站点以非商业用途展示这两款模型。作者、改动及 CC BY-NC-SA 4.0 许可见 [SU7 Ultra 模型署名](local-assets/SU7-ULTRA-CREDITS.md) 和 [YU7 模型署名](local-assets/YU7-CREDITS.md)；Tesla Roadster 采用 CC BY 4.0，详见 [Roadster 模型署名](local-assets/ROADSTER-CREDITS.md)。模型及贴图不适用仓库代码许可证。

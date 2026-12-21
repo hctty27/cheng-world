@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { instantiateVehicleWheel } from './vehicleWheel.js'
 
 export class VehiclePreview
 {
@@ -67,15 +68,11 @@ export class VehiclePreview
             if(/^(blinker|stopLights|backLights)/.test(node.name))
                 node.visible = false
         })
-        for(const x of [ fit.x, -fit.x ])
+        for(let index = 0; index < 4; index++)
         {
-            for(const z of [ fit.z, -fit.z ])
-            {
-                const copy = wheel.clone()
-                copy.position.set(x, fit.wheelY, z)
-                copy.rotation.y = z > 0 ? Math.PI : 0
-                chassis.add(copy)
-            }
+            const { container } = instantiateVehicleWheel(wheel, index)
+            container.position.set(index < 2 ? fit.x : -fit.x, fit.wheelY, index % 2 ? -fit.z : fit.z)
+            chassis.add(container)
         }
 
         const bounds = new THREE.Box3().setFromObject(chassis)

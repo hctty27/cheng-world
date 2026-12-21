@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { instantiateVehicleWheel } from '../Vehicles/vehicleWheel.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
@@ -257,10 +258,7 @@ export class VisualVehicle
         // Create wheels
         for(let i = 0; i < 4; i++)
         {
-            const wheel = {}
-
-            // Clone group
-            wheel.container = this.parts.wheelContainer.clone(true)
+            const wheel = instantiateVehicleWheel(this.parts.wheelContainer, i)
             this.parts.chassis.add(wheel.container)
 
             wheel.container.traverse((child) =>
@@ -276,9 +274,6 @@ export class VisualVehicle
             // Cylinder (actual wheel)
             wheel.cylinder.position.set(0, 0, 0)
             
-            if(i === 0 || i === 2)
-                wheel.container.rotation.y = Math.PI
-
             const { x, z, wheelY } = this.vehicle.fit
             wheel.container.position.set(i < 2 ? x : -x, wheelY, i % 2 ? -z : z)
             wheel.groundTrack = previous?.[i].groundTrack ?? this.game.tracks.add(new Track(0.5, 'r'))
@@ -401,7 +396,7 @@ export class VisualVehicle
 
             if(!this.game.inputs.actions.get('brake').active || this.game.inputs.actions.get('forward').active || this.game.inputs.actions.get('backward').active)
             {
-                if(i === 0 || i === 2)
+                if(visualWheel.mirrored)
                     visualWheel.cylinder.rotation.z += wheelsRotation
                 else
                     visualWheel.cylinder.rotation.z -= wheelsRotation

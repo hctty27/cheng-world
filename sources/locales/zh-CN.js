@@ -16,6 +16,8 @@ export default {
     "garage.prev": "上一辆",
     "garage.next": "下一辆",
     "garage.ultraStartFailed": "SU7 Ultra 启动失败。请重试。",
+    "garage.roadster": "特斯拉 Roadster",
+    "garage.roadsterDetail": "2020 概念版 · 纯电跑车",
     "garage.yu7": "小米 YU7",
     "garage.yu7Detail": "2025 款 · 纯电 SUV",
     "garage.su7Ultra": "小米 SU7 Ultra",
