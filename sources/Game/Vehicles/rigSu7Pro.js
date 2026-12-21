@@ -3,9 +3,9 @@ import { Box3, Group, Vector3 } from 'three'
 export function rigSu7Pro(source, fit)
 {
     const raw = source.clone(true)
-    const wheelNames = ['3DWheelFrontL', '3DWheelFrontR', '3DWheelRearL', '3DWheelRearR']
+    const wheelNames = ['3DWheel_Front_L', '3DWheel_Front_R', '3DWheel_Rear_L', '3DWheel_Rear_R']
     const wheels = wheelNames.map(name => raw.getObjectByName(name))
-    if(wheels.some(wheel => !wheel) || !raw.getObjectByName('SU7ProRearWing'))
+    if(wheels.some(wheel => !wheel) || !raw.getObjectByName('SU7_Pro_Rear_Wing'))
         throw new Error('Incomplete SU7 Pro wheel or rear wing geometry')
 
     const scene = new Group()
