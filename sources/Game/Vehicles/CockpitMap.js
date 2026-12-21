@@ -13,20 +13,17 @@ export class CockpitMap
         if(ticker.elapsed < this.nextDraw) return
         this.nextDraw = ticker.elapsed + 1 / 15
 
+        const position = physicalVehicle.position ?? physicalVehicle.renderPose?.position
+        if(!Number.isFinite(position?.x) || !Number.isFinite(position?.z)) return
         const image = map.artwork.get(map.textureUrl)
-        const { x, z } = physicalVehicle.position
+        const { x, z } = position
         if(this.image === image && this.language === game.i18n.language &&
             Math.hypot(x - this.x, z - this.z) < 0.07 && Math.abs(heading - this.heading) < 0.007)
             return
-        this.image = image
-        this.x = x
-        this.z = z
-        this.heading = heading
-        this.language = game.i18n.language
 
         const { ctx, texture } = this.screen
         const size = terrain.size * 10
-        const center = map.worldToMap(physicalVehicle.position)
+        const center = map.worldToMap(position)
         const {width,height} = ctx.canvas ?? {width:640,height:384}
         const cx = width / 2, cy = height * 222 / 384
         ctx.fillStyle = '#122233'
@@ -44,7 +41,9 @@ export class CockpitMap
         ctx.lineJoin = 'round'
         for(const item of game.respawns.items.values())
         {
-            const dx = (item.position.x - x) * 10, dz = (item.position.z - z) * 10
+            const point = item?.position
+            if(!Number.isFinite(point?.x) || !Number.isFinite(point?.z)) continue
+            const dx = (point.x - x) * 10, dz = (point.z - z) * 10
             const px = cx + dx * cos - dz * sin, py = cy + dx * sin + dz * cos
             if(px < 16 || px > width - 16 || py < 16 || py > height - 16) continue
             const label = game.i18n.t(`map.${item.name}`)
@@ -105,5 +104,10 @@ export class CockpitMap
         ctx.fill()
         ctx.restore()
         texture.needsUpdate = true
+        this.image = image
+        this.x = x
+        this.z = z
+        this.heading = heading
+        this.language = game.i18n.language
     }
 }
