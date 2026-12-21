@@ -218,12 +218,3 @@ h2 { font-size: 19px; line-height: 1.3; }
     .rail-nav button { font-size: 12px; }
     .rail-nav .icon { display: none; }
 }
-
-.visit-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
-.visit-summary p { margin: 0 0 0.35rem; }
-.visit-summary strong { font-size: 1.4rem; }
-.visit-list { min-width: 0; }
-.visit-note { font-size: 0.85rem; margin: 0; }
-.visit-table { overflow-x: auto; }
-.visit-table table { border-collapse: collapse; width: 100%; text-align: left; }
-.visit-table :is(th, td) { padding: 0.65rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); white-space: nowrap; }
