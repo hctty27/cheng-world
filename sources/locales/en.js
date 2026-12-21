@@ -19,7 +19,7 @@ export default {
     "garage.yu7": "Xiaomi YU7",
     "garage.yu7Detail": "2025 · Electric SUV",
     "garage.su7Pro": "Xiaomi SU7 Pro",
-    "garage.su7ProDetail": "2024 · Rear wing",
+    "garage.su7ProDetail": "2024 · Elegant Grey · Rear wing",
     "garage.su7Ultra": "Xiaomi SU7 Ultra",
     "garage.ultraDetail": "2025 · Electric",
     "garage.drag": "Drag to rotate",
