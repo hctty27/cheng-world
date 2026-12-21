@@ -62,3 +62,15 @@ Game reads `GET /api/world-showcase` at startup; before first publish the existi
 bundled content stays in use. Apply `005_world_showcase.sql` before rolling out the
 backend, and grant only `SELECT, UPDATE` on `cheng_world_showcase` to the runtime role.
 External lab covers must be HTTPS and allow browser CORS.
+
+### Visitor logs
+
+`POST /api/visits` accepts origin-checked visit and play signals from the game.
+`GET /api/admin/visits` requires the same Cloudflare Access authorization as the other admin APIs.
+Sessions are keyed by a signed anonymous browser ID, not IP. A 30-minute gap starts a new visit;
+active time is estimated from foreground heartbeats. Public IPs are read only from a verified
+trusted proxy or the underlying connection, never the event body. The full publicly routable
+address is visible only to the authenticated admin; do not export or log the response.
+Records expire after 30 days and hourly cleanup removes expired rows. Browser Do Not Track
+and Global Privacy Control prevent collection. On rollout, run the existing explicit migration
+command before deploying the backend. The frontend continues to work when telemetry is unavailable.

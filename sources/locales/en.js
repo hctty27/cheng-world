@@ -116,6 +116,8 @@ export default {
     "about.songs": "Kounine ({0}) composed the original music, released under {1}. Download it {2}.",
     "about.cc": "CC0 license",
     "about.here": "here",
+    "about.visitPrivacyTitle": "Visitor logs and privacy",
+    "about.visitPrivacy": "To understand how the game is used, we record a random browser ID, IP address, visit times, and active play time. Only administrators can see these logs, and we keep them for 30 days. We do not collect these logs when your browser sends a Do Not Track or Global Privacy Control signal.",
     "about.links": "Some more links",
     "about.physics": "Physics library ⇒ {0}",
     "about.audio": "Audio library ⇒ {0}",

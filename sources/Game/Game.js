@@ -1,3 +1,4 @@
+import { VisitorLog } from './VisitorLog.js'
 import { loadWorldShowcase } from '../data/managedShowcase.js'
 import { GameEngine } from '../engine/core/GameEngine.ts'
 import * as THREE from 'three/webgpu'
@@ -97,6 +98,11 @@ export class Game
         this.server = new Server()
         this.ticker = new Ticker()
         this.engine = new GameEngine(this.ticker)
+        this.visitorLog = this.engine.mount('visitor-log', ({ onDispose }) => {
+            const log = VisitorLog.mount(this, import.meta.env.VITE_PROJECTS_API_URL, import.meta.env.VITE_RACE_SERVER_URL)
+            if(log) onDispose(() => log.dispose())
+            return log
+        })
         this.time = new Time()
         this.dayCycles = new DayCycles()
         this.yearCycles = new YearCycles()

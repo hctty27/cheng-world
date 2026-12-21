@@ -6,6 +6,7 @@ import Input from './ui/input/Input.vue'
 import Switch from './ui/switch/Switch.vue'
 import Textarea from './ui/textarea/Textarea.vue'
 import ShowcaseEditor from './ShowcaseEditor.vue'
+import VisitorLogPanel, { type VisitPage } from './VisitorLogPanel.vue'
 import type { ShowcaseDraft } from './showcase'
 
 type Project = { title: string; description: string; url: string; cover: string; visible: boolean }
@@ -17,11 +18,12 @@ const statusLabels: Record<Status,string> = { pending: '待审核', approved: '�
 const tabs: Status[] = ['pending','approved','discarded']
 const ready = ref(false)
 const busy = ref(false)
-const panel = ref<'projects'|'whispers'|'seasons'|'showcase'>('projects')
+const panel = ref<'projects'|'whispers'|'seasons'|'showcase'|'visits'>('projects')
 const panelCopy = {
     projects: { crumb: '项目', title: '项目展区', intro: '编辑游戏里展示的作品。保存草稿不会改变玩家看到的内容。' },
     whispers: { crumb: '留言', title: '地图留言', intro: '审核玩家留在地图上的留言，只有通过的留言才会公开。' },
     showcase: { crumb: '地图展台', title: '个人资料与地图展台', intro: '编辑开场资料、社交链接和实验室作品，发布后玩家刷新即可看到。' },
+    visits: { crumb: '访客', title: '访客日志', intro: '区分到访和实际驾驶，查看最近的访问时间、游玩时长和 IP。' },
     seasons: { crumb: '节日活动', title: '节日活动', intro: '管理原地图里的节日布置。日期每年重复，按北京时间计算。' },
 }
 const season = ref<Season | null>(null)
@@ -86,6 +88,19 @@ async function action(fn: () => Promise<void>) {
     note.value = ''
     try { await fn() } catch (e) { error.value = e instanceof Error ? e.message : '操作失败' }
     finally { busy.value = false }
+}
+
+const visitReport = ref<VisitPage | null>(null)
+const visitPage = ref(0)
+function loadVisits(page = 0) {
+    return action(async () => {
+        visitReport.value = await api<VisitPage>(`visits?page=${page}`)
+        visitPage.value = page
+    })
+}
+function showVisits() {
+    panel.value = 'visits'
+    return loadVisits()
 }
 
 function apply(next: Draft) {
@@ -222,6 +237,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
 <template>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <symbol id="cw-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="cw-visits" viewBox="0 0 24 24"><path d="M4 19h16M8 16v-4m4 4V8m4 8V5"/></symbol>
         <symbol id="cw-chat" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-8 8 8 8 0 0 1-3.5-.8L4 20l.8-4.5A8 8 0 1 1 20 12Z"/><path d="M8.5 12h7"/></symbol>
         <symbol id="cw-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16m-12 4h3"/></symbol>
         <symbol id="cw-world" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Zm6-2v14m6-12v14"/></symbol>
@@ -242,6 +258,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                 <Button :aria-current="panel === 'whispers' ? 'page' : undefined" :disabled="busy" @click="showWhispers"><svg class="icon" aria-hidden="true"><use :href="'#cw-chat'"/></svg>留言审核</Button>
                 <Button :aria-current="panel === 'seasons' ? 'page' : undefined" :disabled="busy" @click="showSeasons"><svg class="icon" aria-hidden="true"><use href="#cw-calendar"/></svg>节日活动</Button>
                 <Button :aria-current="panel === 'showcase' ? 'page' : undefined" :disabled="busy" @click="showShowcase"><svg class="icon" aria-hidden="true"><use href="#cw-world"/></svg>地图展台</Button>
+                <Button :aria-current="panel === 'visits' ? 'page' : undefined" :disabled="busy" @click="showVisits"><svg class="icon" aria-hidden="true"><use href="#cw-visits"/></svg>访客日志</Button>
             </nav>
             <div class="rail-foot">
                 <a href="https://hcsi.cc/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use :href="'#cw-out'"/></svg><span>打开游戏</span></a>
@@ -349,6 +366,7 @@ const time = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'shor
                         </div>
                     </template>
                 </section>
+                <VisitorLogPanel v-else-if="panel === 'visits'" :report="visitReport" :busy="busy" :page="visitPage" @page="loadVisits" />
                 <section v-else aria-label="节日配置">
                     <div v-if="!season" class="surface empty">
                         <p v-if="busy">正在读取节日设置…</p>

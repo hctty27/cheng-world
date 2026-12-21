@@ -148,6 +148,8 @@ export class Reveal
         }
         else if(step === 1)
         {
+            this.game.visitorLog?.startDriving()
+
             // Audio
             this.game.view.driving.beginEntry()
             this.game.audio.init()
