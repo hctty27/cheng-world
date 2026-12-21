@@ -51,3 +51,14 @@ test(`${id} changes only the original bulb meshes, without adding geometry`, () 
     assert.equal(headlamp.material, source)
     assert.equal(taillamp.material, source)
 })
+
+test('Ultra brake is visibly stronger than its running light, even in daylight', () =>
+{
+    const id = 'xiaomi-su7-ultra'
+    assert.deepEqual(vehicleLightLevels(false, false, id), { front: 0, rear: 0 })
+    const night = vehicleLightLevels(true, false, id)
+    const brake = vehicleLightLevels(true, true, id)
+    assert.ok(brake.rear > 3 * night.rear)
+    assert.equal(brake.rear, vehicleLightLevels(false, true, id).rear)
+    assert.equal(brake.front, night.front)
+})

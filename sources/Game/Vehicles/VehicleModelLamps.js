@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three'
-import { color, mat4, positionLocal, texture, uniform, vec4 } from 'three/tsl'
+import { color, mix, positionLocal, texture, uniform, vec4 } from 'three/tsl'
 
 // These selectors are the existing lens/LED meshes in the supplied GLBs.
 // Their texture atlases also contain non-light pixels; do not light the housing,
@@ -8,7 +8,9 @@ const profiles = {
     'xiaomi-su7-ultra': {
         front: /^XiaomicarLight_bulb_carLight_bulb_/,
         rear: /^XiaomicarLight_bulb(?:_2)?_carLight_bulb_/,
-        rearFloor: -.47, rearCeiling: -.35
+        rearFloor: -.47, rearCeiling: -.35,
+        rearLevels: { running: 1.12, braking: 3.7 },
+        darkenRearLed: true
     },
     'xiaomi-su7-pro-wing': {
         front: /SM_FrontKit.*MAT_Lights_216/,
@@ -23,9 +25,10 @@ const profiles = {
     }
 }
 
-export function vehicleLightLevels(night, braking)
+export function vehicleLightLevels(night, braking, vehicleId)
 {
-    return { front: night ? 1.35 : 0, rear: braking ? 1.35 : night ? .58 : 0 }
+    const levels = profiles[vehicleId]?.rearLevels ?? { running: .58, braking: 1.35 }
+    return { front: night ? 1.35 : 0, rear: braking ? levels.braking : night ? levels.running : 0 }
 }
 
 export function bindVehicleModelLamps(chassis, vehicleId, createMaterial)
@@ -48,7 +51,7 @@ export function bindVehicleModelLamps(chassis, vehicleId, createMaterial)
         const source = mesh.material
         const paint = texture(source.map).rgb
         const toChassis = worldToChassis.clone().multiply(mesh.matrixWorld)
-        const p = mat4(toChassis).mul(vec4(positionLocal, 1)).xyz
+        const p = uniform(toChassis, 'mat4').mul(vec4(positionLocal, 1)).xyz
         const neutral = paint.r.min(paint.g).min(paint.b).smoothstep(.12, .42)
         const red = paint.r.sub(paint.g.max(paint.b)).smoothstep(.025, .13)
             .mul(paint.r.smoothstep(.032, .16))
@@ -57,11 +60,19 @@ export function bindVehicleModelLamps(chassis, vehicleId, createMaterial)
             .mul(p.y.smoothstep(profile.rearFloor, profile.rearFloor + .015))
             .mul(p.y.smoothstep(profile.rearCeiling - .012, profile.rearCeiling).oneMinus())
         let emission = color('#f0f6ff').mul(neutral.mul(maskFront).mul(isFront ? front : 0))
+        const rearLed = (profile.redAtlas ? red : neutral).mul(maskRear)
+        let base = source._colorNode ?? paint
         if(isRear)
-            emission = emission.add(color('#ff2619').mul((profile.redAtlas ? red : neutral).mul(maskRear).mul(rear)))
+        {
+            emission = emission.add(color('#ff2619').mul(rearLed.mul(rear)))
+            // Ultra's pale LEDs are baked into its base-color atlas. Darken only
+            // the mapped diode area, preserving the original lens, housing and front bulbs.
+            if(profile.darkenRearLed)
+                base = mix(base, color('#241014'), rearLed)
+        }
 
         const material = createMaterial({
-            colorNode: source._colorNode ?? paint,
+            colorNode: base,
             alphaNode: source._alphaNode,
             alphaTest: source.alphaTest,
             side: source.side,
@@ -78,7 +89,7 @@ export function bindVehicleModelLamps(chassis, vehicleId, createMaterial)
 
     return {
         update(braking, night) {
-            const levels = vehicleLightLevels(night, braking)
+            const levels = vehicleLightLevels(night, braking, vehicleId)
             front.value = levels.front
             rear.value = levels.rear
         },
