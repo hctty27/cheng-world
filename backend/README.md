@@ -74,3 +74,9 @@ address is visible only to the authenticated admin; do not export or log the res
 Records expire after 30 days and hourly cleanup removes expired rows. Browser Do Not Track
 and Global Privacy Control prevent collection. On rollout, run the existing explicit migration
 command before deploying the backend. The frontend continues to work when telemetry is unavailable.
+
+### 单域名部署：cw.hcsi.cc
+
+Cloudflare Worker 提供游戏静态页面，Cloudflare Tunnel 将 `/api`、`/api/*`、`/admin`、`/admin/*` 交给现有 Go 服务。`/admin` 由 Go 转到 `/admin/`。只保护管理页面和管理 API，不能对游戏公开 API 或 WebSocket 启用 Access。沿用同一个 Access 应用和其签发的 AUD。
+
+游戏构建使用 `VITE_RACE_SERVER_URL=wss://cw.hcsi.cc/api/race` 和 `VITE_WHISPERS_SERVER_URL=wss://cw.hcsi.cc/api/whispers`。后端设置 `RACE_ALLOWED_ORIGINS` 包含 `https://cw.hcsi.cc`，并将 `CHENG_ADMIN_ORIGIN` 设为此精确 HTTPS 来源。旧的 Go 路由 `/race`、`/whispers` 和 `/healthz` 保留，分别对应 `/api/race`、`/api/whispers` 和 `/api/healthz`。数据库不需要迁移。
