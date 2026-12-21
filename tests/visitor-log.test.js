@@ -54,3 +54,21 @@ test('Opt-out signals skip visit logging in the browser', () =>
     assert.equal(visitorTrackingAllowed({ doNotTrack: '1' }), false)
     assert.equal(visitorTrackingAllowed({ doNotTrack: '0' }), true)
 })
+
+// Chromium rejects Window.fetch when it is called with an arbitrary receiver.
+test('Default transport invokes fetch on the browser global, not the logger instance', async t =>
+{
+    let correctReceiver = false
+    t.mock.method(globalThis, 'fetch', function()
+    {
+        correctReceiver = this === globalThis
+        if(!correctReceiver) throw new TypeError('Illegal invocation')
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ token }) })
+    })
+    const doc = new EventTarget()
+    doc.hidden = false
+    const visit = new VisitorLog({}, 'https://api.hcsi.cc/api/visits', { doc })
+    t.after(() => visit.dispose())
+    assert.equal(await visit.queue, true)
+    assert.equal(correctReceiver, true)
+})
