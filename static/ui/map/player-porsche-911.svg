@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Porsche 911 Carrera 4S</title>
+  <path d="M19 128c0-35 24-51 55-53l39-1 63 2q58 0 66 32 5 20 0 40-8 32-66 32l-63 2-39-1c-31-2-55-18-55-53Z" fill="#aeb4bd" stroke="#fff" stroke-width="5"/>
+  <path d="M47 110q14-19 37-20h58q18 2 31 16l12 22-12 22q-13 14-31 16H84q-23-1-37-20Z" fill="#242d39" stroke="#858e98" stroke-width="4"/>
+  <path d="M72 107q6-7 21-8h42q19 0 32 12l-13 34q-5 11-20 12H93q-15-1-21-8Z" fill="#16212b"/>
+  <ellipse cx="204" cy="98" rx="13" ry="8" fill="#edf9ff" transform="rotate(19 204 98)"/>
+  <ellipse cx="204" cy="158" rx="13" ry="8" fill="#edf9ff" transform="rotate(-19 204 158)"/>
+  <path d="M38 101q-10 12-10 27t10 27" fill="none" stroke="#d84963" stroke-width="5" stroke-linecap="round"/>
+</svg>

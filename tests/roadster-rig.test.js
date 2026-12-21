@@ -5,18 +5,14 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import { Box3, BufferGeometry, BufferAttribute, Group, Matrix4, Mesh, PropertyBinding, Vector3 } from 'three'
+import { rigPorsche911 } from '../sources/Game/Vehicles/rigPorsche911.js'
 import { rigRoadster } from '../sources/Game/Vehicles/rigRoadster.js'
 import { instantiateVehicleWheel } from '../sources/Game/Vehicles/vehicleWheel.js'
-import { teslaRoadster } from '../sources/data/vehicles.js'
+import { teslaRoadster, porsche911 } from '../sources/data/vehicles.js'
 import { raceLeaderboardPacket } from '../sources/Game/Racing/RaceLeaderboardClient.js'
 
-test('The compressed and credited Roadster supplies all four centered rotating wheels', async () =>
+async function readGeometry(bytes)
 {
-    const bytes = readFileSync(new URL('../local-assets/tesla-roadster-2020.glb', import.meta.url))
-    const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
-    assert.match(gltf.asset.extras.license, /CC-BY-4.0/)
-    assert.match(gltf.asset.extras.author, /metarex\.4d/)
-    assert.ok(bytes.length < 4 * 1024 * 1024)
     const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
         .registerDependencies({ 'draco3d.decoder': await draco.createDecoderModule() })
     const doc = await io.readBinary(bytes)
@@ -35,6 +31,17 @@ test('The compressed and credited Roadster supplies all four centered rotating w
         for(const child of node.listChildren()) copy(child, part)
     }
     for(const node of doc.getRoot().getDefaultScene().listChildren()) copy(node, scene)
+    return scene
+}
+
+test('The compressed and credited Roadster supplies all four centered rotating wheels', async () =>
+{
+    const bytes = readFileSync(new URL('../local-assets/tesla-roadster-2020.glb', import.meta.url))
+    const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+    assert.match(gltf.asset.extras.license, /CC-BY-4.0/)
+    assert.match(gltf.asset.extras.author, /metarex\.4d/)
+    assert.ok(bytes.length < 4 * 1024 * 1024)
+    const scene = await readGeometry(bytes)
     const rig = rigRoadster(scene, teslaRoadster.fit)
     const wheels = rig.getObjectByName('wheelContainer')
     const chassis = rig.getObjectByName('chassis')
@@ -59,5 +66,28 @@ test('The shared leaderboard accepts Roadster data without a separate board', ()
 {
     assert.ok(raceLeaderboardPacket({
         track: 'circuit-main', car: teslaRoadster.id, circuitResetTime: 1982688000000, circuitLeaderboard: []
+    }))
+})
+
+test('The Porsche fixture includes independently centered rims and retains its share-alike licence', async () =>
+{
+    const bytes = readFileSync(new URL('../local-assets/porsche-911-carrera-4s.glb', import.meta.url))
+    const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+    assert.match(gltf.asset.extras.license, /CC-BY-SA-4.0/)
+    assert.match(gltf.asset.extras.author, /Karol Miklas/)
+    assert.ok(bytes.length < 3 * 1024 * 1024)
+    const rig = rigPorsche911(await readGeometry(bytes), porsche911.fit)
+    const wheels = rig.getObjectByName('wheelContainer')
+    assert.equal(wheels.children.length, 4)
+    for(let i = 0; i < 4; i++)
+    {
+        const { container, mirrored } = instantiateVehicleWheel(wheels, i)
+        const b = new Box3().setFromObject(container, true)
+        assert.equal(mirrored, false)
+        assert.ok(Math.abs(b.getSize(new Vector3()).y / 2 - porsche911.fit.radius) < .009)
+        assert.ok(Math.abs(b.getCenter(new Vector3()).y) < .006)
+    }
+    assert.ok(raceLeaderboardPacket({
+        track: 'circuit-main', car: porsche911.id, circuitResetTime: 1982688000000, circuitLeaderboard: []
     }))
 })

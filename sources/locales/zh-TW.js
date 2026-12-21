@@ -16,6 +16,8 @@ export default {
     "garage.prev": "上一輛",
     "garage.next": "下一輛",
     "garage.ultraStartFailed": "SU7 Ultra 啟動失敗。請重試。",
+    "garage.porsche911": "保時捷 911 Carrera 4S",
+    "garage.porsche911Detail": "四輪驅動跑車",
     "garage.roadster": "特斯拉 Roadster",
     "garage.roadsterDetail": "2020 概念版 · 純電跑車",
     "garage.yu7": "小米 YU7",

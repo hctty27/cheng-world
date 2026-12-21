@@ -16,6 +16,8 @@ export default {
     "garage.prev": "Previous vehicle",
     "garage.next": "Next vehicle",
     "garage.ultraStartFailed": "The SU7 Ultra could not start. Please try again.",
+    "garage.porsche911": "Porsche 911 Carrera 4S",
+    "garage.porsche911Detail": "All-wheel-drive sports car",
     "garage.roadster": "Tesla Roadster",
     "garage.roadsterDetail": "2020 Concept · Electric sports car",
     "garage.yu7": "Xiaomi YU7",

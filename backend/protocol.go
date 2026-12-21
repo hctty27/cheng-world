@@ -39,7 +39,7 @@ type request struct {
 func (r request) scope() scope { return scope{r.Track, r.Car} }
 
 func (s scope) valid() bool {
-	return s.Track == trackID && (s.Car == "xiaomi-su7-ultra" || s.Car == "xiaomi-yu7-2025" || s.Car == "tesla-roadster-2020")
+	return s.Track == trackID && (s.Car == "xiaomi-su7-ultra" || s.Car == "xiaomi-yu7-2025" || s.Car == "tesla-roadster-2020" || s.Car == "porsche-911-carrera-4s")
 }
 
 func tagOK(value string) bool {
