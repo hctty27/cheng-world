@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { bindVehicleModelLamps } from '../Vehicles/VehicleModelLamps.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
@@ -38,7 +37,6 @@ export class VisualVehicle
     replace(model, vehicle)
     {
         const previous = this.parts
-        const previousModelLamps = this.modelLamps
         this.model = model
         this.vehicle = vehicle
         this.setParts()
@@ -52,14 +50,7 @@ export class VisualVehicle
         this.parts.chassis.position.copy(previous.chassis.position)
         this.parts.chassis.quaternion.copy(previous.chassis.quaternion)
         previous.chassis.removeFromParent()
-        previousModelLamps?.dispose()
         previous.energy?.material.dispose()
-    }
-
-    updateModelLamps()
-    {
-        const night = this.game.dayCycles?.intervalEvents?.get('night')?.inInterval
-        this.modelLamps?.update(this.game.player?.braking, night)
     }
 
     setParts()
@@ -108,8 +99,6 @@ export class VisualVehicle
         // Chassis
         this.parts.chassis.rotation.reorder('YXZ')
         this.game.materials.updateVehicleObject(this.parts.chassis)
-        this.modelLamps = bindVehicleModelLamps(this.parts.chassis, this.vehicle.id, options => new MeshDefaultMaterial(options))
-        this.updateModelLamps()
         this.game.scene.add(this.parts.chassis)
 
         // Blinker left
@@ -475,7 +464,6 @@ export class VisualVehicle
         }
 
         // Stop/back lights
-        this.updateModelLamps()
         if(this.game.player.braking)
         {
             if(this.parts.stopLights)
