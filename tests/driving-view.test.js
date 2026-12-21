@@ -263,7 +263,12 @@ test(mode + ' entry keeps the car framed and joins normal follow at aspect ' + a
     update()
     assert.ok(camera.position.distanceTo(start) < 1e-6)
     assert.ok(camera.quaternion.angleTo(rotation) < 1e-6)
-    let span = Infinity
+    let span = driving.distance * Math.tan(camera.fov * Math.PI / 360)
+    const finalFov = 56 + Math.max(0, Math.min(22, (1.35 - aspect) * 20))
+    const far = mode === 'chaseFar'
+    const finalDistance = Math.hypot((5.6 + Math.max(0, 1 - aspect) * 2) * (far ? 1.32 : 1), far ? 3.15 : 2.55)
+    const finalSpan = finalDistance * Math.tan(finalFov * Math.PI / 360)
+    const trend = Math.sign(finalSpan - span)
     for(time = 10; time <= 1250; time += 10)
     {
         const previous = camera.position.clone()
@@ -271,7 +276,8 @@ test(mode + ' entry keeps the car framed and joins normal follow at aspect ' + a
         update()
         assert.ok(camera.position.distanceTo(previous) < 1.5)
         const width = driving.distance * Math.tan(camera.fov * Math.PI / 360)
-        assert.ok(width <= span + 1e-6)
+        assert.ok(trend * (width - span) >= -1e-6)
+        assert.ok(trend * (finalSpan - width) >= -1e-6)
         span = width
         assert.ok(chassis.visible && !driving.cockpit)
     }

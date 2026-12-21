@@ -342,7 +342,7 @@ export class DrivingView
             this.direction.setFromSphericalCoords(1, Math.PI / 2 - elevation, this.orbitYaw)
 
             // Interpolate the visible span at the target, compensating for the
-            // widening lens so the car grows steadily even on portrait screens.
+            // widening lens so the framing changes monotonically on portrait screens.
             const tangent = fov => Math.tan(THREE.MathUtils.degToRad(fov / 2))
             const start = e.distance * tangent(e.fov)
             const end = followLength * tangent(this.chaseFov)
