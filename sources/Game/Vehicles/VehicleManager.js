@@ -6,7 +6,7 @@ import { rigSu7Pro } from './rigSu7Pro.js'
 const blueprints = new Map([
     [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
     [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }],
-    [su7Pro, { path: 'vehicle/xiaomi-su7-pro-wing.glb?cb=2', rim: 'vehicle/su7-pro-reference-rim.glb', rig: rigSu7Pro }]
+    [su7Pro, { path: 'vehicle/xiaomi-su7-pro-wing.glb?cb=3', rim: 'vehicle/su7-pro-reference-rim.glb', rig: rigSu7Pro }]
 ])
 
 const storageKey = 'cheng-world.vehicle'
