@@ -7,8 +7,8 @@ import { rigVisionGt } from './rigVisionGt.js'
 const blueprints = new Map([
     [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
     [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }],
-    [teslaRoadster, { path: 'vehicle/tesla-roadster-2020.glb?cb=1', rig: rigRoadster }],
-    [visionGt, { path: 'vehicle/xiaomi-vision-gt.glb?cb=1', rig: rigVisionGt }]
+    [teslaRoadster, { path: 'vehicle/tesla-roadster-2020.glb?cb=2', rig: rigRoadster }],
+    [visionGt, { path: 'vehicle/xiaomi-vision-gt.glb?cb=2', rig: rigVisionGt }]
 ])
 
 const storageKey = 'cheng-world.vehicle'

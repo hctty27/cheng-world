@@ -49,6 +49,9 @@ function panel(chassis, name, spec, size, frameMaterial)
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(spec.width, spec.height),
         new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }))
     mesh.name = name + 'Face'
+    // The front of the rounded bezel is at local z=0. Moving the LCD
+    // slightly forward prevents the solid housing replacing its pixels.
+    mesh.position.z = .003
     group.add(mesh)
     return { mesh, texture, ctx: canvas.getContext('2d') }
 }
@@ -117,6 +120,7 @@ function buildMirror(root, spec, frameMaterial)
     // the horizontal inversion provides the ordinary mirror reflection.
     for(let i=0;i<uv.count;i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i))
     const mesh = new THREE.Mesh(screen, material)
+    mesh.position.z = .0025
     holder.add(mesh)
     return {
         camera: new THREE.PerspectiveCamera(30, 192 / 54, .07, 65), mesh, target, next: -Infinity,
@@ -160,10 +164,12 @@ export class ModelCockpit
         }
         const speedMount = spec.speed.onWheel ?
             { ...spec.speed, center: spec.speed.center.map((value,index)=>value-spec.wheel[index]) } : spec.speed
-        this.cluster = panel(spec.speed.onWheel ? this.pivot : this.root, 'modelSpeedometer', speedMount, [480, 160], frame)
+        const speedPixels = [Math.round(160 * spec.speed.width / spec.speed.height), 160]
+        this.cluster = panel(spec.speed.onWheel ? this.pivot : this.root, 'modelSpeedometer', speedMount, speedPixels, frame)
         if(spec.map)
         {
-            this.mapScreen = panel(this.root, 'modelCenterMap', spec.map, [640,384], frame)
+            const mapPixels = [Math.round(384 * spec.map.width / spec.map.height), 384]
+            this.mapScreen = panel(this.root, 'modelCenterMap', spec.map, mapPixels, frame)
             this.map = new CockpitMap(this.mapScreen)
         }
         this.mirror = buildMirror(this.root, spec.mirror, frame)
@@ -208,18 +214,20 @@ export class ModelCockpit
         if(this.kmh === kmh) return
         this.kmh = kmh
         const {ctx, texture} = this.cluster
+        const {width,height} = ctx.canvas ?? {width:480,height:160}
+        const inset = Math.round(width * .055), track = width - inset * 2
         ctx.fillStyle='#0c1925'
-        ctx.fillRect(0, 0, 480, 160)
+        ctx.fillRect(0, 0, width, height)
         ctx.fillStyle=this.spec.displayTint
-        ctx.fillRect(22, 145, 436, 3)
-        ctx.fillRect(22, 145, Math.min(kmh/180,1)*436, 7)
+        ctx.fillRect(inset, height - 15, track, 3)
+        ctx.fillRect(inset, height - 15, Math.min(kmh/180,1)*track, 7)
         ctx.fillStyle='#f8fafb'
         ctx.font='bold 82px sans-serif'
         ctx.textAlign='center'
-        ctx.fillText(kmh, 237, 112)
+        ctx.fillText(kmh, width / 2, height - 48)
         ctx.fillStyle=this.spec.displayTint
         ctx.font='bold 27px sans-serif'
-        ctx.fillText('km/h', 238, 139)
+        ctx.fillText('km/h', width / 2, height - 21)
         texture.needsUpdate=true
     }
 

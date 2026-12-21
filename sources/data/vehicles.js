@@ -71,7 +71,7 @@ export const teslaRoadster = {
 
 export const visionGt = {
     id: 'xiaomi-vision-gt', name: 'garage.visionGt', detail: 'garage.visionGtDetail',
-    inlineCabin: { profile: 'vision', eye: [-.199,-.378,.070], pitch: -.14 },
+    inlineCabin: { profile: 'vision', eye: [-.199,-.361,.110], pitch: -.10 },
     garageStudio: true,
     electric: true, fixedPaint: true,
     mapIcon: 'ui/map/player-vision-gt.svg',

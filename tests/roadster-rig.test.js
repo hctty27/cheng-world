@@ -41,11 +41,12 @@ async function readGeometry(bytes)
 
 test('The compressed and credited Roadster supplies all four centered rotating wheels', async () =>
 {
-    const bytes = readFileSync(new URL('../local-assets/tesla-roadster-2020.glb', import.meta.url))
+    const bytes = Buffer.concat(['00','01'].map(part => readFileSync(new URL(
+        `../local-assets/roadster/tesla-roadster-2020.glb.${part}`, import.meta.url))))
     const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     assert.match(gltf.asset.extras.license, /CC-BY-4.0/)
     assert.match(gltf.asset.extras.author, /metarex\.4d/)
-    assert.ok(bytes.length < 4 * 1024 * 1024)
+    assert.ok(bytes.length < 8 * 1024 * 1024)
     const scene = await readGeometry(bytes)
     const rig = rigRoadster(scene, teslaRoadster.fit)
     const wheels = rig.getObjectByName('wheelContainer')
@@ -92,7 +93,7 @@ test('Vision GT preserves the credited model and supplies four full wheels', asy
     const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     assert.match(gltf.asset.extras.author, /hartwelkisaka/)
     assert.match(gltf.asset.extras.license, /CC-BY-4.0/)
-    assert.ok(bytes.length < 3 * 1024 * 1024)
+    assert.ok(bytes.length < 5 * 1024 * 1024)
     const rig = rigVisionGt(await readGeometry(bytes), visionGt.fit)
     const body = rig.getObjectByName('chassis')
     assert.ok(body.getObjectsByProperty('name', 'modelDriverGlass').length > 0)

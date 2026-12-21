@@ -45,7 +45,7 @@ const yu7Assets = [
 const roadsterAssets = [
     {
         fileName: 'vehicle/tesla-roadster-2020.glb',
-        source: new URL('./local-assets/tesla-roadster-2020.glb', import.meta.url),
+        parts: ['00', '01'].map(part => new URL(`./local-assets/roadster/tesla-roadster-2020.glb.${part}`, import.meta.url)),
         contentType: 'model/gltf-binary'
     },
     {

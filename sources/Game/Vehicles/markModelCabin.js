@@ -54,3 +54,13 @@ export function markVisionCabin(chassis)
                 'modelFactorySteeringWheel')
     }
 }
+
+// Keep a little of the original seat and yoke tones when the game uses
+// saturated terrain bounce and nighttime colours. Do not alter body paint.
+export function markCabinFinish(mesh)
+{
+    if(!mesh?.material || Array.isArray(mesh.material)) return
+    const material=mesh.material.clone()
+    material.name='modelCabinTint:' + material.name
+    mesh.material=material
+}
