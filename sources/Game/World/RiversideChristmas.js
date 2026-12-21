@@ -253,26 +253,29 @@ export class RiversideChristmas
     {
         const rng = alea('riverside-gift-snow')
         const high = this.game.quality.level === 0
-        const roofCount = high ? 24 : 17
-        this.flakes = Array.from({ length: high ? 78 : 58 }, (_, i) =>
+        const puffCount = high ? 12 : 8
+        const roofCount = high ? 18 : 12
+        this.flakes = Array.from({ length: high ? 76 : 54 }, (_, i) =>
         {
-            const roof = i < roofCount
+            const puff = i < puffCount
+            const roof = !puff && i < puffCount + roofCount
             const angle = rng() * Math.PI * 2
-            const radius = .45 + Math.sqrt(rng()) * 5.6
+            const radius = .4 + Math.sqrt(rng()) * 5.5
             return {
-                roof,
-                x: roof ? (rng() - .5) * 1.28 - .12 : Math.cos(angle) * radius,
-                z: roof ? (rng() - .5) * .77 : Math.sin(angle) * radius,
-                height: roof ? .5 + 2.8 * rng() : 2.1 + 4.5 * rng(),
-                delay: rng() * .59,
-                fall: .95 + rng() * .55,
-                size: .043 + rng() * .050,
+                puff, roof, angle,
+                x: roof || puff ? rng() * 2 - 1 : Math.cos(angle) * radius,
+                z: roof || puff ? rng() * 2 - 1 : Math.sin(angle) * radius,
+                height: roof ? .65 + 1.15 * rng() : 2.2 + 3.4 * rng(),
+                delay: puff ? .08 + rng() * .24 : rng() * .65,
+                fall: roof ? .55 + rng() * .4 : .64 + rng() * .44,
+                speed: .45 + rng() * .75,
+                size: .015 + .043 * rng() ** 1.9,
                 phase: rng() * Math.PI * 2
             }
         })
         this.snow = new THREE.InstancedMesh(
-            new THREE.OctahedronGeometry(1),
-            new THREE.MeshBasicNodeMaterial({ color: '#f7f4ff' }),
+            new THREE.IcosahedronGeometry(1, 0),
+            new THREE.MeshBasicNodeMaterial({ color: '#f3f7ff' }),
             this.flakes.length
         )
         this.snow.name = 'giftSnow'
@@ -283,8 +286,10 @@ export class RiversideChristmas
         this.scene.add(this.snow)
         this.snowCar = new THREE.Vector3()
         this.snowForward = new THREE.Vector3(1, 0, 0)
-        this.snowCenter = new THREE.Vector3(...treePosition)
+        this.snowRoofCenter = new THREE.Vector3()
+        this.snowWind = new THREE.Vector3()
         const flake = new THREE.Object3D()
+        const smooth = THREE.MathUtils.smoothstep
         this.game.ticker.events.on('tick', () =>
         {
             if(!this.snow.visible) return
@@ -294,38 +299,59 @@ export class RiversideChristmas
                 this.snow.visible = false
                 return
             }
+
             const age = (now - this.snowStart) / 1000
-            const envelope = Math.min(1, age * 4, (this.snowUntil - now) / 580)
+            const puffAge = (now - this.snowBurstStart) / 1000
+            const envelope = smooth(age, .20, .95) * smooth(this.snowUntil - now, 0, 1000)
             const car = this.game.physicalVehicle.renderPose.position
             const stillParked = Math.hypot(car.x - this.snowCar.x, car.z - this.snowCar.z) < .7
+            const wind = this.snowWind
             for(let i = 0; i < this.flakes.length; i++)
             {
                 const seed = this.flakes[i]
-                const flying = seed.roof ? seed.height / seed.fall : 2.8
-                const cycle = flying + .33 + seed.delay
-                const t = (age + seed.phase / (Math.PI * 2) * cycle) % cycle
-                const fadeIn = THREE.MathUtils.smoothstep(t, 0, .30)
-                const fadeOut = 1 - THREE.MathUtils.smoothstep(t, flying, cycle)
-                let fade = fadeIn * fadeOut
-                if(seed.roof)
+                let t, fade
+                if(seed.puff)
                 {
-                    // These flakes descend toward the parked roof, not into the cabin.
-                    const y = this.snowRoofY + Math.max(0, seed.height - t * seed.fall)
-                    const d = seed.z + .12 * Math.sin(t * 1.9 + seed.phase)
-                    const forward = this.snowForward
-                    flake.position.set(this.snowCar.x + seed.x * forward.x - d * forward.z, y,
-                        this.snowCar.z + seed.x * forward.z + d * forward.x)
-                    if(!stillParked) fade = 0
+                    // A light scattering from the lid, not a continuous upward jet.
+                    t = Math.max(0, puffAge - seed.delay)
+                    fade = smooth(t, 0, .14) * (1 - smooth(t, .48, 1.12))
+                    const rise = .67 * (1 - Math.exp(-t * 4)) - .27 * t * t
+                    const away = .22 * t * seed.speed
+                    flake.position.set(mainGiftPosition[0] + seed.x * .34 + Math.cos(seed.angle) * away + wind.x * t,
+                        1.03 + rise, mainGiftPosition[1] + seed.z * .34 + Math.sin(seed.angle) * away + wind.z * t)
                 }
                 else
                 {
-                    const y = seed.height - t * seed.fall
-                    flake.position.set(this.snowCenter.x + seed.x + .33 * t + .26 * Math.sin(t * 1.9 + seed.phase), y,
-                        this.snowCenter.z + seed.z + .26 * Math.cos(t + seed.phase))
-                    fade *= THREE.MathUtils.smoothstep(y, .18, .65)
+                    const flying = seed.roof ? seed.height / seed.fall : (seed.height - .30) / seed.fall
+                    const cycle = flying + .30 + seed.delay
+                    t = (age + seed.phase / (Math.PI * 2) * cycle) % cycle
+                    const fallTime = Math.min(t, flying)
+                    const sway = .12 * Math.sin(t * 2.1 + seed.phase) + .07 * Math.sin(t * .85 - seed.phase)
+                    const gust = fallTime + .25 * Math.sin(t * 1.1 + seed.phase)
+                    fade = smooth(t, 0, .48) * (1 - smooth(t, flying - .32, flying)) * envelope
+                    if(seed.roof)
+                    {
+                        // Approach upwind, then fade at the roof without hovering or clipping inside.
+                        const roof = this.snowRoofCenter
+                        const forward = this.snowForward
+                        const ahead = seed.x * this.snowRoofHalfLength * .68
+                        const side = seed.z * this.snowRoofHalfWidth * .60
+                        const approach = gust - flying
+                        const y = roof.y + seed.height - fallTime * seed.fall
+                        flake.position.set(roof.x + ahead * forward.x - side * forward.z + wind.x * approach - sway * forward.z,
+                            y, roof.z + ahead * forward.z + side * forward.x + wind.z * approach + sway * forward.x)
+                        if(!stillParked) fade = 0
+                    }
+                    else
+                    {
+                        const y = seed.height - fallTime * seed.fall
+                        flake.position.set((treePosition[0] + mainGiftPosition[0]) * .5 + seed.x + wind.x * gust + sway, y,
+                            (treePosition[2] + mainGiftPosition[1]) * .5 + seed.z + wind.z * gust - sway * .6)
+                    }
                 }
-                flake.rotation.set(t, seed.phase, t * .65)
-                flake.scale.setScalar(seed.size * fade * envelope)
+                const size = seed.size * fade
+                flake.rotation.set(seed.phase + t * 1.3, t * .72, seed.angle + t * .6)
+                flake.scale.set(size, size * .36, size * .82)
                 flake.updateMatrix()
                 this.snow.setMatrixAt(i, flake.matrix)
             }
@@ -337,13 +363,20 @@ export class RiversideChristmas
     {
         const now = performance.now()
         if(!this.snow.visible) this.snowStart = now
+        this.snowBurstStart = now
         const { position, forward } = this.game.physicalVehicle.renderPose
         this.snowCar.copy(position)
-        this.snowCenter.set((treePosition[0] + position.x) * .5, 0, (treePosition[2] + position.z) * .5)
         this.snowForward.set(forward.x, 0, forward.z).normalize()
         const roof = this.game.vehicles.current.fit.colliders[1]
-        this.snowRoofY = position.y + roof[1] + roof[4] + .10
-        this.snowUntil = now + 4100
+        this.snowRoofHalfLength = roof[0]
+        this.snowRoofHalfWidth = roof[2]
+        this.snowRoofCenter.set(position.x + this.snowForward.x * roof[3], position.y + roof[1] + roof[4] + .05,
+            position.z + this.snowForward.z * roof[3])
+        const breeze = .22 + (this.game.weather.wind.value ?? 0) * .40
+        this.snowWind.set(position.x - mainGiftPosition[0], 0, position.z - mainGiftPosition[1])
+        if(this.snowWind.lengthSq() < .04) this.snowWind.set(1, 0, -.45)
+        this.snowWind.normalize().multiplyScalar(breeze)
+        this.snowUntil = now + 4900
         this.snow.visible = true
     }
 
