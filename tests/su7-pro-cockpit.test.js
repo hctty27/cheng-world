@@ -5,7 +5,7 @@ import { DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vect
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { rigSu7Pro } from '../sources/Game/Vehicles/rigSu7Pro.js'
 import { Su7ProCockpit } from '../sources/Game/Vehicles/Su7ProCockpit.js'
-import { proBadgeMaterialName, su7ProBadgeAt } from '../sources/Game/Vehicles/su7ProBadges.js'
+import { proBadgeMaterialName, su7BadgeShiftRight, su7ProBadgeAt } from '../sources/Game/Vehicles/su7ProBadges.js'
 import { Matrix4 } from 'three'
 import { su7ProCabinParts } from '../sources/Game/Vehicles/su7ProCabinParts.js'
 import { su7Pro } from '../sources/data/vehicles.js'
@@ -50,7 +50,26 @@ test('The shipped Pro asset has a clear driver seat, independent steering and na
     assert.equal(retainedDetails.material,oldDetails.material)
     assert.deepEqual(countBadgeTriangles(retainedDetails,chassis), { beijing:0,su7:0,max:0,other:retainedDetails.geometry.index.count/3 })
     assert.ok(countBadgeTriangles(beijing,chassis).beijing > 100)
-    assert.ok(countBadgeTriangles(su7,chassis).su7 > 50)
+    const rawVertices = oldDetails.geometry.attributes.position
+    const transform = new Matrix4().copy(chassis.matrixWorld).invert().multiply(su7.matrixWorld)
+    const trunk = chassis.getObjectsByProperty('isMesh', true)
+        .find(mesh => /SM_RearKit.*_Base_057_.*MAT_CarPaint_SU7_Base1/i.test(mesh.name))
+    assert.ok(trunk)
+    const probe = new Mesh(trunk.geometry,new MeshBasicMaterial({side:DoubleSide}))
+    probe.matrixWorld.copy(chassis.matrixWorld).invert().multiply(trunk.matrixWorld)
+    const panelAt = p => new Raycaster(new Vector3(-2.2,p.y,p.z),new Vector3(1,0,0)).intersectObject(probe)[0]?.point.x
+    const ids = new Set(su7.geometry.index.array)
+    assert.ok(ids.size > 100)
+    for(const index of ids)
+    {
+        const old = new Vector3().fromBufferAttribute(rawVertices,index).applyMatrix4(transform)
+        const moved = new Vector3().fromBufferAttribute(su7.geometry.attributes.position,index).applyMatrix4(transform)
+        assert.equal(su7ProBadgeAt(old),'su7')
+        assert.ok(Math.abs(moved.z - old.z - su7BadgeShiftRight) < .00001, 'shift right by one letter')
+        assert.ok(Math.abs(moved.y - old.y) < .00001, 'keep the same height')
+        assert.ok(Math.abs((moved.x-panelAt(moved))-(old.x-panelAt(old))) < .00001, 'preserve the raised-letter offset')
+    }
+    probe.material.dispose()
     assert.ok(oldDetails.geometry.index.count - beijing.geometry.index.count - su7.geometry.index.count - retainedDetails.geometry.index.count > 100)
 
 
