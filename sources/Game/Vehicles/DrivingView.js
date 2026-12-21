@@ -322,7 +322,8 @@ export class DrivingView
         chassis?.traverse(pane =>
         {
             if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow &&
-                pane.name !== yu7CabinParts.windshield && pane.name !== su7ProCabinParts.windshield) return
+                pane.name !== yu7CabinParts.windshield && pane.name !== su7ProCabinParts.windshield &&
+                pane.name !== su7ProCabinParts.driverWindow) return
             this.inlinePanes.push([ pane, pane.visible ])
             pane.visible = false
         })

@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three'
 
 export const su7ProCabinParts = {
     windshield: 'su7ProDriverWindshield',
+    driverWindow: 'su7ProDriverWindow',
     wheel: 'su7ProFactorySteeringWheel',
 }
 
@@ -87,18 +88,25 @@ export function mountSu7ProSteering(chassis, wheel)
 }
 
 
-export function splitSu7ProWindshield(chassis)
+export function mountSu7ProDriverGlass(chassis)
 {
     chassis.updateWorldMatrix(true, true)
-    const glass = chassis.getObjectsByProperty('isMesh', true)
-        .find(mesh => /SM_RearKit.*_Base_060_.*MAT_Glass_231/i.test(mesh.name))
-    if(!glass) return
-    const split = splitSu7ProMesh(chassis, glass, [312], ({x,y,z}) =>
-        x>=.12 && x<=.78 && y>=-.39 && y<=-.07 && Math.abs(z)<=.54)
-    if(!split) return
-    const windshield = glass.clone(false)
-    windshield.name = su7ProCabinParts.windshield
-    windshield.geometry = split.moving
-    glass.parent.add(windshield)
-    glass.geometry = split.fixed
+    const meshes = chassis.getObjectsByProperty('isMesh', true)
+    const panes = [
+        [ /SM_RearKit.*_Base_060_.*MAT_Glass_231/i, 312, su7ProCabinParts.windshield, ({x,y,z}) =>
+            x>=.12 && x<=.78 && y>=-.39 && y<=-.07 && Math.abs(z)<=.54 ],
+        [ /SM_Base.*_Base_010_.*MAT_Glass_231/i, 74, su7ProCabinParts.driverWindow, ({x,y,z}) =>
+            x>=-.23 && x<=.44 && y>=-.34 && y<=-.07 && z>=-.55 && z<=-.43 ],
+    ]
+    for(const [pattern, seed, name, within] of panes)
+    {
+        const glass = meshes.find(mesh => pattern.test(mesh.name))
+        const split = glass && splitSu7ProMesh(chassis, glass, [seed], within)
+        if(!split) continue
+        const pane = glass.clone(false)
+        pane.name = name
+        pane.geometry = split.moving
+        glass.parent.add(pane)
+        glass.geometry = split.fixed
+    }
 }
