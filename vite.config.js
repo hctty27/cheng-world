@@ -66,7 +66,19 @@ const porscheAssets = [
         contentType: 'text/plain; charset=utf-8'
     }
 ]
-const releaseAssets = [ ...ultraAssets, ...yu7Assets, ...roadsterAssets, ...porscheAssets ]
+const visionAssets = [
+    {
+        fileName: 'vehicle/xiaomi-vision-gt.glb',
+        source: new URL('./local-assets/xiaomi-vision-gt.glb', import.meta.url),
+        contentType: 'model/gltf-binary'
+    },
+    {
+        fileName: 'vehicle/VISION-GT-CREDITS.md',
+        source: new URL('./local-assets/VISION-GT-CREDITS.md', import.meta.url),
+        contentType: 'text/plain; charset=utf-8'
+    }
+]
+const releaseAssets = [ ...ultraAssets, ...yu7Assets, ...roadsterAssets, ...porscheAssets, ...visionAssets ]
 const vehicleAssets = {
     name: 'vehicle-assets',
     generateBundle()

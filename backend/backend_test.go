@@ -327,6 +327,7 @@ func TestGarageVehiclesUseSharedTrack(t *testing.T) {
 		{trackID, "xiaomi-yu7-2025"},
 		{trackID, "tesla-roadster-2020"},
 		{trackID, "porsche-911-carrera-4s"},
+		{trackID, "xiaomi-vision-gt"},
 	} {
 		if !item.valid() {
 			t.Fatalf("vehicle must be accepted on the existing track: %v", item)

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { instantiateVehicleWheel } from '../Vehicles/vehicleWheel.js'
+import { instantiateVehicleWheel, vehicleWheelYaw } from '../Vehicles/vehicleWheel.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
@@ -81,6 +81,7 @@ export class VisualVehicle
         {
             if(child.isMesh)
             {
+                if(child.name === 'porscheFinishLayer') child.visible = false
                 child.receiveShadow = true
                 child.castShadow = true
                 child.material.shadowSide = THREE.BackSide
@@ -402,12 +403,8 @@ export class VisualVehicle
                     visualWheel.cylinder.rotation.z -= wheelsRotation
             }
 
-            if(i === 0)
-                visualWheel.container.rotation.y = Math.PI + this.wheels.steering
+            visualWheel.container.rotation.y = vehicleWheelYaw(visualWheel.mirrored, i, this.wheels.steering)
 
-            if(i === 1)
-                visualWheel.container.rotation.y = this.wheels.steering
-  
             const suspensionLength = physicalWheel.suspensionLength
             let wheelY = physicalWheel.basePosition.y - suspensionLength - bodyOffset
             wheelY = Math.min(wheelY, fit.closeFenders ? fit.wheelY + 0.035 : -0.5)

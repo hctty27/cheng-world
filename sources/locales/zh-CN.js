@@ -16,6 +16,8 @@ export default {
     "garage.prev": "上一辆",
     "garage.next": "下一辆",
     "garage.ultraStartFailed": "SU7 Ultra 启动失败。请重试。",
+    "garage.visionGt": "小米 Vision GT",
+    "garage.visionGtDetail": "概念赛车",
     "garage.porsche911": "保时捷 911 Carrera 4S",
     "garage.porsche911Detail": "四驱跑车",
     "garage.roadster": "特斯拉 Roadster",

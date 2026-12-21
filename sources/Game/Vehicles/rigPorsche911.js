@@ -13,6 +13,23 @@ export function rigPorsche911(source, fit)
     body.name = 'bodyPainted'
     chassis.add(body)
     body.add(raw)
+    // The source has a second, dark transparent shell that supplies its
+    // PBR finish. Keep it in the showroom, but do not Lambert-shade it.
+    const paintMaterials = new Map()
+    raw.traverse(node =>
+    {
+        if(!node.isMesh || Array.isArray(node.material)) return
+        if(node.material?.name === 'coat') node.name = 'porscheFinishLayer'
+        if(node.material?.name !== 'paint') return
+        const sourcePaint = node.material
+        if(!paintMaterials.has(sourcePaint))
+        {
+            const paint = sourcePaint.clone()
+            paint.name = 'porscheSilverPaint'
+            paintMaterials.set(sourcePaint, paint)
+        }
+        node.material = paintMaterials.get(sourcePaint)
+    })
     const wheelContainer = new Group()
     wheelContainer.name = 'wheelContainer'
     scene.add(chassis, wheelContainer)

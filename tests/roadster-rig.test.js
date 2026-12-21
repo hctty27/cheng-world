@@ -5,10 +5,11 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import { Box3, BufferGeometry, BufferAttribute, Group, Matrix4, Mesh, PropertyBinding, Vector3 } from 'three'
+import { rigVisionGt } from '../sources/Game/Vehicles/rigVisionGt.js'
 import { rigPorsche911 } from '../sources/Game/Vehicles/rigPorsche911.js'
 import { rigRoadster } from '../sources/Game/Vehicles/rigRoadster.js'
-import { instantiateVehicleWheel } from '../sources/Game/Vehicles/vehicleWheel.js'
-import { teslaRoadster, porsche911 } from '../sources/data/vehicles.js'
+import { instantiateVehicleWheel, vehicleWheelYaw } from '../sources/Game/Vehicles/vehicleWheel.js'
+import { teslaRoadster, porsche911, visionGt } from '../sources/data/vehicles.js'
 import { raceLeaderboardPacket } from '../sources/Game/Racing/RaceLeaderboardClient.js'
 
 async function readGeometry(bytes)
@@ -26,7 +27,9 @@ async function readGeometry(bytes)
         for(const primitive of node.getMesh()?.listPrimitives() ?? [])
         {
             const geo = new BufferGeometry().setAttribute('position', new BufferAttribute(primitive.getAttribute('POSITION').getArray(), 3))
-            part.add(new Mesh(geo))
+            const mesh = new Mesh(geo)
+            mesh.material.name = primitive.getMaterial()?.getName() ?? ''
+            part.add(mesh)
         }
         for(const child of node.listChildren()) copy(child, part)
     }
@@ -79,6 +82,8 @@ test('The Porsche fixture includes independently centered rims and retains its s
     const rig = rigPorsche911(await readGeometry(bytes), porsche911.fit)
     const wheels = rig.getObjectByName('wheelContainer')
     assert.equal(wheels.children.length, 4)
+    assert.ok(rig.getObjectsByProperty('name', 'porscheFinishLayer').length > 0)
+    assert.ok(rig.getObjectsByProperty('isMesh', true).some(mesh => mesh.material.name === 'porscheSilverPaint'))
     for(let i = 0; i < 4; i++)
     {
         const { container, mirrored } = instantiateVehicleWheel(wheels, i)
@@ -89,5 +94,40 @@ test('The Porsche fixture includes independently centered rims and retains its s
     }
     assert.ok(raceLeaderboardPacket({
         track: 'circuit-main', car: porsche911.id, circuitResetTime: 1982688000000, circuitLeaderboard: []
+    }))
+})
+
+test('Steering respects geometry already authored for each side', () =>
+{
+    assert.equal(vehicleWheelYaw(false, 0, .3), .3)
+    assert.equal(vehicleWheelYaw(true, 0, .3), Math.PI + .3)
+    assert.equal(vehicleWheelYaw(false, 1, -.4), -.4)
+    assert.equal(vehicleWheelYaw(true, 2, .3), Math.PI)
+    assert.equal(vehicleWheelYaw(false, 3, .3), 0)
+})
+
+test('Vision GT preserves the credited model and supplies four full wheels', async () =>
+{
+    const bytes = readFileSync(new URL('../local-assets/xiaomi-vision-gt.glb', import.meta.url))
+    const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+    assert.match(gltf.asset.extras.author, /hartwelkisaka/)
+    assert.match(gltf.asset.extras.license, /CC-BY-4.0/)
+    assert.ok(bytes.length < 3 * 1024 * 1024)
+    const rig = rigVisionGt(await readGeometry(bytes), visionGt.fit)
+    const wheels = rig.getObjectByName('wheelContainer')
+    assert.equal(wheels.children.length, 4)
+    for(let i = 0; i < 4; i++)
+    {
+        const { container, mirrored } = instantiateVehicleWheel(wheels, i)
+        const tire = container.getObjectsByProperty('isMesh', true).find(mesh => mesh.material.name === 'tire')
+        container.updateMatrixWorld(true)
+        assert.ok(tire)
+        const b = new Box3().setFromObject(tire, true)
+        assert.equal(mirrored, false)
+        assert.ok(Math.abs(b.getSize(new Vector3()).y / 2 - visionGt.fit.radius) < .008, `wheel ${i} radius ${b.getSize(new Vector3()).y / 2}, center ${b.getCenter(new Vector3()).y}`)
+        assert.ok(Math.abs(b.getCenter(new Vector3()).y) < .008)
+    }
+    assert.ok(raceLeaderboardPacket({
+        track: 'circuit-main', car: visionGt.id, circuitResetTime: 1982688000000, circuitLeaderboard: []
     }))
 })

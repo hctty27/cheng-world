@@ -16,6 +16,8 @@ export default {
     "garage.prev": "Previous vehicle",
     "garage.next": "Next vehicle",
     "garage.ultraStartFailed": "The SU7 Ultra could not start. Please try again.",
+    "garage.visionGt": "Xiaomi Vision GT",
+    "garage.visionGtDetail": "Concept race car",
     "garage.porsche911": "Porsche 911 Carrera 4S",
     "garage.porsche911Detail": "All-wheel-drive sports car",
     "garage.roadster": "Tesla Roadster",

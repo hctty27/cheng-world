@@ -331,12 +331,14 @@ export class Materials
 
             // Keep the two-sided aero inserts and silver lip readable near warm terrain.
             const aeroWheel = baseMaterial.name.startsWith('su7Aero')
+            const porschePaint = baseMaterial.name === 'porscheSilverPaint'
             const material = new MeshDefaultMaterial({
                 colorNode: baseColor,
                 alphaNode: alphaNode,
                 side: aeroWheel ? baseMaterial.side : THREE.FrontSide,
-                hasLightBounce: !aeroWheel,
-                unlitMix: baseMaterial.name === 'su7AeroSilver' ? 0.78 : 0,
+                hasLightBounce: !aeroWheel && !porschePaint,
+                silverReflection: porschePaint,
+                unlitMix: baseMaterial.name === 'su7AeroSilver' ? 0.78 : porschePaint ? 0.38 : 0,
                 hasCoreShadows: true,
                 hasDropShadows: true,
                 transparent: transparent

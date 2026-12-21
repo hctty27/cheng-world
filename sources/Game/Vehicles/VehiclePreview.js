@@ -56,9 +56,47 @@ export class VehiclePreview
         await this.renderer.init()
     }
 
-    show(template, fit)
+    studioReflection()
+    {
+        if(this.studio) return this.studio
+        const canvas = document.createElement('canvas')
+        canvas.width = 512
+        canvas.height = 256
+        const context = canvas.getContext('2d')
+        const ambient = context.createLinearGradient(0, 0, 0, 256)
+        ambient.addColorStop(0, '#a7aab0')
+        ambient.addColorStop(0.35, '#797d84')
+        ambient.addColorStop(0.63, '#3c4048')
+        ambient.addColorStop(1, '#24262c')
+        context.fillStyle = ambient
+        context.fillRect(0, 0, 512, 256)
+        for(const x of [100, 360])
+        {
+            const panel = context.createRadialGradient(x, 70, 13, x, 70, 91)
+            panel.addColorStop(0, '#ffffff')
+            panel.addColorStop(0.40, '#f8faffc0')
+            panel.addColorStop(1, '#ffffff00')
+            context.fillStyle = panel
+            context.fillRect(x - 91, 0, 182, 162)
+        }
+        this.studio = new THREE.CanvasTexture(canvas)
+        this.studio.mapping = THREE.EquirectangularReflectionMapping
+        this.studio.colorSpace = THREE.SRGBColorSpace
+        return this.studio
+    }
+
+    dispose()
     {
         this.stop()
+        this.studio?.dispose()
+        this.renderer?.dispose()
+    }
+
+    show(template, fit, useStudio = false)
+    {
+        this.stop()
+        this.scene.environment = useStudio ? this.studioReflection() : null
+        this.scene.environmentIntensity = useStudio ? 1.30 : 1
         const car = template.clone()
         const chassis = car.children.find(node => node.name.startsWith('chassis'))
         const wheel = car.children.find(node => node.name.startsWith('wheelContainer'))

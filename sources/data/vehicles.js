@@ -71,6 +71,7 @@ export const teslaRoadster = {
 
 export const porsche911 = {
     id: 'porsche-911-carrera-4s', name: 'garage.porsche911', detail: 'garage.porsche911Detail',
+    garageStudio: true,
     inlineCabin: null,
     electric: false, fixedPaint: true,
     mapIcon: 'ui/map/player-porsche-911.svg',
@@ -93,4 +94,30 @@ export const porsche911 = {
     }
 }
 
-export const vehicles = [su7Ultra, yu7, teslaRoadster, porsche911]
+export const visionGt = {
+    id: 'xiaomi-vision-gt', name: 'garage.visionGt', detail: 'garage.visionGtDetail',
+    inlineCabin: null,
+    garageStudio: true,
+    electric: true, fixedPaint: true,
+    mapIcon: 'ui/map/player-vision-gt.svg',
+    garagePoster: 'vehicle/posters/vision-gt.webp',
+    credit: {
+        title: 'Xiaomi Vision GT',
+        author: 'hartwelkisaka',
+        source: 'https://sketchfab.com/3d-models/xiaomi-vision-gt-a464599492e94e508b999b4775141727',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        notes: 'VISION-GT-CREDITS.md'
+    },
+    fit: {
+        ...su7Ultra.fit, z: .682, radius: .273,
+        trail: [ -1.65, -.62, .53 ],
+        colliders: [
+            [ 1.59, .18, .76, -.03, -.57 ],
+            [ .60, .12, .58, .07, -.28 ],
+            [ 1.73, .15, .73, -.01, -.62 ]
+        ]
+    }
+}
+
+export const vehicles = [su7Ultra, yu7, teslaRoadster, porsche911, visionGt]
