@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { usePanel } from './store.ts'
 import { translate } from '../Game/I18n.js'
 import { vehicles } from '../data/vehicles.js'
+import { drivingViewModes } from '../data/drivingViewModes.js'
 
 defineProps<{ commands: {
     open(name: string): void
@@ -19,7 +20,7 @@ const ui = usePanel()
 const garageCredit = computed(() => vehicles[ui.garage.index]?.credit)
 const cameraModes = computed(() => {
     const active = vehicles.find(vehicle => vehicle.id === ui.garage.current)
-    return active && !active.inlineCabin ? ['overhead', 'chase'] : ['overhead', 'chase', 'driver']
+    return drivingViewModes(!active || Boolean(active.inlineCabin))
 })
 const t = (key: string) => translate(ui.language, key)
 const nav = [

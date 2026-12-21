@@ -17,7 +17,8 @@ function fixture(t, liveInstruments = false)
         value: { getItem: k => prefs.get(k), setItem: (k, v) => prefs.set(k, v) }
     })
     t.after(() => previous ? Object.defineProperty(globalThis, 'localStorage', previous) : delete globalThis.localStorage)
-    const element = { addEventListener() {}, setAttribute() {}, querySelector: () => ({}) }
+    const actions = {}
+    const element = { addEventListener(type, listener) { this[type] = listener }, setAttribute() {}, querySelector: () => ({}) }
     const chassis = new Group()
     const view = {
         camera: new PerspectiveCamera(25, 1.77, 0.1, 200), defaultCamera: new PerspectiveCamera(25),
@@ -26,7 +27,7 @@ function fixture(t, liveInstruments = false)
     const game = {
         domElement: { querySelector: () => element },
         inputs: {
-            addActions() {}, events: { on() {} }, filters: new Set(['wandering']),
+            addActions() {}, events: { on(name, listener) { actions[name] = listener } }, filters: new Set(['wandering']),
             pointer: {}, gamepad: { joysticks: { right: { active: false } } }
         },
         rendering: { cheapDOFPass: { amount: {} } },
@@ -44,7 +45,7 @@ function fixture(t, liveInstruments = false)
     const driving = new DrivingView(game)
     if(!liveInstruments) driving.updateUltraCockpit = () => {}
     t.after(() => clearTimeout(driving.timeout))
-    return { game, view, driving, chassis, prefs, update: () => driving.update(view, true) }
+    return { game, view, driving, chassis, prefs, actions, element, update: () => driving.update(view, true) }
 }
 
 test('Chase looks along the car, retracts behind an obstacle and restores overhead projection', t =>
@@ -64,6 +65,68 @@ test('Chase looks along the car, retracts behind an obstacle and restores overhe
     assert.equal(view.camera.fov, 25)
     assert.equal(view.camera.near, 0.1)
     assert.ok(view.speedLines.mesh.visible)
+})
+
+test('Keyboard and touch cycle through both chase views and keep overhead accessible', t =>
+{
+    const { driving, game, actions, element, prefs } = fixture(t)
+    actions.drivingView({ trigger: 'start' })
+    assert.equal(driving.mode, 'driver')
+    element.click()
+    assert.equal(driving.mode, 'chase')
+    assert.match(element.title, /view.chaseFar/)
+    actions.drivingView({ trigger: 'end' })
+    assert.equal(driving.mode, 'chase')
+    actions.drivingView({ trigger: 'start' })
+    assert.equal(driving.mode, 'chaseFar')
+    assert.equal(new DrivingView(game).mode, 'chaseFar')
+
+    // Podium selection must not overwrite the player's saved camera.
+    driving.set('overhead', false)
+    assert.equal(driving.mode, 'overhead')
+    assert.equal(prefs.get('cheng-world.view'), 'chaseFar')
+})
+
+for(const aspect of [1.77, 0.55])
+test('Near and far use the same lens, interpolate gently and avoid obstructions at aspect ' + aspect, t =>
+{
+    const { driving, game, view, update } = fixture(t)
+    const camera = view.camera
+    camera.aspect = aspect
+    driving.set('chase')
+    update()
+    const near = camera.position.clone()
+    const fov = camera.fov
+    driving.set('chaseFar')
+    update()
+    const first = camera.position.distanceTo(near)
+    assert.ok(first > 0 && first < 0.35)
+    for(let frame = 0; frame < 90; frame++) update()
+    const far = camera.position.clone()
+    assert.ok(far.x < near.x * 1.31)
+    assert.ok(far.y > near.y + 0.55)
+    assert.equal(camera.fov, fov)
+
+    game.physics.world.castRay = () => ({ timeOfImpact: 3 })
+    update()
+    assert.ok(camera.position.x > -3)
+    game.physics.world.castRay = () => null
+    driving.set('chase')
+    for(let frame = 0; frame < 120; frame++) update()
+    assert.ok(camera.position.distanceTo(near) < 0.01)
+    assert.equal(camera.fov, fov)
+})
+
+test('Reduced motion skips the near/far framing animation', t =>
+{
+    const { driving, view, update } = fixture(t)
+    driving.reducedMotion = { matches: true }
+    driving.set('chase')
+    update()
+    const near = view.camera.position.x
+    driving.set('chaseFar')
+    update()
+    assert.ok(Math.abs(view.camera.position.x / near - 1.32) < 0.001)
 })
 
 test('Braking from speed and rolling backwards without reverse input do not select R', () =>
@@ -182,7 +245,8 @@ test('entry cancellation removes the glass overlay and respects reduced motion',
 })
 
 for(const aspect of [1.78, 0.55])
-test('chase entry keeps the car framed and joins normal follow at aspect ' + aspect, t =>
+for(const mode of ['chase', 'chaseFar'])
+test(mode + ' entry keeps the car framed and joins normal follow at aspect ' + aspect, t =>
 {
     const { driving, game, view, chassis, update } = fixture(t)
     game.view = view
@@ -194,7 +258,7 @@ test('chase entry keeps the car framed and joins normal follow at aspect ' + asp
     const rotation = camera.quaternion.clone()
     let time = 0
     t.mock.method(performance, 'now', () => time)
-    driving.set('chase')
+    driving.set(mode)
     driving.beginEntry()
     update()
     assert.ok(camera.position.distanceTo(start) < 1e-6)
@@ -421,7 +485,7 @@ test('exterior-only vehicle leaves first person without replacing the Ultra pref
     driving.refreshVehicle()
     assert.equal(driving.mode, 'chase')
     assert.equal(prefs.get('cheng-world.view'), 'driver')
-    assert.deepEqual(driving.availableModes(), ['overhead', 'chase'])
+    assert.deepEqual(driving.availableModes(), ['overhead', 'chase', 'chaseFar'])
     game.vehicles.current = su7Ultra
     driving.set('driver')
     assert.equal(driving.mode, 'driver')
@@ -440,7 +504,7 @@ test('YU7 uses its own camera and steering rim, restoring the windshield on chas
     for(const part of steeringParts) part.name = yu7CabinParts.steeringWheel
     chassis.add(windshield, column, ...steeringParts)
 
-    assert.deepEqual(driving.availableModes(), ['overhead','chase','driver'])
+    assert.deepEqual(driving.availableModes(), ['overhead', 'driver', 'chase', 'chaseFar'])
     game.visualVehicle.wheels.steering = .45
     game.physicalVehicle.renderPose.quaternion = new Quaternion()
     game.visualVehicle.bodyOffset = () => .05
