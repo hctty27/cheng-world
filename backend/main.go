@@ -144,7 +144,10 @@ func runMain(migrate bool, admin, id string) error {
 		if _, err := store.db.Exec(start, worldShowcaseMigration); err != nil {
 			return fmt.Errorf("could not apply world showcase migration: %w", err)
 		}
-		log.Print("race, whispers, portfolio, world season and showcase schemas ready")
+		if _, err := store.db.Exec(start, visitorLogMigration); err != nil {
+			return fmt.Errorf("could not apply visitor log migration: %w", err)
+		}
+		log.Print("race, whispers, portfolio, world season, showcase and visitor log schemas ready")
 		return nil
 	}
 
@@ -193,6 +196,15 @@ func runMain(migrate bool, admin, id string) error {
 	// Preserve the existing WebSocket routes; only mount HTTP admin and portfolio routes here.
 	mux := http.NewServeMux()
 	adminPanel.register(mux)
+	if _, err := store.db.Exec(start, "SELECT 1 FROM cheng_visitor_sessions LIMIT 0"); err != nil {
+		return errors.New("visitor log schema unavailable; run the explicit -migrate command first")
+	}
+	visits := &visitorLogHTTP{store: store, race: service}
+	mux.HandleFunc("POST /api/visits", visits.record)
+	if adminPanel.authorize != nil {
+		mux.HandleFunc("GET /api/admin/visits", adminPanel.protect(visits.admin))
+	}
+	go store.maintainVisitorLog(ctx)
 	mux.Handle("/", service.handler())
 	server := &http.Server{
 		Addr: address, Handler: mux, ReadHeaderTimeout: 5 * time.Second,

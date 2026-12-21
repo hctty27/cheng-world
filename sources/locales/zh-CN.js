@@ -116,6 +116,8 @@ export default {
     "about.songs": "原作音乐由 Kounine（{0}）创作，采用 {1}。点击{2}下载。",
     "about.cc": "CC0 许可",
     "about.here": "这里",
+    "about.visitPrivacyTitle": "访客日志与隐私",
+    "about.visitPrivacy": "本站为了解游玩情况，记录匿名浏览器 ID、IP 地址、到访时间和有效游玩时长。日志仅管理员可见，保留 30 天。浏览器发送「禁止跟踪」或 GPC 信号时，不记录这些访客日志。",
     "about.links": "更多链接",
     "about.physics": "物理引擎 ⇒ {0}",
     "about.audio": "音频库 ⇒ {0}",
