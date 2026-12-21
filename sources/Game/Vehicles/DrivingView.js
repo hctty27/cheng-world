@@ -8,7 +8,7 @@ import { Yu7Displays } from './Yu7Displays.js'
 import { Yu7Mirrors } from './Yu7Mirrors.js'
 import { Yu7AmbientTrim } from './Yu7AmbientTrim.js'
 
-const modes = [ 'overhead', 'chase', 'driver' ]
+import { drivingViewModes, isChaseView } from '../../data/drivingViewModes.js'
 const key = 'cheng-world.view'
 const { clamp, damp } = THREE.MathUtils
 const upAxis = new THREE.Vector3(0, 1, 0)
@@ -48,7 +48,7 @@ export class DrivingView
         let saved
         try { saved = localStorage.getItem(key) }
         catch { /* Use the default when storage is blocked. */ }
-        this.set(modes.includes(saved) ? saved : 'overhead', false)
+        this.set(drivingViewModes(true).includes(saved) ? saved : 'overhead', false)
         const cycle = () => {
             const available = this.availableModes()
             this.set(available[(available.indexOf(this.mode) + 1) % available.length])
@@ -64,7 +64,7 @@ export class DrivingView
 
     availableModes()
     {
-        return this.game.vehicles?.current?.inlineCabin ? modes : modes.slice(0, 2)
+        return drivingViewModes(Boolean(this.game.vehicles?.current?.inlineCabin))
     }
 
     refreshVehicle()
@@ -85,9 +85,10 @@ export class DrivingView
     set(mode, save = true)
     {
         if(!this.availableModes().includes(mode)) mode = 'chase'
+        const changingFraming = isChaseView(this.mode) && isChaseView(mode)
         this.mode = mode
         this.events.trigger('change', [ mode ])
-        this.look = 0
+        if(!changingFraming) this.look = 0
         this.label()
         this.notify('view.' + mode, save)
         if(save)
@@ -119,7 +120,7 @@ export class DrivingView
 
     beginEntry()
     {
-        const chase = this.mode === 'chase'
+        const chase = isChaseView(this.mode)
         if(this.reducedMotion?.matches || (!chase && !this.wantsInlineCabin())) return
         const { camera } = this.game.view
         const { position, forward } = this.game.physicalVehicle.renderPose
@@ -151,7 +152,7 @@ export class DrivingView
         entry.elapsed += clamp(now - entry.last, 0, 1000 / 30)
         entry.last = now
         const p = entry.elapsed / (entry.chase ? 1250 : 1550)
-        const valid = entry.chase ? this.mode === 'chase' :
+        const valid = entry.chase ? isChaseView(this.mode) :
             this.wantsInlineCabin() && this.game.vehicles.current === entry.vehicle
         if(!active || !valid || p >= 1 || this.reducedMotion?.matches)
         {
@@ -312,9 +313,14 @@ export class DrivingView
         const { RAPIER, physics } = this.game
         this.anchor.copy(camera.position)
         this.anchor.y += 0.1
-        const distance = 5.6 + Math.max(0, 1 - camera.aspect) * 2
+        const far = this.mode === 'chaseFar' ? 1 : 0
+        const snapFraming = entering || this.chaseBlend == null ||
+            (this.reducedMotion?.matches && far !== this.chaseBlend)
+        this.chaseBlend = snapFraming ? far : damp(this.chaseBlend, far, 10, dt)
+        const distance = (5.6 + Math.max(0, 1 - camera.aspect) * 2) * (1 + 0.32 * this.chaseBlend)
+        const elevationHeight = 2.55 + 0.6 * this.chaseBlend
         this.direction.copy(this.forward).multiplyScalar(-distance)
-        this.direction.y = 2.55
+        this.direction.y = elevationHeight
         const followLength = this.direction.length()
         // Query the actual driving position, not every prop swept by the intro.
         const ray = new RAPIER.Ray(this.anchor, this.direction.normalize())
@@ -322,7 +328,7 @@ export class DrivingView
             undefined, undefined, body.chassis.physical.body)
         const limit = hit ? Math.max(0.75, hit.timeOfImpact - 0.25) : followLength
         const previous = this.followDistance ?? this.distance
-        this.followDistance = entering ? limit : Math.min(limit, damp(previous, followLength, 5, dt))
+        this.followDistance = snapFraming ? limit : Math.min(limit, damp(previous, followLength, 5, dt))
         this.distance = this.followDistance
         let framing = 1
         if(this.entry?.chase)
@@ -332,11 +338,11 @@ export class DrivingView
             framing = THREE.MathUtils.smoothstep(progress, 0, 1)
             this.anchor.lerp(e.focus, 1 - THREE.MathUtils.smoothstep(progress, 0, 0.56))
             this.orbitYaw = this.yaw + e.turn * (1 - align)
-            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(2.55, distance), framing)
+            const elevation = THREE.MathUtils.lerp(-e.pitch, Math.atan2(elevationHeight, distance), framing)
             this.direction.setFromSphericalCoords(1, Math.PI / 2 - elevation, this.orbitYaw)
 
             // Interpolate the visible span at the target, compensating for the
-            // widening lens so the car grows steadily even on portrait screens.
+            // widening lens so the framing changes monotonically on portrait screens.
             const tangent = fov => Math.tan(THREE.MathUtils.degToRad(fov / 2))
             const start = e.distance * tangent(e.fov)
             const end = followLength * tangent(this.chaseFov)
@@ -396,7 +402,10 @@ export class DrivingView
             view.speedLines.mesh.visible = !active
             game.rendering.cheapDOFPass.amount.value = active ? 0 : 0.003
         }
-        const entering = !this.active || this.lastMode !== this.mode
+        // Near/far is a framing change in the same chase camera. Keep its
+        // collision history, smoothed heading and suspension filters intact.
+        const switchingChase = isChaseView(this.lastMode) && isChaseView(this.mode)
+        const entering = !this.active || (!switchingChase && this.lastMode !== this.mode)
         this.lastMode = this.mode
         this.active = active
         if(!active)
