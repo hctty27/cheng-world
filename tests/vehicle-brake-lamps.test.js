@@ -34,12 +34,25 @@ test('Creates and disposes unique lamp materials without changing shared materia
     reverseLamp.name = reverse
     chassis.add(brake, reverseLamp)
     let disposed = 0
+    const uniforms = new Set()
     const binding = bindVehicleBrakeLamps(chassis, 'xiaomi-yu7-2025', options => {
         assert.ok(options.emissionNode?.isNode)
+        options.emissionNode.traverse(node => {
+            if(node.isUniformNode && typeof node.value === 'number') uniforms.add(node)
+        })
         return { dispose: () => disposed++ }
     })
-    binding.update(true)
-    binding.update(false)
+    const levels = () => [...uniforms].map(node => node.value).sort((a, b) => a - b)
+    binding.update(false, false)
+    assert.deepEqual(levels(), [0, 0])
+    binding.update(true, false)
+    assert.deepEqual(levels(), [0, 1])
+    binding.update(false, true)
+    assert.deepEqual(levels(), [0, .77])
+    binding.update(true, true)
+    assert.deepEqual(levels(), [.77, 1])
+    binding.update(false, true)
+    assert.deepEqual(levels(), [0, .77])
     assert.notEqual(brake.material, source)
     assert.equal(reverseLamp.material, source)
     binding.dispose()

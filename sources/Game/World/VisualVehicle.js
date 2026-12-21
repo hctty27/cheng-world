@@ -56,6 +56,12 @@ export class VisualVehicle
         previous.energy?.material.dispose()
     }
 
+    updateRearLamps()
+    {
+        const night = this.game.dayCycles?.intervalEvents?.get('night')?.inInterval
+        this.brakeLamps?.update(this.game.player?.braking, night)
+    }
+
     setParts()
     {
         this.parts = {}
@@ -103,7 +109,7 @@ export class VisualVehicle
         this.parts.chassis.rotation.reorder('YXZ')
         this.game.materials.updateVehicleObject(this.parts.chassis)
         this.brakeLamps = bindVehicleBrakeLamps(this.parts.chassis, this.vehicle.id, options => new MeshDefaultMaterial(options))
-        this.brakeLamps?.update(this.game.player?.braking)
+        this.updateRearLamps()
         this.game.scene.add(this.parts.chassis)
 
         // Blinker left
@@ -469,7 +475,7 @@ export class VisualVehicle
         }
 
         // Stop/back lights
-        this.brakeLamps?.update(this.game.player.braking)
+        this.updateRearLamps()
         if(this.game.player.braking)
         {
             if(this.parts.stopLights)
