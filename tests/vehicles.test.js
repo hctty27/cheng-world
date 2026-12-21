@@ -70,8 +70,9 @@ test(`An empty or obsolete ${saved} choice loads SU7 Pro without persisting a de
 {
     const { manager, game, paths, preferences } = fixture(t, saved)
     const raw = proFixture()
-    game.resourcesLoader.load = async ([[, path]]) => {
+    game.resourcesLoader.load = async ([[, path], rim]) => {
         paths.push(path)
+        assert.deepEqual(rim, ['referenceRim', 'vehicle/su7-pro-reference-rim.glb', 'gltf'])
         return { vehicle: { scene: raw } }
     }
     assert.equal(manager.current, su7Pro)

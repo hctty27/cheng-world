@@ -6,7 +6,7 @@ import { rigSu7Pro } from './rigSu7Pro.js'
 const blueprints = new Map([
     [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
     [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }],
-    [su7Pro, { path: 'vehicle/xiaomi-su7-pro-wing.glb?cb=2', rig: rigSu7Pro }]
+    [su7Pro, { path: 'vehicle/xiaomi-su7-pro-wing.glb?cb=2', rim: 'vehicle/su7-pro-reference-rim.glb', rig: rigSu7Pro }]
 ])
 
 const storageKey = 'cheng-world.vehicle'
@@ -40,10 +40,12 @@ export class VehicleManager
 
         const spec = blueprints.get(vehicle)
         if(!spec || !this.catalog.includes(vehicle)) throw new Error('Vehicle not available in this build')
-        const { path, rig } = spec
-        const promise = this.game.resourcesLoader.load([[ 'vehicle', path, 'gltf' ]]).then(({ vehicle: asset }) =>
+        const { path, rim, rig } = spec
+        const resources = [[ 'vehicle', path, 'gltf' ]]
+        if(rim) resources.push([ 'referenceRim', rim, 'gltf' ])
+        const promise = this.game.resourcesLoader.load(resources).then(({ vehicle: asset, referenceRim }) =>
         {
-            const scene = rig(asset.scene, vehicle.fit)
+            const scene = rig(asset.scene, vehicle.fit, referenceRim?.scene)
             for(const [ root, child ] of [ [ 'chassis', 'bodyPainted' ], [ 'wheelContainer', 'wheelCylinder' ] ])
             {
                 const group = scene.children.find(node => node.name.startsWith(root))
