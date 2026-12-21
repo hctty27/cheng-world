@@ -6,7 +6,7 @@ import { VehicleManager } from '../sources/Game/Vehicles/VehicleManager.js'
 import { su7Ultra, yu7, su7Pro, defaultVehicle, vehicles } from '../sources/data/vehicles.js'
 
 const storageKey = 'cheng-world.vehicle'
-const proPath = 'vehicle/xiaomi-su7-pro-wing.glb?cb=3'
+const proPath = 'vehicle/xiaomi-su7-pro-wing.glb?cb=4'
 const ultraPath = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
 
 function fixture(t, saved, catalog)
