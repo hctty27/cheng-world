@@ -6,7 +6,7 @@ import { VehicleManager } from '../sources/Game/Vehicles/VehicleManager.js'
 import { su7Ultra, yu7, su7Pro, defaultVehicle, vehicles } from '../sources/data/vehicles.js'
 
 const storageKey = 'cheng-world.vehicle'
-const proPath = 'vehicle/xiaomi-su7-pro-wing.glb?cb=2'
+const proPath = 'vehicle/xiaomi-su7-pro-wing.glb?cb=3'
 const ultraPath = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
 
 function fixture(t, saved, catalog)
@@ -70,8 +70,9 @@ test(`An empty or obsolete ${saved} choice loads SU7 Pro without persisting a de
 {
     const { manager, game, paths, preferences } = fixture(t, saved)
     const raw = proFixture()
-    game.resourcesLoader.load = async ([[, path]]) => {
+    game.resourcesLoader.load = async ([[, path], rim]) => {
         paths.push(path)
+        assert.deepEqual(rim, ['referenceRim', 'vehicle/su7-pro-reference-rim.glb', 'gltf'])
         return { vehicle: { scene: raw } }
     }
     assert.equal(manager.current, su7Pro)
