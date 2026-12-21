@@ -63,4 +63,5 @@ export const su7Pro = {
     }
 }
 
-export const vehicles = [su7Ultra, yu7, su7Pro]
+export const defaultVehicle = su7Pro
+export const vehicles = [defaultVehicle, su7Ultra, yu7]
