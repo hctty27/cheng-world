@@ -47,7 +47,7 @@ export const yu7 = {
 export const su7Pro = {
     id: 'xiaomi-su7-pro-wing', name: 'garage.su7Pro', detail: 'garage.su7ProDetail',
     electric: true, fixedPaint: true,
-    inlineCabin: null,
+    inlineCabin: { profile: 'su7-pro', eye: [ -.264, -.151, .082 ], pitch: -.12, fov: 72 },
     mapIcon: 'ui/map/player-su7-pro.svg',
     garagePoster: 'vehicle/posters/su7-pro.webp',
     credit: modelCredit('2024 Xiaomi SU7 Max (base model)', '2024-xiaomi-su7-max-db30dd1e254243b4ba002c6ce65df052', 'SU7-PRO-CREDITS.md'),

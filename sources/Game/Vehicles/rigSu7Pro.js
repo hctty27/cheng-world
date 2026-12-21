@@ -1,4 +1,5 @@
 import { Box3, Group, Vector3 } from 'three'
+import { mountSu7ProSteering, splitSu7ProWindshield, su7ProCabinParts } from './su7ProCabinParts.js'
 
 export function rigSu7Pro(source, fit)
 {
@@ -34,5 +35,10 @@ export function rigSu7Pro(source, fit)
         fit.wheelY - centers.reduce((sum, center) => sum + center.y, 0) / 4,
         -centers.reduce((sum, center) => sum + center.z, 0) / 4
     ))
+    splitSu7ProWindshield(chassis)
+    const steering = new Group()
+    steering.name = su7ProCabinParts.wheel
+    chassis.add(steering)
+    mountSu7ProSteering(chassis, steering)
     return scene
 }

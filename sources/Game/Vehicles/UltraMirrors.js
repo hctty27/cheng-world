@@ -18,8 +18,14 @@ function feed(kind, glass)
 
 export function splitUltraCabinMirrorGlass(chassis)
 {
+    return splitCabinMirrorGlass(chassis, /carInternal_Frame.*phong21/i, p =>
+        p.x >= .1929 && p.x <= .1936 && p.y >= -.1564 && p.y <= -.1203 && Math.abs(p.z) < .0760)
+}
+
+export function splitCabinMirrorGlass(chassis, pattern, inside)
+{
     const frame = chassis.getObjectsByProperty('isMesh', true)
-        .find(mesh => /carInternal_Frame.*phong21/i.test(mesh.name))
+        .find(mesh => pattern.test(mesh.name))
     const bakedGeometry = frame?.geometry
     const position = bakedGeometry?.getAttribute('position')
     if(!position) return undefined
@@ -32,8 +38,6 @@ export function splitUltraCabinMirrorGlass(chassis)
     const toChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert().multiply(frame.matrixWorld)
     const local = Array.from({ length: position.count }, (_, i) =>
         new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(toChassis))
-    const inside = p => p.x >= .1929 && p.x <= .1936 &&
-        p.y >= -.1564 && p.y <= -.1203 && Math.abs(p.z) < .0760
     const retained = [], lens = []
     const edge = new THREE.Vector3(), normal = new THREE.Vector3()
     const { index } = bakedGeometry
@@ -69,12 +73,12 @@ export function splitUltraCabinMirrorGlass(chassis)
     return { frame, bakedGeometry, housing, geometry }
 }
 
-function cabinMirror(chassis)
+function cabinMirror(chassis, split, name)
 {
-    const surface = splitUltraCabinMirrorGlass(chassis)
+    const surface = split(chassis)
     if(!surface) return undefined
     const mount = new THREE.Group()
-    mount.name = 'ultraInteriorMirror'
+    mount.name = name
     mount.visible = false
     chassis.add(mount)
     const glass = new THREE.Mesh(surface.geometry)
@@ -128,10 +132,10 @@ function leftMirror(chassis)
 
 export class UltraMirrors
 {
-    constructor(chassis)
+    constructor(chassis, { splitCabin = splitUltraCabinMirrorGlass, mirrorName = 'ultraInteriorMirror', includeLeft = true } = {})
     {
         this.chassis = chassis
-        this.feeds = [ cabinMirror(chassis), leftMirror(chassis) ].filter(Boolean)
+        this.feeds = [ cabinMirror(chassis, splitCabin, mirrorName), includeLeft ? leftMirror(chassis) : undefined ].filter(Boolean)
         this.visible = false
         this.position = new THREE.Vector3()
         this.direction = new THREE.Vector3()
