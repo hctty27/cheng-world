@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Box3, Group, MeshBasicMaterial } from 'three'
-import { bindVehicleLightStrips, vehicleLightLevels } from '../sources/Game/Vehicles/VehicleLightStrips.js'
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Texture } from 'three'
+import { bindVehicleModelLamps, vehicleLightLevels } from '../sources/Game/Vehicles/VehicleModelLamps.js'
 
 test('Daytime running strips are off; braking lights the entire rear independently of night', () =>
 {
@@ -11,30 +11,43 @@ test('Daytime running strips are off; braking lights the entire rear independent
     assert.deepEqual(vehicleLightLevels(true, true), { front: 1.35, rear: 1.35 })
 })
 
-for(const id of ['xiaomi-su7-ultra', 'xiaomi-su7-pro-wing', 'xiaomi-yu7-2025'])
-test(`${id} has one continuous light strip per end and no high-mounted brake lamp`, () =>
+
+for(const [id, front, rear] of [
+    ['xiaomi-su7-ultra', 'XiaomicarLight_bulb_carLight_bulb_Details', 'XiaomicarLight_bulb_2_carLight_bulb_Details'],
+    ['xiaomi-su7-pro-wing', 'SM_FrontKit_MAT_Lights_216', 'SM_RearKit_MAT_Lights_216'],
+    ['xiaomi-yu7-2025', 'Yu7carLight_bulb_1_carLight_bulb_1_CAR_L', 'Yu7carLight_bulb_2_carLight_bulb_2_CAR_L']
+])
+test(`${id} changes only the original bulb meshes, without adding geometry`, () =>
 {
-    const body = new Group()
-    const lights = bindVehicleLightStrips(body, id, () => new MeshBasicMaterial())
-    const front = body.getObjectByName('frontLightStrip')
-    const rear = body.getObjectByName('rearLightStrip')
-    for(const strip of [front, rear])
-    {
-        const box = new Box3().setFromObject(strip)
-        assert.ok(box.min.z < -.49 && box.max.z > .49)
-        assert.ok(Array.from(strip.geometry.index.array).includes(24)) // connected across the center
-        assert.equal(strip.visible, false)
+    const chassis = new Group()
+    const geometry = new BoxGeometry()
+    const source = new MeshBasicMaterial({ map: new Texture() })
+    const createMesh = name => {
+        const mesh = new Mesh(geometry, source)
+        mesh.name = name
+        chassis.add(mesh)
+        return mesh
     }
-    assert.ok(new Box3().setFromObject(front).min.x > 1.30)
-    assert.ok(new Box3().setFromObject(rear).max.x < -1.40)
+    const [headlamp, taillamp, high, paint] = [front, rear, 'highBrakeLamp', 'bodyPainted'].map(createMesh)
+    const generated = []
+    const lights = bindVehicleModelLamps(chassis, id, options => {
+        assert.ok(options.emissionNode.isNode)
+        const material = new MeshBasicMaterial()
+        generated.push(material)
+        return material
+    })
+    assert.equal(generated.length, 2)
+    assert.deepEqual(chassis.children, [headlamp, taillamp, high, paint])
+    assert.equal(headlamp.geometry, geometry)
+    assert.equal(taillamp.geometry, geometry)
+    assert.equal(high.material, source)
+    assert.equal(paint.material, source)
+    assert.notEqual(headlamp.material, source)
+    assert.notEqual(taillamp.material, source)
     lights.update(false, true)
-    assert.equal(front.visible && rear.visible, true)
     lights.update(true, false)
-    assert.equal(front.visible, false)
-    assert.equal(rear.visible, true)
     lights.update(false, false)
-    assert.equal(rear.visible, false)
-    assert.equal(body.getObjectByName('highBrakeLamp'), undefined)
     lights.dispose()
-    assert.equal(body.children.length, 0)
+    assert.equal(headlamp.material, source)
+    assert.equal(taillamp.material, source)
 })
