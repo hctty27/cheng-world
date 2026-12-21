@@ -56,7 +56,7 @@ test('garage ignores late responses, supports retry and disconnects on disposal'
     await pending
     assert.equal(ui.garage.action,'garage.retry')
     assert.equal(ui.garage.index,vehicles.length - 1)
-    garage.preview = {async init() {},stop() {},show() {}}
+    garage.preview = {async init() {},stop() {},show() {},dispose() {}}
     manager.load = async () => ({})
     manager.select = async vehicle => { manager.current = vehicle; return true }
     await garage.apply()

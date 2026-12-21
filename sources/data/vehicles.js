@@ -44,4 +44,55 @@ export const yu7 = {
     }
 }
 
-export const vehicles = [su7Ultra, yu7]
+export const teslaRoadster = {
+    id: 'tesla-roadster-2020', name: 'garage.roadster', detail: 'garage.roadsterDetail',
+    inlineCabin: { profile: 'roadster', eye: [-.222,-.275,.200], pitch: -.12 },
+    electric: true, fixedPaint: true,
+    mapIcon: 'ui/map/player-roadster.svg',
+    garagePoster: 'vehicle/posters/roadster.webp',
+    credit: {
+        title: 'Tesla Roadster 2020',
+        author: 'metarex.4d',
+        source: 'https://sketchfab.com/3d-models/tesla-roadster-2020-1fbf29e297bd4a17ac39a00a378441d8',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        notes: 'ROADSTER-CREDITS.md'
+    },
+    fit: {
+        ...su7Ultra.fit, z: .538, radius: .2225,
+        trail: [ -1.52, -.57, .42 ],
+        colliders: [
+            [ 1.48, .18, .64, 0, -.56 ],
+            [ .64, .105, .50, -.15, -.265 ],
+            [ 1.58, .16, .60, 0, -.61 ]
+        ]
+    }
+}
+
+export const visionGt = {
+    id: 'xiaomi-vision-gt', name: 'garage.visionGt', detail: 'garage.visionGtDetail',
+    inlineCabin: { profile: 'vision', eye: [-.199,-.361,.110], pitch: -.10 },
+    garageStudio: true,
+    electric: true, fixedPaint: true,
+    mapIcon: 'ui/map/player-vision-gt.svg',
+    garagePoster: 'vehicle/posters/vision-gt.webp',
+    credit: {
+        title: 'Xiaomi Vision GT',
+        author: 'hartwelkisaka',
+        source: 'https://sketchfab.com/3d-models/xiaomi-vision-gt-a464599492e94e508b999b4775141727',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        notes: 'VISION-GT-CREDITS.md'
+    },
+    fit: {
+        ...su7Ultra.fit, z: .682, radius: .273,
+        trail: [ -1.65, -.62, .53 ],
+        colliders: [
+            [ 1.59, .18, .76, -.03, -.57 ],
+            [ .60, .12, .58, .07, -.28 ],
+            [ 1.73, .15, .73, -.01, -.62 ]
+        ]
+    }
+}
+
+export const vehicles = [su7Ultra, yu7, teslaRoadster, visionGt]

@@ -44,8 +44,7 @@ export class VehicleSelector
             item.tabs.element.removeEventListener('tabchange', sync)
             game.menu.events.off('open', sync)
             item.events.off('close', sync)
-            this.preview?.stop()
-            this.preview?.renderer?.dispose()
+            this.preview?.dispose()
         })
     }
 
@@ -90,7 +89,7 @@ export class VehicleSelector
             await this.ready
             if(revision !== this.revision)
                 return
-            this.preview.show(template, vehicle.fit)
+            this.preview.show(template, vehicle.fit, !!vehicle.garageStudio)
         }
         catch(error)
         {

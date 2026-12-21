@@ -1,4 +1,5 @@
 import msgpack from 'msgpack-lite'
+import { vehicles } from '../../data/vehicles.js'
 import { Events } from '../Events.js'
 import { validRaceTimings } from './raceResult.js'
 
@@ -7,7 +8,7 @@ const tokenKey = 'cheng-world.race-token'
 const day = 24 * 60 * 60 * 1000
 // Strictly inside the server’s 3-second elapsed-time tolerance.
 const registrationGrace = 1200
-const cars = new Set(['xiaomi-su7-ultra', 'xiaomi-yu7-2025'])
+const cars = new Set(vehicles.map(vehicle => vehicle.id))
 const tagPattern = /^[A-Z0-9]{3}$/
 const flagPattern = /^(?:[a-z]{2})?$/
 const bounded = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Xiaomi Vision GT</title>
+  <path d="M16 127q2-24 24-40l25 7 46-21 58 8q45 2 71 31l4 16-4 16q-26 29-71 31l-58 8-46-21-25 7q-22-16-24-42Z" fill="#56d6ca" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M29 108l41 1 30-13h41l34 32-34 32h-41l-30-13-41 1 8-21Z" fill="#18242b"/>
+  <path d="M98 115q16-13 41-12l25 25-25 25q-25 1-41-12Z" fill="#314653"/>
+  <path d="m188 104 26 8 10 8-31-5Zm5 37 31-5-10 8-26 8Z" fill="#ddfff8"/>
+  <path d="m38 93 13 5-10 6-10-4Zm-7 63 10-4 10 6-13 5Z" fill="#ed5a65"/>
+</svg>

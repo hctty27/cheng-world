@@ -331,12 +331,13 @@ export class Materials
 
             // Keep the two-sided aero inserts and silver lip readable near warm terrain.
             const aeroWheel = baseMaterial.name.startsWith('su7Aero')
+            const cabinTrim = baseMaterial.name.startsWith('modelCabinTint:')
             const material = new MeshDefaultMaterial({
                 colorNode: baseColor,
                 alphaNode: alphaNode,
                 side: aeroWheel ? baseMaterial.side : THREE.FrontSide,
-                hasLightBounce: !aeroWheel,
-                unlitMix: baseMaterial.name === 'su7AeroSilver' ? 0.78 : 0,
+                hasLightBounce: !aeroWheel && !cabinTrim,
+                unlitMix: baseMaterial.name === 'su7AeroSilver' ? 0.78 : cabinTrim ? 0.30 : 0,
                 hasCoreShadows: true,
                 hasDropShadows: true,
                 transparent: transparent

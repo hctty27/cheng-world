@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Tesla Roadster</title>
+  <path d="M19 128q0-27 13-39 14-12 43-12h96q48 0 63 24 7 11 7 27t-7 27q-15 24-63 24H75q-29 0-43-12-13-12-13-39Z" fill="#e2e3e5" stroke="#fff" stroke-width="5"/>
+  <path d="M56 111q13-16 35-16h44q25 0 42 17l10 16-10 16q-17 17-42 17H91q-22 0-35-16Z" fill="#232b36" stroke="#7e8790" stroke-width="4"/>
+  <path d="M84 105h55l12 7-8 32-7 7H83l-10-5v-34Z" fill="#101921"/>
+  <path d="m36 97-8 17 10-2 8-15Zm0 62-8-17 10 2 8 15Z" fill="#ff7785"/>
+  <path d="m201 94 16 7 10 12-9-2-17-12Zm0 68 16-7 10-12-9 2-17 12Z" fill="#e5f6fd"/>
+  <path d="M151 92l12-13 8 2-2 8-11 7Zm0 72 12 13 8-2-2-8-11-7Z" fill="#adb5bd"/>
+</svg>

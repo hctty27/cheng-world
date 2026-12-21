@@ -13,23 +13,21 @@ export class CockpitMap
         if(ticker.elapsed < this.nextDraw) return
         this.nextDraw = ticker.elapsed + 1 / 15
 
+        const position = physicalVehicle.position ?? physicalVehicle.renderPose?.position
+        if(!Number.isFinite(position?.x) || !Number.isFinite(position?.z)) return
         const image = map.artwork.get(map.textureUrl)
-        const { x, z } = physicalVehicle.position
+        const { x, z } = position
         if(this.image === image && this.language === game.i18n.language &&
             Math.hypot(x - this.x, z - this.z) < 0.07 && Math.abs(heading - this.heading) < 0.007)
             return
-        this.image = image
-        this.x = x
-        this.z = z
-        this.heading = heading
-        this.language = game.i18n.language
 
         const { ctx, texture } = this.screen
         const size = terrain.size * 10
-        const center = map.worldToMap(physicalVehicle.position)
-        const cx = 320, cy = 222
+        const center = map.worldToMap(position)
+        const {width,height} = ctx.canvas ?? {width:640,height:384}
+        const cx = width / 2, cy = height * 222 / 384
         ctx.fillStyle = '#122233'
-        ctx.fillRect(0, 0, 640, 384)
+        ctx.fillRect(0, 0, width, height)
         ctx.save()
         ctx.translate(cx, cy)
         ctx.rotate(heading)
@@ -43,9 +41,11 @@ export class CockpitMap
         ctx.lineJoin = 'round'
         for(const item of game.respawns.items.values())
         {
-            const dx = (item.position.x - x) * 10, dz = (item.position.z - z) * 10
+            const point = item?.position
+            if(!Number.isFinite(point?.x) || !Number.isFinite(point?.z)) continue
+            const dx = (point.x - x) * 10, dz = (point.z - z) * 10
             const px = cx + dx * cos - dz * sin, py = cy + dx * sin + dz * cos
-            if(px < 16 || px > 624 || py < 16 || py > 368) continue
+            if(px < 16 || px > width - 16 || py < 16 || py > height - 16) continue
             const label = game.i18n.t(`map.${item.name}`)
             if(label.startsWith('map.')) continue
             ctx.fillStyle = '#102033'
@@ -56,7 +56,8 @@ export class CockpitMap
             ctx.fill()
             ctx.stroke()
             if(py < 75 || (Math.abs(py - cy - 34) < 38 && Math.abs(px - cx) < 132)) continue
-            const left = Math.min(520, Math.max(120, px))
+            const margin = Math.min(120, width * .19)
+            const left = Math.min(width - margin, Math.max(margin, px))
             ctx.lineWidth = 9
             ctx.strokeStyle = '#0b192add'
             ctx.strokeText(label, left, py - 22, 210)
@@ -82,12 +83,12 @@ export class CockpitMap
 
         ctx.fillStyle = '#081522dc'
         ctx.beginPath()
-        ctx.roundRect(464, 18, 154, 58, 28)
+        ctx.roundRect(width - 176, 18, 154, 58, 28)
         ctx.fill()
         ctx.fillStyle = '#ffffff'
-        ctx.fillText((360 - Math.round(heading * 180 / Math.PI)) % 360 + '°', 562, 58)
+        ctx.fillText((360 - Math.round(heading * 180 / Math.PI)) % 360 + '°', width - 78, 58)
         ctx.save()
-        ctx.translate(498, 47)
+        ctx.translate(width - 142, 47)
         ctx.rotate(heading)
         ctx.fillStyle = '#ff785b'
         ctx.beginPath()
@@ -103,5 +104,10 @@ export class CockpitMap
         ctx.fill()
         ctx.restore()
         texture.needsUpdate = true
+        this.image = image
+        this.x = x
+        this.z = z
+        this.heading = heading
+        this.language = game.i18n.language
     }
 }
