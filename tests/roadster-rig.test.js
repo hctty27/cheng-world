@@ -6,10 +6,9 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import draco from 'draco3dgltf'
 import { Box3, BufferGeometry, BufferAttribute, Group, Matrix4, Mesh, PropertyBinding, Vector3 } from 'three'
 import { rigVisionGt } from '../sources/Game/Vehicles/rigVisionGt.js'
-import { rigPorsche911 } from '../sources/Game/Vehicles/rigPorsche911.js'
 import { rigRoadster } from '../sources/Game/Vehicles/rigRoadster.js'
 import { instantiateVehicleWheel, vehicleWheelYaw } from '../sources/Game/Vehicles/vehicleWheel.js'
-import { teslaRoadster, porsche911, visionGt } from '../sources/data/vehicles.js'
+import { teslaRoadster, visionGt } from '../sources/data/vehicles.js'
 import { raceLeaderboardPacket } from '../sources/Game/Racing/RaceLeaderboardClient.js'
 
 async function readGeometry(bytes)
@@ -27,7 +26,10 @@ async function readGeometry(bytes)
         for(const primitive of node.getMesh()?.listPrimitives() ?? [])
         {
             const geo = new BufferGeometry().setAttribute('position', new BufferAttribute(primitive.getAttribute('POSITION').getArray(), 3))
+            const indices = primitive.getIndices()?.getArray()
+            if(indices) geo.setIndex(new BufferAttribute(indices, 1))
             const mesh = new Mesh(geo)
+            mesh.name = part.name
             mesh.material.name = primitive.getMaterial()?.getName() ?? ''
             part.add(mesh)
         }
@@ -50,6 +52,9 @@ test('The compressed and credited Roadster supplies all four centered rotating w
     const chassis = rig.getObjectByName('chassis')
     assert.equal(wheels.children.length, 4)
     assert.equal(chassis.children[0].name, 'bodyPainted')
+    assert.ok(chassis.getObjectByName('modelFactorySteeringWheel'))
+    assert.ok(chassis.getObjectByName('modelFactoryMirrorGlass'))
+    assert.ok(chassis.getObjectsByProperty('name', 'modelDriverGlass').length >= 1)
     assert.equal(chassis.getObjectsByProperty('name', 'TRDEF-WheelFtR').length, 0)
     assert.equal(chassis.getObjectsByProperty('isMesh', true).length > 70, true)
     for(let i = 0; i < 4; i++)
@@ -72,31 +77,6 @@ test('The shared leaderboard accepts Roadster data without a separate board', ()
     }))
 })
 
-test('The Porsche fixture includes independently centered rims and retains its share-alike licence', async () =>
-{
-    const bytes = readFileSync(new URL('../local-assets/porsche-911-carrera-4s.glb', import.meta.url))
-    const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
-    assert.match(gltf.asset.extras.license, /CC-BY-SA-4.0/)
-    assert.match(gltf.asset.extras.author, /Karol Miklas/)
-    assert.ok(bytes.length < 3 * 1024 * 1024)
-    const rig = rigPorsche911(await readGeometry(bytes), porsche911.fit)
-    const wheels = rig.getObjectByName('wheelContainer')
-    assert.equal(wheels.children.length, 4)
-    assert.ok(rig.getObjectsByProperty('name', 'porscheFinishLayer').length > 0)
-    assert.ok(rig.getObjectsByProperty('isMesh', true).some(mesh => mesh.material.name === 'porscheSilverPaint'))
-    for(let i = 0; i < 4; i++)
-    {
-        const { container, mirrored } = instantiateVehicleWheel(wheels, i)
-        const b = new Box3().setFromObject(container, true)
-        assert.equal(mirrored, false)
-        assert.ok(Math.abs(b.getSize(new Vector3()).y / 2 - porsche911.fit.radius) < .009)
-        assert.ok(Math.abs(b.getCenter(new Vector3()).y) < .006)
-    }
-    assert.ok(raceLeaderboardPacket({
-        track: 'circuit-main', car: porsche911.id, circuitResetTime: 1982688000000, circuitLeaderboard: []
-    }))
-})
-
 test('Steering respects geometry already authored for each side', () =>
 {
     assert.equal(vehicleWheelYaw(false, 0, .3), .3)
@@ -114,6 +94,10 @@ test('Vision GT preserves the credited model and supplies four full wheels', asy
     assert.match(gltf.asset.extras.license, /CC-BY-4.0/)
     assert.ok(bytes.length < 3 * 1024 * 1024)
     const rig = rigVisionGt(await readGeometry(bytes), visionGt.fit)
+    const body = rig.getObjectByName('chassis')
+    assert.ok(body.getObjectsByProperty('name', 'modelDriverGlass').length > 0)
+    assert.ok(body.getObjectsByProperty('name', 'modelFactorySteeringWheel').length > 0)
+    assert.ok(!rig.getObjectByName('wheelContainer').getObjectByName('modelDriverGlass'))
     const wheels = rig.getObjectByName('wheelContainer')
     assert.equal(wheels.children.length, 4)
     for(let i = 0; i < 4; i++)

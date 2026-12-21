@@ -81,7 +81,6 @@ export class VisualVehicle
         {
             if(child.isMesh)
             {
-                if(child.name === 'porscheFinishLayer') child.visible = false
                 child.receiveShadow = true
                 child.castShadow = true
                 child.material.shadowSide = THREE.BackSide

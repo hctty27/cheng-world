@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { Fn, cameraPosition, color, float, frontFacing, If, max, mix, normalWorld, positionWorld, reflect, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, color, float, frontFacing, If, max, mix, normalWorld, positionWorld, vec2, vec3, vec4 } from 'three/tsl'
 
 export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
 {
@@ -121,16 +121,6 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
             // Preserve a fraction of the albedo before fog and reveal effects.
             if(parameters.unlitMix)
                 outputColor.assign(mix(outputColor, baseColor, float(parameters.unlitMix)))
-
-            // A broad neutral reflection keeps the silver legible in the
-            // stylized world without washing out its dusk or night shading.
-            if(parameters.silverReflection)
-            {
-                const incidence = positionWorld.sub(cameraPosition).normalize()
-                const skyBand = reflect(incidence, reorientedNormal.normalize()).y.smoothstep(-0.10, 0.94)
-                const daylight = this.game.lighting.intensityUniform.mul(0.55).clamp(0.22, 1)
-                outputColor.addAssign(vec3(0.12, 0.13, 0.15).mul(skyBand.mul(daylight)))
-            }
 
             // Fog
             if(this.hasFog)

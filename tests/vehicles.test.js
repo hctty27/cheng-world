@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { BoxGeometry, Group, Mesh } from 'three'
 import { VehicleManager } from '../sources/Game/Vehicles/VehicleManager.js'
-import { su7Ultra, yu7, teslaRoadster, porsche911, visionGt, vehicles } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7, teslaRoadster, visionGt, vehicles } from '../sources/data/vehicles.js'
 
 const storageKey = 'cheng-world.vehicle'
 const ultraPath = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
@@ -36,9 +36,9 @@ function fixture(t, saved, catalog)
     return { manager: new VehicleManager(game, catalog), game, scene, paths, preferences }
 }
 
-test('Production garage offers five vehicles and keeps Ultra first', () =>
+test('Production garage offers four vehicles and keeps Ultra first', () =>
 {
-    assert.deepEqual(vehicles, [ su7Ultra, yu7, teslaRoadster, porsche911, visionGt ])
+    assert.deepEqual(vehicles, [ su7Ultra, yu7, teslaRoadster, visionGt ])
     assert.equal(yu7.mapIcon, 'ui/map/player-yu7.svg')
     assert.equal(su7Ultra.mapIcon, 'ui/map/player-su7-ultra.svg')
     assert.ok(existsSync(new URL('../local-assets/xiaomi-su7-ultra.glb', import.meta.url)))

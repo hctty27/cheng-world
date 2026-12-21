@@ -1,4 +1,5 @@
 import { Group, Vector3 } from 'three'
+import { markVisionCabin } from './markModelCabin.js'
 
 // The optimized source is already +X-forward. Its wheel meshes are
 // centered at the four measured hubs and retain their original sides.
@@ -39,5 +40,6 @@ export function rigVisionGt(source, fit)
         spinning.scale.set(radiusScale, radiusScale, 1)
     }
     raw.position.set(-average.x, fit.wheelY - average.y, -average.z)
+    markVisionCabin(chassis)
     return scene
 }

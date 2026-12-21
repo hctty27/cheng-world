@@ -1,4 +1,5 @@
-import { Box3, Group, Vector3 } from 'three'
+import { Box3, Group, Matrix4, Vector3 } from 'three'
+import { tagCabinTriangles } from './markModelCabin.js'
 
 // Sketchfab's original is +Z forward. Use the same two-unit wheelbase
 // as the other cars while retaining each authored side and its own rims.
@@ -18,6 +19,13 @@ export function rigRoadster(source, fit)
     body.name = 'bodyPainted'
     chassis.add(body)
     body.add(raw)
+    raw.traverse(node =>
+    {
+        if(!node.isMesh) return
+        const name = normalized(node.name)
+        if(name.startsWith('roadster011mirror')) node.name = 'modelFactoryMirrorGlass'
+        if(/^roadster(?:007|059)Glassmidtint/i.test(name)) node.name = 'modelDriverGlass'
+    })
     const wheelContainer = new Group()
     wheelContainer.name = 'wheelContainer'
     scene.add(chassis, wheelContainer)
@@ -54,5 +62,12 @@ export function rigRoadster(source, fit)
 
     raw.position.x -= centers.reduce((sum, center) => sum + center.x, 0) / centers.length
     raw.position.y += fit.wheelY - centers.slice(0, 2).reduce((sum, center) => sum + center.y, 0) / 2
+    chassis.updateWorldMatrix(true,true)
+    const steering = raw.getObjectsByProperty('isMesh', true).find(mesh => /^roadster014Metal/i.test(normalized(mesh.name)))
+    if(steering)
+    {
+        const toChassis = new Matrix4().copy(chassis.matrixWorld).invert().multiply(steering.matrixWorld)
+        tagCabinTriangles(steering,toChassis,p=>p.x<.300,'modelFactorySteeringWheel')
+    }
     return scene
 }

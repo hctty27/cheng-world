@@ -7,6 +7,8 @@ import { Yu7Steering } from './Yu7Steering.js'
 import { Yu7Displays } from './Yu7Displays.js'
 import { Yu7Mirrors } from './Yu7Mirrors.js'
 import { Yu7AmbientTrim } from './Yu7AmbientTrim.js'
+import { ModelCockpit } from './ModelCockpit.js'
+import { modelCockpitProfiles } from './modelCockpitProfiles.js'
 
 import { drivingViewModes, isChaseView } from '../../data/drivingViewModes.js'
 const key = 'cheng-world.view'
@@ -284,12 +286,31 @@ export class DrivingView
         ambient.update(this.game.dayCycles?.progress)
     }
 
+    updateModelCockpit(car, profile, speed)
+    {
+        const chassis = car?.parts.chassis
+        if(this.modelCockpit && this.modelCockpit.chassis !== chassis)
+        {
+            this.modelCockpit.dispose()
+            this.modelCockpit = null
+        }
+        const spec = profile && modelCockpitProfiles[profile]
+        if(!chassis || !spec)
+        {
+            if(this.modelCockpit) this.modelCockpit.active = false
+            return
+        }
+        this.modelCockpit ??= new ModelCockpit(chassis, spec)
+        this.modelCockpit.update(this.game, this.yaw, car.wheels.steering, speed)
+    }
+
     renderMirrors()
     {
         if(this.entry || this.mode !== 'driver') return
         const profile = this.game.vehicles.current?.inlineCabin?.profile
         if(profile === 'ultra') this.ultraCockpit?.mirrors.render(this.game)
         else if(profile === 'yu7') this.yu7Cockpit?.mirrors.render(this.game)
+        else if(profile && modelCockpitProfiles[profile]) this.modelCockpit?.renderMirror(this.game)
     }
 
     setDriverWindshield(chassis)
@@ -302,7 +323,7 @@ export class DrivingView
         chassis?.traverse(pane =>
         {
             if(pane.name !== ultraCabinParts.windshield && pane.name !== ultraCabinParts.driverWindow &&
-                pane.name !== yu7CabinParts.windshield) return
+                pane.name !== yu7CabinParts.windshield && pane.name !== 'modelDriverGlass') return
             this.inlinePanes.push([ pane, pane.visible ])
             pane.visible = false
         })
@@ -389,7 +410,13 @@ export class DrivingView
         this.setDriverWindshield(inline ? car.parts.chassis : undefined)
 
         const baseFov = driver ? 64 : 56
-        const fov = active ? baseFov + clamp((1.35 - camera.aspect) * 20, 0, 22) : view.defaultCamera.fov
+        const aspectFov = baseFov + clamp((1.35 - camera.aspect) * 20, 0, 22)
+        const model = driver && modelCockpitProfiles[game.vehicles.current?.inlineCabin?.profile]
+        // Retain a little peripheral vision around the close yokes on phones,
+        // without changing the older seats or the exterior camera.
+        const portraitFov = model && camera.aspect < .72 ?
+            THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(26)) / Math.max(camera.aspect, .44))) : 0
+        const fov = active ? Math.max(aspectFov, portraitFov) : view.defaultCamera.fov
         const chaseEntry = this.entry?.chase
         if(chaseEntry) this.chaseFov = fov
         const lens = this.entry ? THREE.MathUtils.lerp(this.entry.fov, fov,
@@ -412,6 +439,7 @@ export class DrivingView
         {
             this.updateUltraCockpit(car, false)
             this.updateYu7Cockpit(car, false)
+            this.updateModelCockpit(car)
             return
         }
 
@@ -484,5 +512,6 @@ export class DrivingView
         const profile = driver ? game.vehicles.current?.inlineCabin?.profile : undefined
         this.updateUltraCockpit(car, profile === 'ultra', body.xzSpeed)
         this.updateYu7Cockpit(car, profile === 'yu7')
+        this.updateModelCockpit(car, profile, body.xzSpeed)
     }
 }

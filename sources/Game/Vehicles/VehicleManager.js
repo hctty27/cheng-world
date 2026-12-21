@@ -1,15 +1,13 @@
-import { su7Ultra, yu7, teslaRoadster, porsche911, visionGt, vehicles } from '../../data/vehicles.js'
+import { su7Ultra, yu7, teslaRoadster, visionGt, vehicles } from '../../data/vehicles.js'
 import { rigSu7Ultra } from './rigSu7Ultra.js'
 import { rigYu7 } from './rigYu7.js'
 import { rigRoadster } from './rigRoadster.js'
-import { rigPorsche911 } from './rigPorsche911.js'
 import { rigVisionGt } from './rigVisionGt.js'
 
 const blueprints = new Map([
     [su7Ultra, { path: 'vehicle/xiaomi-su7-ultra.glb?cb=3', rig: rigSu7Ultra }],
     [yu7, { path: 'vehicle/xiaomi-yu7-2025.glb?cb=2', rig: rigYu7 }],
     [teslaRoadster, { path: 'vehicle/tesla-roadster-2020.glb?cb=1', rig: rigRoadster }],
-    [porsche911, { path: 'vehicle/porsche-911-carrera-4s.glb?cb=1', rig: rigPorsche911 }],
     [visionGt, { path: 'vehicle/xiaomi-vision-gt.glb?cb=1', rig: rigVisionGt }]
 ])
 

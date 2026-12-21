@@ -46,7 +46,7 @@ export const yu7 = {
 
 export const teslaRoadster = {
     id: 'tesla-roadster-2020', name: 'garage.roadster', detail: 'garage.roadsterDetail',
-    inlineCabin: null,
+    inlineCabin: { profile: 'roadster', eye: [-.222,-.275,.200], pitch: -.12 },
     electric: true, fixedPaint: true,
     mapIcon: 'ui/map/player-roadster.svg',
     garagePoster: 'vehicle/posters/roadster.webp',
@@ -69,34 +69,9 @@ export const teslaRoadster = {
     }
 }
 
-export const porsche911 = {
-    id: 'porsche-911-carrera-4s', name: 'garage.porsche911', detail: 'garage.porsche911Detail',
-    garageStudio: true,
-    inlineCabin: null,
-    electric: false, fixedPaint: true,
-    mapIcon: 'ui/map/player-porsche-911.svg',
-    garagePoster: 'vehicle/posters/porsche-911.webp',
-    credit: {
-        title: 'Porsche 911 Carrera 4S',
-        author: 'Karol Miklas',
-        source: 'https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf',
-        license: 'CC BY-SA 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-        notes: 'PORSCHE-911-CREDITS.md'
-    },
-    fit: {
-        ...su7Ultra.fit, z: .612, radius: .269,
-        colliders: [
-            [ 1.61, .18, .76, 0, -.59 ],
-            [ .65, .16, .61, -.20, -.18 ],
-            [ 1.79, .16, .72, 0, -.61 ]
-        ]
-    }
-}
-
 export const visionGt = {
     id: 'xiaomi-vision-gt', name: 'garage.visionGt', detail: 'garage.visionGtDetail',
-    inlineCabin: null,
+    inlineCabin: { profile: 'vision', eye: [-.199,-.378,.070], pitch: -.14 },
     garageStudio: true,
     electric: true, fixedPaint: true,
     mapIcon: 'ui/map/player-vision-gt.svg',
@@ -120,4 +95,4 @@ export const visionGt = {
     }
 }
 
-export const vehicles = [su7Ultra, yu7, teslaRoadster, porsche911, visionGt]
+export const vehicles = [su7Ultra, yu7, teslaRoadster, visionGt]
