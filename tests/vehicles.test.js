@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { BoxGeometry, Group, Mesh } from 'three'
 import { VehicleManager } from '../sources/Game/Vehicles/VehicleManager.js'
-import { su7Ultra, yu7, vehicles } from '../sources/data/vehicles.js'
+import { su7Ultra, yu7, su7Pro, vehicles } from '../sources/data/vehicles.js'
 
 const storageKey = 'cheng-world.vehicle'
 const ultraPath = 'vehicle/xiaomi-su7-ultra.glb?cb=3'
@@ -36,9 +36,9 @@ function fixture(t, saved, catalog)
     return { manager: new VehicleManager(game, catalog), game, scene, paths, preferences }
 }
 
-test('Production garage has only Ultra and YU7, with Ultra first', () =>
+test('Garage includes the new winged SU7 Pro, with Ultra first', () =>
 {
-    assert.deepEqual(vehicles, [ su7Ultra, yu7 ])
+    assert.deepEqual(vehicles, [ su7Ultra, yu7, su7Pro ])
     assert.equal(yu7.mapIcon, 'ui/map/player-yu7.svg')
     assert.equal(su7Ultra.mapIcon, 'ui/map/player-su7-ultra.svg')
     assert.ok(existsSync(new URL('../local-assets/xiaomi-su7-ultra.glb', import.meta.url)))
@@ -168,4 +168,36 @@ test('browse and driving share the validated YU7 rig; the hot switch commits bef
     assert.equal(await manager.select(su7Ultra), true)
     assert.equal(await manager.select(yu7), true)
     assert.equal(paths.length, 2)
+})
+
+test('SU7 Pro switches without changing the default and retains the donor rear wing', async t =>
+{
+    const { manager, game, scene, preferences } = fixture(t)
+    const raw = new Group()
+    for(const [index, suffix] of ['FrontL', 'FrontR', 'RearL', 'RearR'].entries())
+    {
+        const wheel = new Mesh(new BoxGeometry(.003, .007, .007))
+        wheel.name = `3DWheel${suffix}`
+        wheel.position.set(index % 2 ? -.0085 : .0085, .0034, index < 2 ? .015 : -.015)
+        raw.add(wheel)
+    }
+    const wing = new Mesh(new BoxGeometry(.013, .001, .003))
+    wing.name = 'SU7ProRearWing'
+    wing.position.set(0, .011, -.023)
+    raw.add(wing)
+    game.resourcesLoader.load = async ([[, path]]) => ({ vehicle: { scene: path === ultraPath ? scene : raw } })
+    let current
+    game.visualVehicle = { replace: (model, vehicle) => { current = { model, vehicle } } }
+    game.physicalVehicle = { fitVehicle: () => {} }
+    await manager.initial()
+    assert.equal(manager.current, su7Ultra)
+    await manager.select(su7Pro)
+    assert.equal(current.vehicle, su7Pro)
+    assert.equal(preferences.get(storageKey), su7Pro.id)
+    assert.equal(new VehicleManager(game).current, su7Pro)
+    assert.ok(current.model.getObjectByName('chassis').getObjectByName('SU7ProRearWing'))
+    assert.equal(current.model.getObjectByName('wheelCylinder').children.length, 1)
+    assert.equal(raw.children.length, 5)
+    await manager.select(su7Ultra)
+    assert.equal(manager.current, su7Ultra)
 })
