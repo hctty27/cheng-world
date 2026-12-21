@@ -151,11 +151,11 @@ test('mobile garage opens and browses only posters, deferring full model work to
     assert.equal(stage.hidden, false)
     assert.equal(classes.has('uses-static-preview'), true)
     assert.equal(poster.hidden, false)
-    assert.equal(attrs.get('src'), './vehicle/posters/su7-ultra.webp')
+    assert.equal(attrs.get('src'), './vehicle/posters/su7-pro.webp')
     assert.equal(ui.garage.action, 'garage.current')
 
     await garage.browse(1)
-    assert.equal(attrs.get('src'), './vehicle/posters/yu7.webp')
+    assert.equal(attrs.get('src'), './vehicle/posters/su7-ultra.webp')
     assert.equal(ui.garage.action, 'garage.use')
     assert.equal(manager.current, vehicles[0])
     assert.equal(calls.length, 0)
