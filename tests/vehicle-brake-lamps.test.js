@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three'
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Texture } from 'three'
 import { bindVehicleBrakeLamps, findVehicleBrakeLamps } from '../sources/Game/Vehicles/BrakeLamps.js'
 
 const ultra = 'XiaomicarLight_bulb_carLight_bulb_blinn25_Details_0'
@@ -57,4 +57,36 @@ test('Creates and disposes unique lamp materials without changing shared materia
     assert.equal(reverseLamp.material, source)
     binding.dispose()
     assert.equal(disposed, 1)
+})
+
+test('The centered high stop lamp fits the rear glass and only lights while braking', () =>
+{
+    for(const [id, lampName, glassName] of [
+        ['xiaomi-su7-ultra', ultra, 'XiaomicarGlass_back_1_carGlass_back_1_Carglass_Windows_0'],
+        ['xiaomi-yu7-2025', yu7, 'Yu7carGlass_back_1_carGlass_back_1_Carglass_Windows_0'],
+        ['xiaomi-su7-pro-wing', pro, 'untitledSM_RearKit_060_MAT_Glass_231_0'],
+    ])
+    {
+        const chassis = new Group()
+        const lamps = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ map: new Texture() }))
+        lamps.name = lampName
+        const glass = new Mesh(new PlaneGeometry(1, .5))
+        glass.name = glassName
+        glass.position.set(-1, -.15, 0)
+        glass.rotation.y = -Math.PI / 2
+        chassis.add(glass, lamps)
+        const binding = bindVehicleBrakeLamps(chassis, id, () => new MeshBasicMaterial())
+        const high = chassis.getObjectByName('highBrakeLamp')
+        assert.ok(high, id)
+        assert.ok(new Box3().setFromObject(high).max.x < -1)
+        assert.equal(high.visible, false)
+        binding.update(false, true)
+        assert.equal(high.visible, false)
+        binding.update(true, false)
+        assert.equal(high.visible, true)
+        binding.update(false, true)
+        assert.equal(high.visible, false)
+        binding.dispose()
+        assert.equal(chassis.getObjectByName('highBrakeLamp'), undefined)
+    }
 })

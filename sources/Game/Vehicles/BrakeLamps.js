@@ -1,7 +1,8 @@
 import { color, positionLocal, texture, uniform } from 'three/tsl'
+import { addHighBrakeLamp } from './HighBrakeLamp.js'
 
 // The light atlases are shared with front / reverse lamps. Restrict brake glow
-// and night tail glow to the authored lamp band. No high-mounted lamp is selected.
+// and night tail glow to the authored lamp band. The high stop lamp is handled separately.
 const profiles = {
     'xiaomi-su7-ultra': {
         name: /^Xiaomi.*carLight_bulb(?:_2)?_carLight_bulb/i,
@@ -67,11 +68,20 @@ export function bindVehicleBrakeLamps(chassis, vehicleId, createMaterial)
         return material
     })
 
+    const highBrakeLamp = addHighBrakeLamp(chassis, vehicleId, createMaterial)
     return {
         update(active, night) {
             braking.value = active ? 1 : 0
+            if(highBrakeLamp) highBrakeLamp.visible = Boolean(active)
             tail.value = night ? profile.tailStrength : 0
         },
-        dispose() { for(const material of materials) material.dispose() }
+        dispose() {
+            for(const material of materials) material.dispose()
+            if(highBrakeLamp) {
+                highBrakeLamp.removeFromParent()
+                highBrakeLamp.material.dispose()
+                highBrakeLamp.geometry.dispose()
+            }
+        }
     }
 }
