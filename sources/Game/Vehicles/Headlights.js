@@ -49,7 +49,7 @@ export class Headlights
                     chassis.updateWorldMatrix(true,true)
                     const transform = new Matrix4().copy(chassis.matrixWorld).invert().multiply(mesh.matrixWorld)
                     const {position,uv: coordinates} = mesh.geometry.attributes
-                    if(!coordinates) { this.label(); return }
+                    if(!coordinates) return
                     const weights = [], point = new Vector3(), totals = [0,0]
                     for(let i=0;i<position.count;i++)
                     {
@@ -59,7 +59,7 @@ export class Headlights
                         totals[point.z < 0 ? 0 : 1] += low+high
                     }
                     // Avoid an uncalibrated projector on a changed model.
-                    if(!totals[0] || !totals[1]) { this.label(); return }
+                    if(!totals[0] || !totals[1]) return
                     this.originalGeometry = mesh.geometry
                     this.geometry = mesh.geometry.clone()
                     this.geometry.setAttribute('nativeProjectorMask',new Float32BufferAttribute(weights,2))
@@ -87,23 +87,12 @@ export class Headlights
                 mesh.material = this.material
             }
         }
-        this.label()
-    }
-    label()
-    {
-        const ui = this.game.options?.ui
-        if(ui)
-        {
-            ui.headlightsAvailable = Boolean(this.mesh)
-            ui.headlightsMode = this.state.mode
-        }
     }
     set(mode)
     {
         if(!this.mesh || ![0,1,2].includes(mode)) return
         this.state.update(this.game.dayCycles.progress)
         this.state.mode = mode
-        this.label()
         this.update()
     }
     cycle()
@@ -114,9 +103,7 @@ export class Headlights
     }
     update()
     {
-        const previous = this.state.mode
         const mode = this.state.update(this.game.dayCycles.progress)
-        if(mode !== previous) this.label()
         if(!this.mesh)
         {
             this.beam.mode.value = 0
