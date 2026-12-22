@@ -4,17 +4,19 @@ import { proInteriorDetails } from './su7ProCabinParts.js'
 // The supplied Pro packs the light guide into the dashboard's details mesh.
 // Clip the factory triangles to its UV stripe so the lit face follows the
 // curved dashboard and leaves the steering wheel and display in front of it.
-function clipU(polygon, limit, direction)
+function clip(polygon, coordinate, limit, direction)
 {
     return polygon.flatMap((point, i) => {
         const previous = polygon[(i + polygon.length - 1) % polygon.length]
-        const inside = (point.u - limit) * direction >= 0
-        const wasInside = (previous.u - limit) * direction >= 0
+        const current = coordinate(point)
+        const prior = coordinate(previous)
+        const inside = (current - limit) * direction >= 0
+        const wasInside = (prior - limit) * direction >= 0
         const result = []
         if(inside !== wasInside)
         {
-            const fraction = (limit - previous.u) / (point.u - previous.u)
-            result.push({ u: limit, p: previous.p.clone().lerp(point.p, fraction) })
+            const fraction = (limit - prior) / (current - prior)
+            result.push({ u: previous.u + (point.u - previous.u) * fraction, p: previous.p.clone().lerp(point.p, fraction) })
         }
         if(inside) result.push(point)
         return result
@@ -42,7 +44,11 @@ export function createSu7ProAmbientTrim(chassis)
         const points = ids.map(id => new Vector3().fromBufferAttribute(pos, id).applyMatrix4(transform))
         if(!points.every(({x,y,z}) => x > .35 && x < .43 && y > -.414 && y < -.365 && Math.abs(z) < .52))
             continue
-        const poly = clipU(clipU(points.map((p, j) => ({ p, u: us[j] })), .925, 1), .938, -1)
+        const u = point => point.u
+        const z = point => point.p.z
+        const stripe = clip(clip(points.map((p, j) => ({ p, u: us[j] })), u, .925, 1), u, .938, -1)
+        // Match the Ultra's passenger-side placement, stopping before the door.
+        const poly = clip(clip(stripe, z, .142, 1), z, .430, -1)
         for(let j = 1; j < poly.length - 1; j++)
         {
             for(const { p } of [poly[0], poly[j], poly[j + 1]])

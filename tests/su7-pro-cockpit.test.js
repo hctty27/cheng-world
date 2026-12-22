@@ -124,7 +124,8 @@ test('The shipped Pro asset has a clear driver seat, independent steering and na
     assert.equal(trim.material.depthWrite,false)
     trim.geometry.computeBoundingBox()
     const trimBounds = trim.geometry.boundingBox
-    assert.ok(trimBounds.min.z < -.47 && trimBounds.max.z > .47,'fits both sides of the factory dash')
+    assert.ok(Math.abs(trimBounds.min.z - .142) < .00001 && Math.abs(trimBounds.max.z - .430) < .00001,
+        'stays on the passenger-side trim, matching the Ultra placement')
     assert.ok(trimBounds.min.x > .35 && trimBounds.max.x < .43,'stays on the original dashboard')
     const camera = new PerspectiveCamera(su7Pro.inlineCabin.fov,16/9,.035,80)
     camera.position.copy(head)
