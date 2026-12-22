@@ -21,6 +21,7 @@ export class Options
             open: name => game.menu.open(name),
             language: value => game.i18n.setLanguage(value),
             view: mode => game.view.driving.set(mode),
+            headlights: mode => game.visualVehicle?.headlights.set(Number(mode)),
             mute: () => game.audio.mute.toggle(),
             quality: () => game.quality.changeLevel(game.quality.level === 0 ? 1 : 0),
             respawn: () => { game.player.respawn(); game.menu.close() },

@@ -118,6 +118,32 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
                 outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix))
             }
             
+            // Two projected, soft-edged beams; the game's custom lighting
+            // does not consume regular Three.js spot lights. No shadow maps
+            // or extra render passes, and no illumination behind the lamps.
+            const lamps = this.game.lighting.headlights
+            If(lamps.mode.greaterThan(.5), () =>
+            {
+                const high = lamps.mode.greaterThan(1.5)
+                const range = high.select(float(28),float(13))
+                const spread = high.select(float(.23),float(.40))
+                const beam = (origin) =>
+                {
+                    const delta = positionWorld.sub(origin)
+                    const forward = delta.dot(lamps.forward)
+                    const side = delta.xz.sub(lamps.forward.xz.mul(forward)).length()
+                    const horizontal = float(1).sub(side.div(forward.max(.1).mul(spread).add(.12)).smoothstep(.52,1))
+                    const vertical = delta.y.sub(lamps.forward.y.mul(forward)).div(forward.max(.1))
+                    const cutoff = float(1).sub(vertical.smoothstep(high.select(float(.025),float(-.055)),high.select(float(.09),float(-.018))))
+                    const falloff = float(1).sub(forward.div(range).smoothstep(.45,1))
+                    const near = forward.smoothstep(.05,.65)
+                    const incidence = reorientedNormal.dot(delta.div(delta.length().max(.01)).negate()).max(.15).sqrt()
+                    return horizontal.mul(cutoff).mul(falloff).mul(near).mul(incidence)
+                }
+                const light = max(beam(lamps.left),beam(lamps.right)).mul(high.select(float(.95),float(.75)))
+                outputColor.addAssign(baseColor.mul(color('#fff3dc')).mul(light))
+            })
+
             // Preserve a fraction of the albedo before fog and reveal effects.
             if(parameters.unlitMix)
                 outputColor.assign(mix(outputColor, baseColor, float(parameters.unlitMix)))

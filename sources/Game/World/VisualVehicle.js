@@ -5,6 +5,7 @@ import { remapClamp } from '../utilities/maths.js'
 import { cameraPosition, color, Fn, min, mix, normalWorld, positionViewDirection, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
+import { Headlights } from '../Vehicles/Headlights.js'
 
 export class VisualVehicle
 {
@@ -16,6 +17,8 @@ export class VisualVehicle
         this.model = model
 
         this.setParts()
+        this.headlights = new Headlights(game)
+        this.headlights.mount(this.parts.chassis, this.vehicle)
         this.setMainGroundTrack()
         this.setWheels()
         this.setBackLights()
@@ -40,6 +43,7 @@ export class VisualVehicle
         this.model = model
         this.vehicle = vehicle
         this.setParts()
+        this.headlights.mount(this.parts.chassis, this.vehicle)
         this.setWheels()
         this.antenna?.head.removeFromParent()
         this.antenna = null
@@ -386,6 +390,7 @@ export class VisualVehicle
         const fit = this.vehicle.fit
         const bodyOffset = this.bodyOffset()
         this.parts.chassis.translateY(bodyOffset)
+        this.headlights.update()
 
         // Wheels
         this.wheels.steering += ((this.game.player.steering * physicalVehicle.steeringAmplitude) - this.wheels.steering) * this.game.ticker.deltaScaled * 16
