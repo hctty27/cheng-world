@@ -9,7 +9,6 @@ defineProps<{ commands: {
     open(name: string): void
     language(value: string): void
     view(value: string): void
-    headlights(value: string): void
     mute(): void
     quality(): void
     respawn(): void
@@ -61,15 +60,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
             <td><select id="driving-view" class="js-driving-view button is-small" :disabled="!ui.ready"
                 :value="ui.view" @change="commands.view(value($event))">
                 <option v-for="mode in cameraModes" :key="mode" :value="mode">{{ t('view.' + mode) }}</option>
-            </select></td>
-        </tr>
-        <tr v-if="ui.headlightsAvailable">
-            <td><label for="headlights-mode">{{ t('headlights.label') }}</label></td>
-            <td><select id="headlights-mode" class="button is-small" :disabled="!ui.ready"
-                :value="String(ui.headlightsMode)" @change="commands.headlights(value($event))">
-                <option value="0">{{ t('headlights.off') }}</option>
-                <option value="1">{{ t('headlights.low') }}</option>
-                <option value="2">{{ t('headlights.high') }}</option>
             </select></td>
         </tr>
         <tr>

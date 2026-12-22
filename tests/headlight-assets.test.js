@@ -20,9 +20,8 @@ test('the shipped Ultra and YU7 light only native front projector geometry',asyn
         [yu7,rigYu7,Buffer.concat(['00','01','02','03'].map(i=>readFileSync(new URL('../local-assets/yu7/xiaomi-yu7-2025.glb.'+i,import.meta.url))))]
     ]
     const source=new MeshBasicNodeMaterial({outputNode:vec4(.2,.2,.2,1)})
-    const ui={headlightsAvailable:false,headlightsMode:0}
     const beam={mode:uniform(0),left:uniform(new T.Vector3()),right:uniform(new T.Vector3()),forward:uniform(new T.Vector3())}
-    const game={lighting:{headlights:beam},dayCycles:{progress:.5},options:{ui},inputs:{addActions(){},events:{on(){}}}}
+    const game={lighting:{headlights:beam},dayCycles:{progress:.5},inputs:{addActions(){},events:{on(){}}}}
     const controller=new Headlights(game)
     for(const [spec,rig,bytes] of assets)
     {
@@ -54,7 +53,7 @@ test('the shipped Ultra and YU7 light only native front projector geometry',asyn
         const geometry=original.geometry
         controller.mount(chassis,spec)
         controller.update()
-        assert.equal(ui.headlightsAvailable,true)
+        assert.ok(controller.mesh)
         assert.equal(beam.mode.value,1)
         assert.equal(controller.mesh,original)
         assert.notEqual(original.geometry,geometry)

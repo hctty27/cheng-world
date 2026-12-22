@@ -9,8 +9,6 @@ export const usePanel = defineStore('panel', {
         online: false,
         renderer: '',
         view: 'overhead',
-        headlightsMode: 0,
-        headlightsAvailable: false,
         ready: false,
         garage: { index: 0, current: '', action: 'garage.loading', message: '' }
     })

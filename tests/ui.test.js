@@ -23,7 +23,7 @@ test('Vue menu, settings and garage render in each supported language', async t 
         t.after(() => disposePinia(pinia))
         const ui = usePanel(pinia)
         assert.equal(ui.language, 'zh-CN')
-        ui.$patch({ language, page: 'options', renderer: 'WebGPU', quality: 1, ready: true, headlightsAvailable: true, headlightsMode: 2 })
+        ui.$patch({ language, page: 'options', renderer: 'WebGPU', quality: 1, ready: true })
         const ctx = {}
         await renderToString(createSSRApp(panel, { commands: {} }).use(pinia),ctx)
         const nav = ctx.teleports['.js-menu .js-navigation']
@@ -31,8 +31,7 @@ test('Vue menu, settings and garage render in each supported language', async t 
         assert.equal(nav.match(/aria-current="page"/g).length,1)
         assert.ok(ctx.teleports['#settings-rows'].includes(title))
         assert.ok(ctx.teleports['#settings-rows'].includes('WebGPU'))
-        assert.ok(ctx.teleports['#settings-rows'].includes('id="headlights-mode"'))
-        assert.match(ctx.teleports['#settings-rows'], /<select id="headlights-mode"[^>]*value="2">/)
+        assert.ok(!ctx.teleports['#settings-rows'].includes('id="headlights-mode"'))
         assert.equal(ctx.teleports['.js-menu .garage-inner'].match(/garage-choice/g).length,vehicles.length)
     }
 })
