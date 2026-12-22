@@ -1,5 +1,6 @@
 import { Vector3 } from 'three/webgpu'
 import { UltraCockpit } from './UltraCockpit.js'
+import { createSu7ProAmbientTrim } from './Su7ProAmbientTrim.js'
 import { splitCabinMirrorGlass } from './UltraMirrors.js'
 import { proInteriorTrim, su7ProCabinParts } from './su7ProCabinParts.js'
 
@@ -39,7 +40,7 @@ export class Su7ProCockpit extends UltraCockpit
                 mirrorName: 'su7ProInteriorMirror',
                 leftSurface: { split: splitSu7ProLeftMirrorGlass, name: 'su7ProLeftDoorMirror', offset: [.316, -.287, -.70] }
             },
-            ambient: false,
+            mountAmbientTrim: createSu7ProAmbientTrim,
         })
         this.pivot.name = 'su7ProSteeringPivot'
     }

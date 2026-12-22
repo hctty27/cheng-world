@@ -59,7 +59,7 @@ export class UltraCockpit
         this.cluster = this.screen(480, 144, screens.speed, name + 'Speedometer')
         this.map = new CockpitMap(this.mapScreen)
         this.mirrors = new UltraMirrors(chassis, options.mirrors)
-        this.ambientTrim = options.ambient === false ? null : createUltraAmbientTrim(chassis)
+        this.ambientTrim = options.ambient === false ? null : (options.mountAmbientTrim ?? createUltraAmbientTrim)(chassis)
     }
 
     screen(width, height, spec, name)
