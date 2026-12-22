@@ -18,6 +18,7 @@ export class Lighting
         this.directionUniform = uniform(this.direction)
         this.colorUniform = uniform(color('#ffffff'))
         this.intensityUniform = uniform(1)
+        this.headlights = { mode: uniform(0), left: uniform(new THREE.Vector3()), right: uniform(new THREE.Vector3()), forward: uniform(new THREE.Vector3(1,0,0)) }
         this.count = 1
         this.mapSize = this.game.quality.level === 0 ? 2048 : 512
         this.shadowAmplitude = this.game.view.optimalArea.radius

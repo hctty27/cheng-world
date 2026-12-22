@@ -92,6 +92,41 @@
     html.input-filter-menu &, html.input-filter-modal &, html.input-filter-cinematic &
         visibility hidden
 
+
+.map-trigger.headlight-trigger
+    top 170px
+    color #a7abb2
+    &[hidden]
+        display none
+    &[data-beam="low"]
+        color #75ed93
+    &[data-beam="high"]
+        color #70baff
+    .high-rays
+        display none
+    &[data-beam="high"]
+        .high-rays
+            display inline
+        .low-rays
+            display none
+    .beam-status
+        position absolute
+        right 50px
+        top 10px
+        background rgba(26, 19, 36, 0.9)
+        border-radius 4px
+        padding 5px 8px
+        color #fff
+        font-size 12px
+        white-space nowrap
+        pointer-events none
+        opacity 0
+    &:focus-visible .beam-status, &:hover .beam-status
+        opacity 1
+    html.input-filter-menu &, html.input-filter-modal &, html.input-filter-cinematic &
+        visibility hidden
+
+
 .map
     position relative
     width 1024px
