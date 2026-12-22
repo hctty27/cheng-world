@@ -116,7 +116,37 @@ test('The shipped Pro asset has a clear driver seat, independent steering and na
     const mirrorHits = mirrorRay.intersectObjects(surfaces)
     assert.equal(mirrorHits[0].object.name, su7ProCabinParts.driverWindow)
     assert.equal(mirrorHits[1].object.name, left.frame.name)
-    assert.ok(!cabin.ambientTrim)
+    const trim = cabin.ambientTrim
+    assert.equal(trim?.name,'su7ProAmbientTrim')
+    assert.equal(trim.parent,chassis)
+    assert.equal(trim.visible,false)
+    assert.equal(trim.material.depthTest,true)
+    assert.equal(trim.material.depthWrite,false)
+    const litPositions = trim.geometry.getAttribute('position')
+    const colors = trim.geometry.getAttribute('color')
+    assert.equal(litPositions.count, colors.count)
+    const areas = { driver: 0, passenger: 0, console: 0 }
+    let consoleRearLip = false
+    for(let i = 0; i < litPositions.count; i++)
+    {
+        if(colors.getW(i) === 0) continue
+        const x = litPositions.getX(i), y = litPositions.getY(i), z = litPositions.getZ(i)
+        assert.ok(x > .11 && x < .44,'only the front cabin trim can glow')
+        if(Math.abs(z) < .10)
+        {
+            assert.ok(y > -.539 && y < -.493,'console light stays below the display')
+            consoleRearLip ||= x < .15 && Math.abs(z) < .035
+            areas.console++
+        }
+        else
+        {
+            assert.ok(Math.abs(z) > .47 && Math.abs(z) < .555 && y > -.45 && y < -.326,
+                'no emissive line across the dashboard face')
+            areas[z < 0 ? 'driver' : 'passenger']++
+        }
+    }
+    assert.ok(areas.driver > 40 && areas.passenger > 40 && areas.console > 60)
+    assert.ok(consoleRearLip,'the light wraps around the rear edge of the console panel')
     const camera = new PerspectiveCamera(su7Pro.inlineCabin.fov,16/9,.035,80)
     camera.position.copy(head)
     camera.lookAt(head.clone().add(new Vector3(1,Math.tan(su7Pro.inlineCabin.pitch),0)))
@@ -131,6 +161,18 @@ test('The shipped Pro asset has a clear driver seat, independent steering and na
     assert.ok(cabin.wheelAngle>.1)
     assert.equal(cabin.kmh,36)
     assert.ok(cabin.mapScreen.mesh.visible && cabin.cluster.mesh.visible)
+    const updateTrim = progress => cabin.update({ticker:{delta:1/60},dayCycles:{progress}},0,.5,10)
+    updateTrim(.1)
+    assert.equal(trim.visible,false)
+    updateTrim(.2875)
+    assert.ok(trim.visible && trim.material.opacity > 0 && trim.material.opacity < .68)
+    updateTrim(.5)
+    assert.equal(trim.material.opacity,.68)
+    updateTrim(.6625)
+    assert.ok(trim.visible && trim.material.opacity > 0 && trim.material.opacity < .68)
+    updateTrim(.9)
+    assert.equal(trim.visible,false)
+    updateTrim(.5)
     // Both feeds draw independently, hiding the active car while rendering
     // and restoring the shared model when switching back to chase view.
     let renders = 0
@@ -155,6 +197,12 @@ test('The shipped Pro asset has a clear driver seat, independent steering and na
     assert.equal(left.mount.visible,false)
     assert.equal(cabin.wheelAngle,0)
     assert.equal(cabin.mapScreen.mesh.visible,false)
+    assert.equal(trim.visible,false)
+    let disposed = 0
+    trim.geometry.addEventListener('dispose',() => disposed++)
+    trim.material.addEventListener('dispose',() => disposed++)
     cabin.dispose()
+    assert.equal(trim.parent,null)
+    assert.equal(disposed,2)
     assert.equal(wheel.parent,chassis)
 })
