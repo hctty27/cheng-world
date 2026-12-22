@@ -4,6 +4,7 @@ export default {
     ...profileMessages('zh-CN'),
     "controls.interact": "互动",
     "controls.unstuck": "脱困",
+    "headlights.label": "前照灯",
     "headlights.off": "前照灯关闭",
     "headlights.low": "近光灯",
     "headlights.high": "远光灯",

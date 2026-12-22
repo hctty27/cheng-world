@@ -42,9 +42,9 @@ test('switching vehicles restores the original lamp without touching other mater
     const tail = new Mesh(new BoxGeometry(),source)
     tail.name = 'SM_RearKit_Base_059_MAT_Lights_216'
     chassis.add(lamp,tail)
-    const button={dataset:{},querySelector:()=>({}),addEventListener(){},setAttribute(){}}
+    const ui={headlightsAvailable:false,headlightsMode:0}
     const beam={mode:uniform(0),left:uniform(new Vector3()),right:uniform(new Vector3()),forward:uniform(new Vector3())}
-    const game={lighting:{headlights:beam},dayCycles:{progress:.5},domElement:{querySelector:()=>button},
+    const game={lighting:{headlights:beam},dayCycles:{progress:.5},options:{ui},
         inputs:{addActions(){},events:{on(){}}},i18n:{t:k=>k,bind(){},events:{on(){}}}}
     const headlight = new Headlights(game)
     headlight.mount(chassis,{inlineCabin:{profile:'su7-pro'}})
@@ -52,13 +52,18 @@ test('switching vehicles restores the original lamp without touching other mater
     assert.notEqual(lamp.material,source)
     assert.equal(tail.material,source)
     assert.equal(beam.mode.value,1)
-    assert.equal(button.hidden,false)
+    assert.equal(ui.headlightsAvailable,true)
+    assert.equal(ui.headlightsMode,1)
     headlight.cycle()
     headlight.update()
     assert.equal(beam.mode.value,2)
+    assert.equal(ui.headlightsMode,2)
+    headlight.set(0)
+    assert.equal(beam.mode.value,0)
+    assert.equal(ui.headlightsMode,0)
     headlight.mount(new Group(),{inlineCabin:{profile:'yu7'}})
     assert.equal(lamp.material,source)
     assert.equal(tail.material,source)
     assert.equal(beam.mode.value,0)
-    assert.equal(button.hidden,true)
+    assert.equal(ui.headlightsAvailable,false)
 })

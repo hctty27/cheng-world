@@ -4,6 +4,7 @@ export default {
     ...profileMessages('en'),
     "controls.interact": "Interact",
     "controls.unstuck": "Unstuck",
+    "headlights.label": "Headlights",
     "headlights.off": "Headlights off",
     "headlights.low": "Low beam",
     "headlights.high": "High beam",
